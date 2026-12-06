@@ -27,3 +27,7 @@ uv run pytest                     # 測試
 ```
 
 健康檢查端點是 `GET /api/health`。
+
+## 部署
+
+Railway 依 `railway.json` 用 `Dockerfile` 建置：先建置前端，再啟動 FastAPI；啟動前執行 `alembic upgrade head`。健康檢查為 `GET /api/health`。環境變數名稱見 `.env.example`。

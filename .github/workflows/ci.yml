@@ -44,7 +44,13 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run pytest --cov=app --cov-report=term-missing --cov-fail-under=$COVERAGE_MIN
+      # 測試 Bucket 的憑證。未設定時（例如來自 Fork 的 PR）Bucket 測試會略過。
+      - env:
+          BUCKET_ENDPOINT: ${{ secrets.TEST_BUCKET_ENDPOINT }}
+          BUCKET_NAME: ${{ secrets.TEST_BUCKET_NAME }}
+          BUCKET_ACCESS_KEY_ID: ${{ secrets.TEST_BUCKET_ACCESS_KEY_ID }}
+          BUCKET_SECRET_ACCESS_KEY: ${{ secrets.TEST_BUCKET_SECRET_ACCESS_KEY }}
+        run: uv run pytest -rs --cov=app --cov-report=term-missing --cov-fail-under=$COVERAGE_MIN
 
   integration:
     name: Integration and E2E

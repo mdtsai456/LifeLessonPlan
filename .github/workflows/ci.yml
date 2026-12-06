@@ -26,6 +26,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run format:check
       - run: npm test -- --coverage --coverage.reporter=text --coverage.thresholds.lines=$COVERAGE_MIN
       - run: npm run build
 

@@ -114,7 +114,7 @@ export function ConfigurationsPage() {
               <button type="button" onClick={() => setCopying(item)}>
                 複製
               </button>
-              <button type="button" disabled={busy} onClick={() => remove(item)}>
+              <button className="danger" type="button" disabled={busy} onClick={() => remove(item)}>
                 刪除
               </button>
             </li>
@@ -177,7 +177,11 @@ function DialogueEditor(props: {
           >
             下移
           </button>
-          <button type="button" onClick={() => onChange(lines.filter((_, at) => at !== index))}>
+          <button
+            className="danger"
+            type="button"
+            onClick={() => onChange(lines.filter((_, at) => at !== index))}
+          >
             刪除
           </button>
         </div>
@@ -501,7 +505,7 @@ export function ConfigurationEditor() {
         <DialogueEditor title="結束對話" lines={ending} onChange={setEnding} />
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
-        <button type="submit" disabled={busy}>
+        <button className="primary" type="submit" disabled={busy}>
           儲存
         </button>
       </form>
@@ -528,6 +532,7 @@ export function ConfigurationEditor() {
             <p>你看到的不是最新版。要保留哪一個版本？</p>
             <div className="row wrap">
               <button
+                className="primary"
                 type="button"
                 disabled={busy}
                 onClick={() => run(async () => put((await latest()).revision))}

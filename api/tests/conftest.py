@@ -5,15 +5,20 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from app import db
+from app import accounts, auth, db
 from app.main import create_app
 from app.storage import FolderStorage, Storage
 
 API = Path(__file__).resolve().parents[1]
+
+# Hashing at production cost takes most of the suite's time; tests only need it to work.
+auth.hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+setattr(accounts, "hasher", auth.hasher)  # noqa: B010 - accounts imported the name
 
 
 class Clock:

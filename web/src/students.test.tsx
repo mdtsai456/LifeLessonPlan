@@ -201,6 +201,7 @@ test('a pasted list is sent as one request without blank lines', async () => {
   expect(await screen.findByText('Teacher001Student003')).toBeInTheDocument()
   expect(screen.getByRole('heading')).toHaveTextContent('學生（3 / 40）')
   expect(box).toHaveValue('')
+  expect(screen.getByRole('status')).toHaveTextContent('已建立 2 位學生')
   const post = calls.find((call) => call.method === 'POST')
   expect(post?.body).toEqual({ display_names: ['小華', '小美'] })
   expect(post?.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
@@ -227,4 +228,17 @@ test('a refused list keeps the text and shows how many still fit', async () => {
   expect(box).toHaveValue('甲\n乙')
   const posts = calls.filter((call) => call.method === 'POST')
   expect(posts[1].headers['Idempotency-Key']).toBe(posts[0].headers['Idempotency-Key'])
+})
+
+test('a pasted name that is too long is pointed out without sending anything', async () => {
+  const calls = fakeServer({ 'GET /api/students': list(0) })
+  render(<StudentsPage />, { wrapper: MemoryRouter })
+  await screen.findByRole('heading')
+  fireEvent.change(screen.getByLabelText('名單，一行一個顯示名稱'), {
+    target: { value: `小明\n${'字'.repeat(51)}` },
+  })
+  fireEvent.click(screen.getByRole('button', { name: '建立 2 位學生' }))
+
+  expect(screen.getByRole('alert')).toHaveTextContent('第 2 個名稱超過 50 個字')
+  expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0)
 })

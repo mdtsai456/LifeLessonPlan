@@ -6,6 +6,8 @@ import { api, ApiError } from './api.ts'
 type Student = { id: number; code: string; display_name: string }
 type Listing = { items: Student[]; max_students: number }
 
+const MAX_NAME_LENGTH = 50
+
 function messageOf(error: unknown) {
   return error instanceof ApiError ? error.message : '連線失敗，請再試一次'
 }
@@ -20,6 +22,7 @@ export function StudentsPage() {
   // server creates the student only once, and renewed once the server answers.
   const createKey = useRef<string | null>(null)
   const [pasted, setPasted] = useState('')
+  const [notice, setNotice] = useState('')
   const pasteKey = useRef<string | null>(null)
 
   useEffect(() => {
@@ -31,6 +34,7 @@ export function StudentsPage() {
     if (busy) return false
     setBusy(true)
     setError('')
+    setNotice('')
     try {
       await action()
       return true
@@ -75,6 +79,12 @@ export function StudentsPage() {
 
   function createMany(event: FormEvent) {
     event.preventDefault()
+    const tooLong = pastedNames.findIndex((name) => name.length > MAX_NAME_LENGTH)
+    if (tooLong !== -1) {
+      setNotice('')
+      setError(`第 ${tooLong + 1} 個名稱超過 ${MAX_NAME_LENGTH} 個字：${pastedNames[tooLong]}`)
+      return
+    }
     run(async () => {
       pasteKey.current ??= crypto.randomUUID()
       try {
@@ -86,6 +96,7 @@ export function StudentsPage() {
         pasteKey.current = null
         setItems([...items, ...created.items])
         setPasted('')
+        setNotice(`已建立 ${created.items.length} 位學生`)
       } catch (caught) {
         if (caught instanceof ApiError) pasteKey.current = null
         throw caught
@@ -152,6 +163,7 @@ export function StudentsPage() {
       </details>
       {full && <p>已達人數上限，刪除學生後才能新增。</p>}
       {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
       <ul className="students">
         {items.map((student) => (
           <li key={student.id}>
@@ -164,7 +176,7 @@ export function StudentsPage() {
                   autoFocus
                   required
                 />
-                <button type="submit" disabled={busy}>
+                <button className="primary" type="submit" disabled={busy}>
                   儲存
                 </button>
                 <button type="button" onClick={() => setEditing(null)}>
@@ -183,7 +195,12 @@ export function StudentsPage() {
                 >
                   改名
                 </button>
-                <button type="button" disabled={busy} onClick={() => remove(student)}>
+                <button
+                  className="danger"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => remove(student)}
+                >
                   刪除
                 </button>
               </div>

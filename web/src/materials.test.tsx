@@ -78,7 +78,9 @@ test('only the creator gets rename, share and delete buttons', async () => {
   await screen.findByRole('img', { name: '蘋果' })
   const card = (name: string) => screen.getByRole('img', { name }).closest('li')!
 
-  await waitFor(() => expect(within(card('蘋果')).getByRole('button', { name: '改名' })).toBeVisible())
+  await waitFor(() =>
+    expect(within(card('蘋果')).getByRole('button', { name: '改名' })).toBeVisible(),
+  )
   expect(within(card('蘋果')).queryByRole('button', { name: '改為共用' })).toBeNull()
   expect(within(card('香蕉')).queryByRole('button')).toBeNull()
   expect(within(card('芭樂')).getByRole('button', { name: '改為共用' })).toBeVisible()
@@ -163,8 +165,7 @@ test('a rejected upload shows the reason; a network failure keeps the key for th
   })
   fireEvent.change(screen.getByLabelText('Tag'), { target: { value: '1' } })
   // submit() skips jsdom's form validation, which does not see files set by a test.
-  const send = () =>
-    fireEvent.submit(screen.getByRole('button', { name: '上傳' }).closest('form')!)
+  const send = () => fireEvent.submit(screen.getByRole('button', { name: '上傳' }).closest('form')!)
 
   send()
   await waitFor(() => expect(uploads).toHaveLength(1))
@@ -173,9 +174,7 @@ test('a rejected upload shows the reason; a network failure keeps the key for th
 
   send()
   await waitFor(() => expect(uploads).toHaveLength(2))
-  act(() =>
-    uploads[1].respond(413, { code: 'file_too_large', message: '檔案超過 10 MB 的上限' }),
-  )
+  act(() => uploads[1].respond(413, { code: 'file_too_large', message: '檔案超過 10 MB 的上限' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('檔案超過 10 MB 的上限')
 
   send()

@@ -324,7 +324,12 @@ export function MaterialsPage() {
                         改為共用
                       </button>
                     )}
-                    <button type="button" disabled={busy} onClick={() => remove(material)}>
+                    <button
+                      className="danger"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => remove(material)}
+                    >
                       刪除
                     </button>
                   </div>

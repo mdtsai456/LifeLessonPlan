@@ -108,9 +108,14 @@ def rename_student(
 @router.delete("/{student_id}", status_code=204)
 def delete_student(student_id: int, teacher: Teacher, session: WriteDb) -> None:
     student = own_student(session, teacher, student_id)
-    # Imported here because configurations imports this module.
+    # Imported here because these modules import this one.
     from app.configurations import delete_configurations_of
+    from app.game_flows import delete_flow_of, flow_of
 
+    flow = flow_of(session, student.id)
+    if flow is not None:
+        delete_flow_of(session, flow)
+        session.flush()
     delete_configurations_of(session, student.id)
     session.delete(student)
     session.commit()

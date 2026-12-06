@@ -145,6 +145,31 @@ class ConfigurationMaterial(Base):
     )
 
 
+class GameFlow(Base):
+    __tablename__ = "game_flows"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), unique=True)
+    revision: Mapped[int] = mapped_column(default=1, server_default="1")
+    content: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class GameFlowConfiguration(Base):
+    """Which configurations each flow uses; rebuilt on every save."""
+
+    __tablename__ = "game_flow_configurations"
+
+    game_flow_id: Mapped[int] = mapped_column(
+        ForeignKey("game_flows.id", ondelete="CASCADE"), primary_key=True
+    )
+    configuration_id: Mapped[int] = mapped_column(
+        ForeignKey("game_configurations.id"), primary_key=True, index=True
+    )
+
+
 def make_engine(path: str | None = None) -> Engine:
     engine = create_engine(f"sqlite:///{path or os.environ.get('DATABASE_PATH', 'app.db')}")
 

@@ -224,3 +224,53 @@ fieldset {
   max-width: 44rem;
   margin-top: 5vh;
 }
+
+.flow-page {
+  max-width: 64rem;
+}
+
+.flow-canvas {
+  height: 60vh;
+  min-height: 24rem;
+  border: 1px solid #8884;
+  border-radius: 0.5rem;
+  color: #222;
+}
+
+.flow-node {
+  min-width: 7rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid #666;
+  border-radius: 0.5rem;
+  background: #fff;
+  text-align: center;
+}
+
+.flow-node.selected,
+.react-flow__node.selected .flow-node {
+  border-color: #06c;
+}
+
+.flow-node.broken {
+  border-color: #c00;
+  background: #fee;
+}
+
+.flow-options {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.flow-option {
+  position: relative;
+  flex: 1;
+  padding: 0.125rem 0.5rem 0.5rem;
+  border-top: 1px solid #8886;
+  white-space: nowrap;
+}
+
+.react-flow__handle {
+  width: 14px;
+  height: 14px;
+}

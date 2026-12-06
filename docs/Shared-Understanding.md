@@ -135,9 +135,7 @@ flowchart TD
 每位學生的每款遊戲可有 0 至 N 份配置。五款遊戲使用獨立的配置 Schema，但共用配置管理機制。
 
 - 複製時可勾選同一位老師名下的一位或多位目標學生，每位各得一份獨立副本。目前一次只能選一位。
-- 配置仍被 Game Flow 引用時禁止刪除。
 - 遊戲內的執行、互動及過關判斷由 Unity 負責；FastAPI 驗證配置合法性。
-- 每份 Game Flow 最多 50 個節點，放在設定檔，可調。
 - 以下各遊戲敘述中的 Unity 行為僅為背景說明，不是本專案的交付項目。
 - 五款遊戲不設遊玩時間或失敗次數限制；MemoryMatch 的記憶時間是遊戲參數，不是失敗計時器。
 
@@ -245,36 +243,11 @@ BudgetMode 支援五種條件：
 
 ## 7. 分支式遊戲流程
 
-每位學生最多有一份 Game Flow；尚未設定 Game Flow 時不能開始訓練。老師透過 React Flow 編輯節點、連線、分支及屬性。
+每位學生最多有一份 Game Flow；尚未設定 Game Flow 時不能開始訓練。編輯與驗證已實作於 `app/game_flows.py` 與 `web/src/game-flow.tsx`。
 
-| Node Type | 責任及限制 |
-|---|---|
-| StartNode | 唯一起點，只有一個後續節點 |
-| GameNode | 引用同一學生的既有配置，只有一個後續節點 |
-| ChoiceNode | 具有至少兩個由老師命名的選項，由學生選擇後續路徑；可有一段選填的題目文字 |
-| EndNode | 結束流程，沒有後續節點 |
-
-```mermaid
-flowchart TD
-    S[Start] --> M[MemoryMatch：配置 A]
-    M --> C{Choice}
-    C -->|選項 A| P[PairVacuum：配置 B]
-    C -->|選項 B| T[SortArena：配置 C]
-    T --> E1[End]
-    P --> C2{Choice}
-    C2 -->|選項 A| D[DecisionParkour：配置 D]
-    C2 -->|選項 B| K[MarketShopping：配置 E]
-    D --> E2[End]
-    K --> E3[End]
-```
-
-- 允許多層分支，ChoiceNode 可出現在遊戲前或遊戲後。
-- 允許相同遊戲類型或相同配置在不同 GameNode 重複出現。不要求每次包含全部五款遊戲。
-- 必須符合 Tree 結構：所有節點連通，不允許循環、分支合併、孤立節點或無法結束的路徑。
-- 整份流程至少包含一個 GameNode；個別分支可以直接接到 EndNode。
-- Game Flow 具有 `revision`，用於 Optimistic Concurrency Control，並隨 Unity API 回傳。
+- Game Flow 的 `revision` 隨 Unity API 回傳。
 - 老師可整套複製，將一位學生的 Game Flow 連同其引用的配置，一次複製給同一位老師名下勾選的多位學生。目標學生已有流程時，確認後取代舊流程，舊配置保留不刪。
-- 編輯期間可暫時存在不完整的流程，但只有有效流程才能儲存；不建立 Draft/Publish 或歷史版本管理。
+- 不建立 Draft/Publish 或歷史版本管理。
 - 學生依路徑向前執行，不支援返回、跳過、續玩或 Checkpoint；允許重新開始。
 - 不建立通用 Workflow Engine、平行節點、AI 自動適性學習或自動分支判斷機制。
 
@@ -514,7 +487,6 @@ flowchart TD
 第一段交付的 Issue 已開在 GitHub Issues，標題以 1 至 12 編號。本文件的「第 N 號」指標題編號，不是 GitHub 的 Issue 編號。清單如下：
 
 4. Railway 部署骨架（一個環境、Volume、Bucket）
-9. Game Flow：後端驗證與 React Flow 編輯器
 10. Unity 兩支 API 與契約測試
 11. 行程內的清理與備份任務
 12. 批次功能：貼上名單建立學生、配置複製給多位學生、整套複製

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router'
 import { AuthProvider, LoginForm, RequireAuth, useAuth } from './auth.tsx'
 import { ConfigurationEditor, ConfigurationsPage } from './configurations.tsx'
+import { GameFlowPage } from './game-flow.tsx'
 import { MaterialsPage } from './materials.tsx'
 import { StudentsPage } from './students.tsx'
 
@@ -49,6 +50,16 @@ export default function App() {
               <RequireAuth>
                 <Layout>
                   <ConfigurationsPage />
+                </Layout>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/students/:studentId/game-flow"
+            element={
+              <RequireAuth>
+                <Layout>
+                  <GameFlowPage />
                 </Layout>
               </RequireAuth>
             }

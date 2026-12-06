@@ -72,7 +72,8 @@ class Fal:
         return os.environ.get(TEXT_TO_IMAGE) or default
 
     def call(self, key: str, method: str, url: str, **options: Any) -> dict[str, Any]:
-        headers = {"Authorization": f"Key {os.environ[key]}"}
+        # A key pasted with a space or a line break around it is not a legal header value.
+        headers = {"Authorization": f"Key {os.environ[key].strip()}"}
         try:
             response = self.http.request(method, url, headers=headers, **options)
         except httpx.HTTPError as error:

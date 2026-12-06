@@ -19,7 +19,7 @@ def client(tmp_path: Path) -> TestClient:
 def test_health(client: TestClient) -> None:
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "broken on purpose"}
 
 
 def test_unknown_api_path_is_404_not_the_web_page(client: TestClient) -> None:

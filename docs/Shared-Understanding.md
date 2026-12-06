@@ -512,7 +512,6 @@ AI 生成及大型素材傳輸不採用相同回應時間限制，但必須提�
 | End-to-End Testing | Playwright |
 | Unity API Contract Testing | pytest：驗證兩支 API 的回應符合 OpenAPI 與 JSON Schema |
 | Device Testing | 實際電腦及平板（直向、橫向、觸控） |
-| CI/CD | GitHub Actions |
 
 前後端各自的 Line Coverage 至少 80%，自第 5 號 Issue 的 PR 起於 CI 強制，那是第一個功能 PR。Playwright 於第 10 號 Issue 完成時撰寫一條主流程，之後每段交付再擴充。老師實際使用的裝置尚未確定，平板實機驗證暫以 iPad Safari 與 Android Chrome 為準。所有關鍵業務規則、權限限制及資料完整性情境須有對應測試，即使覆蓋率已達 80% 也不能省略。
 
@@ -582,7 +581,6 @@ flowchart TD
 
 第一段交付的 Issue 已開在 GitHub Issues，標題以 1 至 12 編號。本文件的「第 N 號」指標題編號，不是 GitHub 的 Issue 編號。清單如下：
 
-2. GitHub Actions 品質檢查
 3. System Design：第一段用到的資料表之實體 Schema、OpenAPI、MemoryMatch 與 Game Flow 的 JSON Schema（先以 PR 審查合併，之後才寫功能程式碼）
 4. Railway 部署骨架（一個環境、Volume、Bucket）
 5. 老師登入、Session、帳號建立腳本、登入限流

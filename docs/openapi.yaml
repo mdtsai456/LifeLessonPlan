@@ -427,11 +427,13 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
     post:
       tags: [generations]
-      summary: 依文字描述生成 3D 模型，可另外指定素材庫的一張圖片
+      summary: 依文字描述生成 3D 模型或圖片，可另外指定素材庫的一張圖片
       description: >-
         立刻回應，生成在背景進行；用列表查詢進度。相同識別碼重送不會重複生成，也不會重複付費。
-        有指定圖片時直接由圖片生成模型。沒有指定時先依描述生成一張圖片，狀態變為 `review`，
-        老師看過後呼叫 `/model` 才生成模型。
+        生成模型（`output` 為 `model`）：有指定圖片時直接由圖片生成模型。沒有指定時先依描述生成一張圖片，
+        狀態變為 `review`，老師看過後呼叫 `/model` 才生成模型。
+        生成圖片（`output` 為 `image`）：沒有指定圖片時依描述生成；有指定時依描述修改那張圖片，原圖不變。
+        圖片生成後狀態直接變為 `ready`。
       parameters:
         - $ref: "#/components/parameters/Csrf"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -448,7 +450,8 @@ paths:
                 source_material_id:
                   description: 來源圖片，必須是自己看得到的圖片素材。不給或 null 表示先由描述生成圖片
                   type: [integer, "null"]
-                tag_id: { description: 生成的模型要放進哪個 Tag, type: integer }
+                tag_id: { description: 生成的素材要放進哪個 Tag, type: integer }
+                output: { description: 要生成的素材類型, type: string, enum: [model, image], default: model }
       responses:
         "201":
           description: 已開始生成
@@ -478,7 +481,7 @@ paths:
       - $ref: "#/components/parameters/GenerationId"
     get:
       tags: [generations]
-      summary: 依描述生成的那張圖片
+      summary: 生成的那張圖片
       responses:
         "200":
           description: 圖片
@@ -511,9 +514,11 @@ paths:
       summary: 下載生成結果供預覽
       responses:
         "200":
-          description: GLB 檔案
+          description: 模型為 GLB 檔案；`output` 為 `image` 時是圖片
           content:
             model/gltf-binary: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
@@ -1000,6 +1005,7 @@ components:
         - tag_id
         - prompt
         - source_material_id
+        - output
         - has_image
         - status
         - error
@@ -1011,16 +1017,17 @@ components:
         tag_id: { type: integer }
         prompt: { description: 老師輸入的描述, type: string }
         source_material_id: { description: 來源圖片素材；由描述生成圖片時為 null, type: [integer, "null"] }
-        has_image: { description: 是否已有依描述生成的圖片可用 `/image` 取得, type: boolean }
+        output: { description: 確認後會成為哪一種素材, type: string, enum: [model, image] }
+        has_image: { description: 是否已有生成的圖片可用 `/image` 取得, type: boolean }
         status:
           description: >-
-            `running` 生成中；`review` 圖片已生成，等老師確認後才生成模型；`ready` 模型可預覽與確認；
+            `running` 生成中；`review` 圖片已生成，等老師確認後才生成模型；`ready` 結果可預覽與確認；
             `failed` 失敗，原因在 `error`。
           type: string
           enum: [running, review, ready, failed]
         error: { description: 失敗原因；沒有失敗時為空字串, type: string }
-        size_bytes: { description: "`ready` 時為模型檔案大小，其餘為 0", type: integer }
-        triangles: { description: "`ready` 時為三角面數，其餘為 0", type: integer }
+        size_bytes: { description: "`ready` 時為結果的檔案大小", type: integer }
+        triangles: { description: "模型 `ready` 時為三角面數，其餘為 0", type: integer }
         created_at: { type: string, format: date-time }
 
     GameType:

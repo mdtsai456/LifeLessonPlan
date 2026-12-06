@@ -40,6 +40,7 @@ class FakeGenerator:
     def __init__(self) -> None:
         self.available = ["cheapest", "cheaper"]
         self.for_pictures = "painter"
+        self.for_edits = ["editor"]
         self.keys: list[str] = []
         self.submitted: list[tuple[str, dict[str, Any]]] = []
         self.files: dict[str, bytes] = {}
@@ -48,8 +49,11 @@ class FakeGenerator:
     def models(self) -> list[str]:
         return self.available
 
-    def image_model(self) -> str:
-        return self.for_pictures
+    def image_models(self) -> list[str]:
+        return [self.for_pictures] if self.for_pictures else []
+
+    def edit_models(self) -> list[str]:
+        return self.for_edits
 
     def submit(self, key: str, model: str, arguments: dict[str, Any]) -> Submitted:
         if self.refuse:
@@ -436,11 +440,11 @@ def test_the_real_client_reads_its_settings_from_the_environment(
 
     monkeypatch.delenv("FAL_IMAGE_API_KEY", raising=False)
     monkeypatch.delenv("TEXT_TO_IMAGE_CHEAPEST_MODEL", raising=False)
-    assert Fal().image_model() == ""
+    assert Fal().image_models() == []
     monkeypatch.setenv("FAL_IMAGE_API_KEY", "not-a-real-key")
-    assert Fal().image_model() == "fal-ai/z-image/turbo"
+    assert Fal().image_models() == ["fal-ai/z-image/turbo"]
     monkeypatch.setenv("TEXT_TO_IMAGE_CHEAPEST_MODEL", "another/painter")
-    assert Fal().image_model() == "another/painter"
+    assert Fal().image_models() == ["another/painter"]
 
 
 def test_the_model_file_is_found_under_any_field_name() -> None:
@@ -562,3 +566,214 @@ def test_a_key_pasted_with_a_line_break_still_makes_a_legal_request(
     fal.http = httpx.Client(transport=httpx.MockTransport(answer))
     assert fal.submit(IMAGE_KEY, "some/model", {}) == Submitted("s", "r")
     assert seen == ["Key not-a-real-key"]
+
+
+# Pictures as the result
+
+
+def start_picture(client: TestClient, source: int | None, key: str | None = None) -> Response:
+    response: Response = client.post(
+        "/api/generations",
+        json={
+            "prompt": " 戴帽子的貓 ",
+            "source_material_id": source,
+            "tag_id": 2,
+            "output": "image",
+        },
+        headers={"Idempotency-Key": key or str(uuid4())},
+    )
+    return response
+
+
+def test_a_picture_is_generated_from_text_and_confirmed_into_the_library(
+    teacher: TestClient, engine: Engine, storage: FolderStorage, generator: FakeGenerator
+) -> None:
+    response = start_picture(teacher, None)
+    assert response.status_code == 201
+    generation = response.json()
+    assert (generation["output"], generation["status"]) == ("image", "running")
+    model, arguments = generator.submitted[0]
+    assert (model, generator.keys) == ("painter", [IMAGE_KEY])
+    # The description goes out as written: nothing about a white background is added.
+    assert arguments == {"prompt": "戴帽子的貓", "image_size": "square_hd"}
+    path = f"/api/generations/{generation['id']}"
+    assert teacher.post(f"{path}/confirm", json={"name": "貓"}).status_code == 409
+
+    generator.finish(png((3000, 1500)))
+    poll(engine, storage, generator)
+    ready = pending(teacher)[0]
+    assert (ready["status"], ready["has_image"]) == ("ready", True)
+    assert teacher.post(f"{path}/model").status_code == 409  # a picture is all that was asked
+    preview = teacher.get(f"{path}/file")
+    assert preview.status_code == 200 and preview.headers["content-type"].startswith("image/")
+    poll(engine, storage, generator)
+    assert len(generator.submitted) == 1
+
+    confirmed = teacher.post(f"{path}/confirm", json={"name": "戴帽子的貓", "is_private": True})
+    assert confirmed.status_code == 201
+    material = confirmed.json()
+    assert (material["type"], material["tag_id"], material["is_private"]) == ("image", 2, True)
+    # Checked and resized like an upload.
+    stored = teacher.get(f"/api/materials/{material['id']}/file").content
+    assert max(Image.open(io.BytesIO(stored)).size) == 2048
+    assert material["size_bytes"] == len(stored)
+    thumbnail = teacher.get(f"/api/materials/{material['id']}/thumbnail").content
+    assert max(Image.open(io.BytesIO(thumbnail)).size) <= 256
+    assert pending(teacher) == []
+    assert sorted(path.parent.name for path in stored_files(storage)) == ["materials", "thumbnails"]
+
+
+def test_a_picture_is_generated_from_a_library_picture_which_stays_as_it_was(
+    teacher: TestClient,
+    picture: int,
+    engine: Engine,
+    storage: FolderStorage,
+    generator: FakeGenerator,
+) -> None:
+    before = teacher.get(f"/api/materials/{picture}/file").content
+    generation = start_picture(teacher, picture).json()
+    model, arguments = generator.submitted[0]
+    assert (model, generator.keys) == ("editor", [IMAGE_KEY])
+    assert set(arguments) == {"prompt", "image_url"}
+    assert arguments["image_url"].startswith("file://") and "materials/" in arguments["image_url"]
+
+    generator.finish(png())
+    poll(engine, storage, generator)
+    confirmed = teacher.post(f"/api/generations/{generation['id']}/confirm", json={"name": "新圖"})
+    assert confirmed.json()["type"] == "image"
+    assert teacher.get(f"/api/materials/{picture}/file").content == before
+    assert teacher.get("/api/materials?type=image").json()["total"] == 2
+
+
+def test_resending_a_picture_request_asks_the_provider_once(
+    teacher: TestClient, generator: FakeGenerator
+) -> None:
+    key = str(uuid4())
+    first = start_picture(teacher, None, key)
+    again = start_picture(teacher, None, key)
+    assert again.status_code == 201 and again.json()["id"] == first.json()["id"]
+    assert len(generator.submitted) == 1 and len(pending(teacher)) == 1
+
+
+def test_a_result_that_is_not_a_usable_picture_moves_up_one_model_then_fails(
+    teacher: TestClient,
+    picture: int,
+    engine: Engine,
+    storage: FolderStorage,
+    generator: FakeGenerator,
+) -> None:
+    generator.for_edits = ["editor", "better-editor"]
+    files_before = len(stored_files(storage))
+    start_picture(teacher, picture)
+
+    generator.finish(b"not a picture")
+    poll(engine, storage, generator)
+    assert pending(teacher)[0]["status"] == "running"
+    assert [model for model, _ in generator.submitted] == ["editor", "better-editor"]
+
+    generator.finish(b"still not a picture")
+    poll(engine, storage, generator)
+    failed = pending(teacher)[0]
+    assert (failed["status"], failed["error"]) == ("failed", "生成的結果不是可用的圖片，請再試一次")
+    assert len(generator.submitted) == 2
+    # Nothing reached the library or was left in storage.
+    assert teacher.get("/api/materials?type=image").json()["total"] == 1
+    assert len(stored_files(storage)) == files_before
+
+
+def test_a_model_after_a_second_tier_picture_starts_from_the_cheapest_model(
+    teacher: TestClient, engine: Engine, storage: FolderStorage, generator: FakeGenerator
+) -> None:
+    generator.image_models = lambda: ["painter", "better-painter"]  # type: ignore[method-assign]
+    generation = start(teacher, None).json()
+    generator.finish(b"not a picture")
+    poll(engine, storage, generator)
+    generator.finish(png())
+    poll(engine, storage, generator)
+    assert pending(teacher)[0]["status"] == "review"
+
+    assert teacher.post(f"/api/generations/{generation['id']}/model").status_code == 204
+    assert [model for model, _ in generator.submitted] == ["painter", "better-painter", "cheapest"]
+
+
+def test_pictures_need_the_picture_key_and_not_the_model_key(
+    teacher: TestClient, picture: int, generator: FakeGenerator
+) -> None:
+    generator.available = []
+    assert start_picture(teacher, None).status_code == 201
+    assert start_picture(teacher, picture).status_code == 201
+
+    generator.for_pictures, generator.for_edits = "", []
+    for source in (None, picture):
+        assert start_picture(teacher, source).json()["code"] == "generation_unavailable"
+    assert len(pending(teacher)) == 2
+
+
+def test_each_of_the_six_picture_models_can_be_changed_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.fal import Fal
+
+    kinds = ("TEXT_TO_IMAGE", "IMAGE_TO_IMAGE")
+    for kind in kinds:
+        for tier in ("CHEAPEST", "CHEAPER", "CHEAP"):
+            monkeypatch.delenv(f"{kind}_{tier}_MODEL", raising=False)
+    monkeypatch.delenv("FAL_IMAGE_API_KEY", raising=False)
+    monkeypatch.setenv("FAL_MODEL_API_KEY", "not-a-real-key")  # the other key does not count
+    assert (Fal().image_models(), Fal().edit_models()) == ([], [])
+
+    monkeypatch.setenv("FAL_IMAGE_API_KEY", "not-a-real-key")
+    assert Fal().image_models() == ["fal-ai/z-image/turbo"]
+    assert Fal().edit_models() == ["fal-ai/qwen-image-edit"]
+    for kind in kinds:
+        for tier in ("CHEAPEST", "CHEAPER", "CHEAP"):
+            monkeypatch.setenv(f"{kind}_{tier}_MODEL", f"{kind}/{tier}".lower())
+    assert Fal().image_models() == [
+        "text_to_image/cheapest",
+        "text_to_image/cheaper",
+        "text_to_image/cheap",
+    ]
+    assert Fal().edit_models() == [
+        "image_to_image/cheapest",
+        "image_to_image/cheaper",
+        "image_to_image/cheap",
+    ]
+
+
+def test_the_key_is_in_no_response_and_no_log_even_when_the_provider_echoes_it(
+    engine: Engine,
+    clock: Clock,
+    storage: FolderStorage,
+    teacher_hash: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import httpx
+
+    from app.fal import Fal
+    from app.main import create_app
+    from tests.conftest import add_teacher
+
+    secret = "not-a-real-key-0123456789"
+    monkeypatch.setenv("FAL_IMAGE_API_KEY", secret)
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, text=f"bad credentials: {request.headers['Authorization']}")
+
+    fal = Fal()
+    fal.http = httpx.Client(transport=httpx.MockTransport(refuse))
+    add_teacher(engine, "Teacher001", teacher_hash)
+    client = TestClient(
+        create_app(API / "no-dist", engine, storage, fal),
+        base_url="https://testserver",
+        headers={"X-CSRF-Protection": "1"},
+    )
+    client.post("/api/auth/login", json={"username": "Teacher001", "password": "correct-password"})
+
+    with caplog.at_level("DEBUG"):
+        started = start_picture(client, None)
+        listed = client.get("/api/generations")
+
+    assert listed.json()["items"][0]["status"] == "failed"
+    assert "401" in caplog.text  # the refusal itself is logged
+    assert secret not in started.text + listed.text + caplog.text

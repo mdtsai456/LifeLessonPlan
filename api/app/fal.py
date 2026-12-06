@@ -15,15 +15,10 @@ from app.config import CONFIG
 QUEUE = "https://queue.fal.run"
 IMAGE_KEY = "FAL_IMAGE_API_KEY"
 MODEL_KEY = "FAL_MODEL_API_KEY"
-# Overrides the default in config.toml.
-TEXT_TO_IMAGE = "TEXT_TO_IMAGE_CHEAPEST_MODEL"
-# Each overrides the default at the same position in config.toml. Cheapest first: a result
-# outside the asset specification is tried again one step up.
-IMAGE_TO_MODEL = (
-    "IMAGE_TO_MODEL_CHEAPEST_MODEL",
-    "IMAGE_TO_MODEL_CHEAPER_MODEL",
-    "IMAGE_TO_MODEL_CHEAP_MODEL",
-)
+# Each kind of generation has three tiers, cheapest first: a result outside the asset
+# specification is tried again one step up. The defaults are in config.toml; the environment
+# variable <KIND>_<TIER>_MODEL overrides the default at the same position.
+TIERS = ("CHEAPEST", "CHEAPER", "CHEAP")
 
 
 class GenerationFailed(Exception):
@@ -41,8 +36,12 @@ class Generator(Protocol):
         """The image-to-model ids, cheapest first. Empty when there is no API key."""
         ...
 
-    def image_model(self) -> str:
-        """The text-to-image id. Empty when there is no API key for pictures."""
+    def image_models(self) -> list[str]:
+        """The text-to-image ids, cheapest first. Empty when there is no key for pictures."""
+        ...
+
+    def edit_models(self) -> list[str]:
+        """The image-to-image ids, cheapest first. Empty when there is no key for pictures."""
         ...
 
     def submit(self, key: str, model: str, arguments: dict[str, Any]) -> Submitted: ...
@@ -55,33 +54,37 @@ class Fal:
     def __init__(self) -> None:
         self.http = httpx.Client(timeout=30)
 
-    def models(self) -> list[str]:
-        if not os.environ.get(MODEL_KEY):
+    def tiers(self, key: str, kind: str) -> list[str]:
+        if not os.environ.get(key):
             return []
-        defaults: list[str] = CONFIG["generation"]["image_to_model_models"]
+        defaults: list[str] = CONFIG["generation"][f"{kind}_models"]
         chosen = [
-            os.environ.get(name) or default
-            for name, default in zip(IMAGE_TO_MODEL, defaults, strict=True)
+            os.environ.get(f"{kind.upper()}_{tier}_MODEL") or default
+            for tier, default in zip(TIERS, defaults, strict=True)
         ]
         return [model for model in chosen if model]
 
-    def image_model(self) -> str:
-        if not os.environ.get(IMAGE_KEY):
-            return ""
-        default: str = CONFIG["generation"]["text_to_image_model"]
-        return os.environ.get(TEXT_TO_IMAGE) or default
+    def models(self) -> list[str]:
+        return self.tiers(MODEL_KEY, "image_to_model")
+
+    def image_models(self) -> list[str]:
+        return self.tiers(IMAGE_KEY, "text_to_image")
+
+    def edit_models(self) -> list[str]:
+        return self.tiers(IMAGE_KEY, "image_to_image")
 
     def call(self, key: str, method: str, url: str, **options: Any) -> dict[str, Any]:
         # A key pasted with a space or a line break around it is not a legal header value.
-        headers = {"Authorization": f"Key {os.environ[key].strip()}"}
+        secret = os.environ[key].strip()
+        headers = {"Authorization": f"Key {secret}"}
         try:
             response = self.http.request(method, url, headers=headers, **options)
         except httpx.HTTPError as error:
             raise GenerationFailed(f"cannot reach the provider: {type(error).__name__}") from None
         if response.status_code >= 400:
-            raise GenerationFailed(
-                f"provider answered {response.status_code}: {response.text[:500]}"
-            )
+            # This text is logged. A provider that repeats the key back must not put it there.
+            said = response.text.replace(secret, "[key]")[:500]
+            raise GenerationFailed(f"provider answered {response.status_code}: {said}")
         body: dict[str, Any] = response.json()
         return body
 

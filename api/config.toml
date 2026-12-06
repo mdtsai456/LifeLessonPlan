@@ -52,10 +52,12 @@ max_texture_long_edge = 1024  # 像素，暫定
 image_to_model_models = ["fal-ai/trellis", "", ""]
 texture_size = 1024           # 送給生成服務的貼圖尺寸
 mesh_simplify = 0.98          # 請生成服務減掉多少比例的面，0.9 到 0.98；服務的預設是 0.95
-# 沒有選圖片時，先用這個模型由文字生成一張圖片。可用環境變數 TEXT_TO_IMAGE_CHEAPEST_MODEL 覆蓋。
-text_to_image_model = "fal-ai/z-image/turbo"
+# 文字生圖與圖生圖用的模型，同樣由便宜到貴，結果不是可用的圖片時改用下一個。
+# 各級可用環境變數 TEXT_TO_IMAGE_ 與 IMAGE_TO_IMAGE_ 加上 CHEAPEST_MODEL、CHEAPER_MODEL、CHEAP_MODEL 覆蓋。
+text_to_image_models = ["fal-ai/z-image/turbo", "", ""]
+image_to_image_models = ["fal-ai/qwen-image-edit", "", ""]
 image_size = "square_hd"      # 生成圖片的尺寸，1024 × 1024
-# 老師輸入的文字放進 {prompt}。其餘是為了讓圖片適合轉成模型。
+# 老師輸入的文字放進 {prompt}。其餘是為了讓圖片適合轉成模型；只要圖片時，文字原樣送出。
 image_prompt = "{prompt}，單一物品，完整入鏡，置中，純白背景，沒有文字"
 prompt_max_length = 200       # 老師輸入的描述文字
 poll_seconds = 5              # 多久向生成服務查一次進度

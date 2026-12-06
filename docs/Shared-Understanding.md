@@ -263,11 +263,9 @@ Unity 主動取得學生資料，僅部署於受控訓練裝置，不提供一�
 | Probe | `02750963`，公司統一編號，以 String 傳遞 |
 | API Key | Unity API 的獨立存取憑證 |
 
-Probe 是公司識別資訊，不是秘密憑證。共用 API Key 在 Unity 客戶端仍可能外洩，受控裝置不等於完整的安全保證。正式設計須處理此信任邊界及權限驗證。已確認的最低措施有四項。Unity API 不回傳學生姓名。Unity API 套用速率限制，以來源 IP 加 Student Code 為單位每分鐘 120 次，另設每個 IP 每分鐘 3,000 次的總上限；兩個數值皆放在設定檔，於負載測試及確認部署場域後校正。API Key 由後端環境變數管理，以便更換。憑證以標頭 `X-Unity-Key`、`X-Probe` 傳遞，不放在網址參數。
+Probe 是公司識別資訊，不是秘密憑證。共用 API Key 在 Unity 客戶端仍可能外洩，受控裝置不等於完整的安全保證。兩支 API 已實作於 `app/unity.py`；API Key 放在環境變數 `UNITY_API_KEY`，以便更換。速率限制的兩個數值於負載測試及確認部署場域後校正。
 
-Unity 只需要兩支業務 API。兩支 API 都必須驗證 Student Code、Probe 及 API Key。路徑、欄位與錯誤代碼見 `openapi.yaml`。
-
-第二支 API 使用 Configuration ID，而不是 Game Type，因為同一學生可以有多份相同遊戲類型的配置。後端必須驗證配置屬於該學生。素材使用 Presigned URL，直接向 Private Storage Bucket 下載；不另外建立第三支素材下載 API。Presigned URL 效期初步設為 1 小時，依 Unity 端回報的預載時間調整。
+素材使用 Presigned URL，直接向 Private Storage Bucket 下載；不另外建立第三支素材下載 API。Presigned URL 效期初步設為 1 小時，依 Unity 端回報的預載時間調整。
 
 ### 載入流程
 
@@ -487,7 +485,6 @@ flowchart TD
 第一段交付的 Issue 已開在 GitHub Issues，標題以 1 至 12 編號。本文件的「第 N 號」指標題編號，不是 GitHub 的 Issue 編號。清單如下：
 
 4. Railway 部署骨架（一個環境、Volume、Bucket）
-10. Unity 兩支 API 與契約測試
 11. 行程內的清理與備份任務
 12. 批次功能：貼上名單建立學生、配置複製給多位學生、整套複製
 

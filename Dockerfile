@@ -12,5 +12,6 @@ COPY api/pyproject.toml api/uv.lock api/.python-version ./
 RUN uv sync --locked --no-dev
 COPY api/ ./
 COPY --from=web /web/dist /app/web/dist
+# --forwarded-allow-ips：容器只接受 Railway 代理轉來的連線，信任它帶來的來源 IP（Unity API 的限流要用）。
 # 先執行 Migration 再啟動；Volume 只在執行階段掛載，所以 Migration 不放在建置階段。
-CMD ["sh", "-c", "uv run --no-dev alembic upgrade head && uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "uv run --no-dev alembic upgrade head && uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --forwarded-allow-ips '*'"]

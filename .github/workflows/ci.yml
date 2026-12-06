@@ -56,6 +56,31 @@ jobs:
     name: Integration and E2E
     needs: [web, api]
     runs-on: ubuntu-latest
+    env:
+      DATABASE_PATH: ${{ runner.temp }}/e2e.db
+      STORAGE_PATH: ${{ runner.temp }}/e2e-storage
+      # 只給這次執行中的測試伺服器使用，不是正式的 Key。
+      UNITY_API_KEY: e2e-only-key
+      BASE_URL: http://localhost:8000
     steps:
-      # 預留的工作階段。整合測試與 Playwright 主流程於第 10 號 Issue 加入。
-      - run: echo "No integration or end-to-end tests yet."
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: npm ci && npm run build && npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Start the server with a fresh database and the test accounts
+        working-directory: api
+        run: |
+          uv sync --locked
+          uv run alembic upgrade head
+          uv run python -m app.accounts create --mode same --out "$RUNNER_TEMP/teachers.csv"
+          uv run uvicorn app.main:app --port 8000 &
+          timeout 30 sh -c 'until curl -sf http://localhost:8000/api/health; do sleep 1; done'
+      - run: npm run e2e
+        working-directory: web

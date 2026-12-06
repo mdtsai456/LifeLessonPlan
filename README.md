@@ -13,6 +13,7 @@ npm run lint       # ESLint
 npm run typecheck  # tsc
 npm test           # Vitest
 npm run build      # 建置到 web/dist
+npm run e2e        # Playwright 主流程；需先啟動後端（已建置前端、已建立 same 模式帳號、設定 UNITY_API_KEY），以 BASE_URL 指定位址
 ```
 
 後端，在 `api/` 執行：

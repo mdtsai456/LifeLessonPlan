@@ -27,3 +27,7 @@ coverage/
 
 # 本機開發的素材檔案
 storage/
+
+# Playwright
+test-results/
+playwright-report/

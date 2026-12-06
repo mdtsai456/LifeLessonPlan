@@ -787,6 +787,9 @@ model-viewer.preview {
 .questions li {
   padding-block: 0.5rem;
   border-bottom: 1px solid var(--line);
+}
+
+.questions li[draggable] {
   cursor: grab;
 }
 
@@ -810,4 +813,9 @@ model-viewer.preview {
   color: #fff;
   font-size: 0.75rem;
   font-weight: 700;
+}
+
+/* SortArena: a category's models sit on their own line under its name. */
+.models {
+  flex-basis: 100%;
 }

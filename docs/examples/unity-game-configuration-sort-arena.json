@@ -1,0 +1,81 @@
+{
+  "configuration_id": 16,
+  "game_type": "sort_arena",
+  "schema_version": 1,
+  "revision": 1,
+  "opening_dialogue": [
+    "把東西踢進正確的球門。"
+  ],
+  "ending_dialogue": [
+    "全部分對了。"
+  ],
+  "settings": {
+    "categories": [
+      {
+        "name": "水果",
+        "material_ids": [
+          301,
+          302
+        ]
+      },
+      {
+        "name": "文具",
+        "material_ids": [
+          303
+        ]
+      },
+      {
+        "name": "家具",
+        "material_ids": [
+          304,
+          305,
+          306
+        ]
+      }
+    ]
+  },
+  "materials": [
+    {
+      "material_id": 301,
+      "type": "model",
+      "name": "蘋果",
+      "url": "https://bucket.example/materials/12dc4.glb?X-Amz-Signature=abc",
+      "size_bytes": 1501000
+    },
+    {
+      "material_id": 302,
+      "type": "model",
+      "name": "香蕉",
+      "url": "https://bucket.example/materials/12ec4.glb?X-Amz-Signature=abc",
+      "size_bytes": 1502000
+    },
+    {
+      "material_id": 303,
+      "type": "model",
+      "name": "鉛筆",
+      "url": "https://bucket.example/materials/12fc4.glb?X-Amz-Signature=abc",
+      "size_bytes": 1503000
+    },
+    {
+      "material_id": 304,
+      "type": "model",
+      "name": "椅子",
+      "url": "https://bucket.example/materials/130c4.glb?X-Amz-Signature=abc",
+      "size_bytes": 1504000
+    },
+    {
+      "material_id": 305,
+      "type": "model",
+      "name": "桌子",
+      "url": "https://bucket.example/materials/131c4.glb?X-Amz-Signature=abc",
+      "size_bytes": 1505000
+    },
+    {
+      "material_id": 306,
+      "type": "model",
+      "name": "書櫃",
+      "url": "https://bucket.example/materials/132c4.glb?X-Amz-Signature=abc",
+      "size_bytes": 1506000
+    }
+  ]
+}

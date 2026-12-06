@@ -28,6 +28,7 @@ from app.students import own_student
 
 LIMITS = CONFIG["limits"]
 PARKOUR = CONFIG["decision_parkour"]
+ARENA = CONFIG["sort_arena"]
 COPY_SUFFIX = "（副本）"
 
 router = APIRouter(prefix="/api", tags=["configurations"])
@@ -48,7 +49,7 @@ Line = Annotated[
 Dialogue = Annotated[list[Line], Field(max_length=LIMITS["dialogue_max_lines"])]
 MaterialId = Annotated[int, Field(ge=1)]
 ThreeMaterials = Annotated[list[MaterialId], Field(min_length=3, max_length=3)]
-GameType = Literal["memory_match", "decision_parkour"]
+GameType = Literal["memory_match", "decision_parkour", "sort_arena"]
 
 
 class Settings(BaseModel):
@@ -123,11 +124,48 @@ class DecisionParkourSettings(Settings):
         return "model"
 
 
-# One entry per game: its schema version and its settings. The other three games are added
+class Category(BaseModel):
+    """One goal: the name the teacher gives it and the models that belong in it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+    material_ids: Annotated[list[MaterialId], Field(min_length=1)]
+
+
+class SortArenaSettings(Settings):
+    categories: Annotated[
+        list[Category], Field(min_length=ARENA["min_goals"], max_length=ARENA["max_goals"])
+    ]
+
+    @model_validator(mode="after")
+    def rules_across_categories(self) -> "SortArenaSettings":
+        names = [category.name for category in self.categories]
+        if len(set(names)) != len(names):
+            raise ValueError("分類名稱不能重複")
+        ids = self.material_ids()
+        if len(set(ids)) != len(ids):
+            raise ValueError("同一份配置的模型不能重複")
+        most = len(self.categories) * ARENA["max_models_per_goal"]
+        if len(ids) > most:
+            raise ValueError(f"{len(self.categories)} 個球門最多 {most} 個模型")
+        return self
+
+    def material_ids(self) -> list[int]:
+        return [
+            material_id for category in self.categories for material_id in category.material_ids
+        ]
+
+    def material_type(self) -> str:
+        return "model"
+
+
+# One entry per game: its schema version and its settings. The other two games are added
 # here in their own stages.
 GAMES: dict[str, tuple[int, type[Settings]]] = {
     "memory_match": (1, MemoryMatchSettings),
     "decision_parkour": (1, DecisionParkourSettings),
+    "sort_arena": (1, SortArenaSettings),
 }
 
 

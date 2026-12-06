@@ -5,6 +5,8 @@ import { api, ApiError } from './api.ts'
 import { CopyPanel } from './copy.tsx'
 import { newQuestion, ParkourFields } from './decision-parkour.tsx'
 import type { Question, Slot } from './decision-parkour.tsx'
+import { ArenaFields, newCategory } from './sort-arena.tsx'
+import type { Category } from './sort-arena.tsx'
 
 type Student = { id: number; code: string; display_name: string }
 type Summary = {
@@ -23,6 +25,7 @@ type DecisionParkour = {
   speed: number
   questions: { correct_material_id: number; distractor_material_ids: number[] }[]
 }
+type SortArena = { categories: { name: string; material_ids: number[] }[] }
 type Configuration = {
   id: number
   student_id: number
@@ -31,7 +34,7 @@ type Configuration = {
   revision: number
   opening_dialogue: string[]
   ending_dialogue: string[]
-  settings: MemoryMatch | DecisionParkour
+  settings: MemoryMatch | DecisionParkour | SortArena
 }
 type Material = { id: number; name: string; created_by: string }
 type MaterialPage = {
@@ -45,6 +48,7 @@ type Tag = { id: number; name: string }
 const GAME_NAMES: Record<string, string> = {
   memory_match: 'MemoryMatch 記憶翻牌',
   decision_parkour: 'DecisionParkour 決策跑酷',
+  sort_arena: 'SortArena 分類競技場',
 }
 const MAX_LINES = 20
 const MAX_LINE_LENGTH = 200
@@ -107,6 +111,9 @@ export function ConfigurationsPage() {
         <Link to={`/students/${studentId}/configurations/new`}>新增 MemoryMatch 配置</Link>
         <Link to={`/students/${studentId}/configurations/new?game=decision_parkour`}>
           新增 DecisionParkour 配置
+        </Link>
+        <Link to={`/students/${studentId}/configurations/new?game=sort_arena`}>
+          新增 SortArena 配置
         </Link>
       </p>
       {!items ? (
@@ -372,10 +379,15 @@ export function ConfigurationEditor() {
   const configurationId = params.configurationId ? Number(params.configurationId) : null
   const [studentId, setStudentId] = useState(params.studentId ? Number(params.studentId) : null)
   const [loaded, setLoaded] = useState(configurationId === null)
-  const [gameType, setGameType] = useState(
-    useSearchParams()[0].get('game') === 'decision_parkour' ? 'decision_parkour' : 'memory_match',
-  )
+  const asked = useSearchParams()[0].get('game') ?? ''
+  const [gameType, setGameType] = useState(asked in GAME_NAMES ? asked : 'memory_match')
   const parkour = gameType === 'decision_parkour'
+  const arena = gameType === 'sort_arena'
+  const [categories, setCategories] = useState<Category[]>(() => [
+    newCategory(),
+    newCategory(),
+    newCategory(),
+  ])
   const [theme, setTheme] = useState('')
   const [speed, setSpeed] = useState('1')
   const [questions, setQuestions] = useState<Question[]>(() => [
@@ -390,7 +402,7 @@ export function ConfigurationEditor() {
   const [opening, setOpening] = useState<string[]>([])
   const [ending, setEnding] = useState<string[]>([])
   const [revision, setRevision] = useState(0)
-  // `group` is a question's position when the game is DecisionParkour.
+  // `group` is a question's position in DecisionParkour and a category's in SortArena.
   const [picking, setPicking] = useState<{
     group: 'pairs' | 'distractors' | number
     index: number
@@ -405,7 +417,12 @@ export function ConfigurationEditor() {
     setStudentId(configuration.student_id)
     setName(configuration.name)
     const settings = configuration.settings
-    if ('questions' in settings) {
+    if ('categories' in settings) {
+      setGameType('sort_arena')
+      setCategories(
+        settings.categories.map((category) => newCategory(category.name, category.material_ids)),
+      )
+    } else if ('questions' in settings) {
       setGameType('decision_parkour')
       setTheme(settings.theme)
       setSpeed(String(settings.speed))
@@ -436,20 +453,27 @@ export function ConfigurationEditor() {
     name,
     opening_dialogue: opening,
     ending_dialogue: ending,
-    settings: parkour
+    settings: arena
       ? {
-          theme,
-          speed: Number(speed),
-          questions: questions.map(({ materials }) => ({
-            correct_material_id: materials[0],
-            distractor_material_ids: materials.slice(1),
+          categories: categories.map((category) => ({
+            name: category.name,
+            material_ids: category.materials,
           })),
         }
-      : {
-          memory_seconds: Number(seconds),
-          pair_material_ids: pairs,
-          distractor_material_ids: distractors,
-        },
+      : parkour
+        ? {
+            theme,
+            speed: Number(speed),
+            questions: questions.map(({ materials }) => ({
+              correct_material_id: materials[0],
+              distractor_material_ids: materials.slice(1),
+            })),
+          }
+        : {
+            memory_seconds: Number(seconds),
+            pair_material_ids: pairs,
+            distractor_material_ids: distractors,
+          },
   })
 
   async function run(action: () => Promise<void>) {
@@ -479,11 +503,15 @@ export function ConfigurationEditor() {
 
   function save(event: FormEvent) {
     event.preventDefault()
+    if (arena && categories.some((category) => category.materials.length === 0)) {
+      setError('每個分類至少要有一個模型')
+      return
+    }
     if (parkour && questions.some((question) => question.materials.includes(null))) {
       setError('每一題的三個模型都要選好才能儲存')
       return
     }
-    if (!parkour && [...pairs, ...distractors].includes(null)) {
+    if (!parkour && !arena && [...pairs, ...distractors].includes(null)) {
       setError('六張圖片都要選好才能儲存')
       return
     }
@@ -513,6 +541,14 @@ export function ConfigurationEditor() {
     if (!picking) return
     const { group, index: slot } = picking
     setPicking(null)
+    if (arena) {
+      setCategories(
+        categories.map((category, at) =>
+          at === group ? { ...category, materials: [...category.materials, id] } : category,
+        ),
+      )
+      return
+    }
     if (typeof group === 'number') {
       setQuestions(
         questions.map((question, at) =>
@@ -536,14 +572,17 @@ export function ConfigurationEditor() {
   // What the open picker may not offer: the other materials that must differ from this one.
   const pickingFrom = !picking
     ? []
-    : typeof picking.group === 'number'
-      ? questions[picking.group].materials
-      : [...pairs, ...distractors]
-  const current = !picking
-    ? null
-    : typeof picking.group === 'number'
-      ? questions[picking.group].materials[picking.index]
-      : (picking.group === 'pairs' ? pairs : distractors)[picking.index]
+    : arena
+      ? categories.flatMap((category) => category.materials)
+      : typeof picking.group === 'number'
+        ? questions[picking.group].materials
+        : [...pairs, ...distractors]
+  const current =
+    !picking || arena
+      ? null
+      : typeof picking.group === 'number'
+        ? questions[picking.group].materials[picking.index]
+        : (picking.group === 'pairs' ? pairs : distractors)[picking.index]
   const taken = pickingFrom.filter((id) => id !== null && id !== current) as number[]
 
   return (
@@ -552,8 +591,7 @@ export function ConfigurationEditor() {
         <Link to={`/students/${studentId}/configurations`}>← 配置列表</Link>
       </p>
       <h2>
-        {configurationId === null ? '新增' : '編輯'} {parkour ? 'DecisionParkour' : 'MemoryMatch'}{' '}
-        配置
+        {configurationId === null ? '新增' : '編輯'} {GAME_NAMES[gameType].split(' ')[0]} 配置
       </h2>
       <form onSubmit={save} className="panel">
         <label>
@@ -565,7 +603,13 @@ export function ConfigurationEditor() {
             required
           />
         </label>
-        {parkour ? (
+        {arena ? (
+          <ArenaFields
+            categories={categories}
+            onChange={setCategories}
+            onAdd={(category) => setPicking({ group: category, index: 0 })}
+          />
+        ) : parkour ? (
           <ParkourFields
             theme={theme}
             speed={speed}
@@ -613,7 +657,7 @@ export function ConfigurationEditor() {
 
       {picking && (
         <MaterialPicker
-          type={parkour ? 'model' : 'image'}
+          type={parkour || arena ? 'model' : 'image'}
           taken={taken}
           onPick={pick}
           onClose={() => setPicking(null)}

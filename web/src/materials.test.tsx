@@ -372,3 +372,53 @@ test('generates from a description alone: the picture is reviewed before the mod
   expect(await pending.findByText('生成中…')).toBeInTheDocument()
   expect(paths(calls)).toContain('POST /api/generations/7/model')
 })
+
+test('generates a picture from text, and one from a picture in the library', async () => {
+  const { routes, calls } = start()
+  await screen.findByText('文具（0 個素材）')
+  const picture = { output: 'image', source_material_id: null }
+  routes['POST /api/generations'] = { status: 201, body: generation(8, 'running', picture) }
+  routes['GET /api/generations'] = generationsOf(
+    generation(8, 'ready', { ...picture, has_image: true, size_bytes: 1024 }),
+  )
+
+  fireEvent.change(screen.getByLabelText('要生成什麼'), { target: { value: 'image' } })
+  fireEvent.change(screen.getByLabelText('描述要生成的物品'), { target: { value: '戴帽子的貓' } })
+  fireEvent.change(screen.getByLabelText('圖片的 Tag'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: '開始生成' }))
+  const pending = within(await screen.findByRole('region', { name: '待確認的生成結果' }))
+  expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+    prompt: '戴帽子的貓',
+    source_material_id: null,
+    tag_id: 2,
+    output: 'image',
+  })
+  // The picture is the result: it is shown, named and confirmed, with nothing about models.
+  expect(pending.getByAltText('生成的圖片')).toHaveAttribute('src', '/api/generations/8/image')
+  expect(pending.queryByRole('button', { name: '預覽模型' })).toBeNull()
+  expect(pending.queryByRole('button', { name: '用這張圖生成模型' })).toBeNull()
+  routes['POST /api/generations/8/confirm'] = { status: 201, body: material(4, '貓') }
+  routes['GET /api/generations'] = generationsOf()
+  fireEvent.change(pending.getByLabelText('圖片名稱'), { target: { value: '貓' } })
+  fireEvent.click(pending.getByRole('button', { name: '確認加入素材庫' }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: '待確認的生成結果' })).toBeNull())
+  expect(calls.find((call) => call.path === '/api/generations/8/confirm')?.body).toEqual({
+    name: '貓',
+  })
+
+  fireEvent.click(screen.getByRole('button', { name: '用這張圖生成圖片' }))
+  expect(screen.getByText('依描述修改圖片「蘋果」，存成新的圖片；原圖不會變。')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('描述要生成的物品'), { target: { value: '變成綠色' } })
+  fireEvent.click(screen.getByRole('button', { name: '開始生成' }))
+  await waitFor(() =>
+    expect(
+      calls.filter((call) => call.path === '/api/generations' && call.method === 'POST'),
+    ).toHaveLength(2),
+  )
+  expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({
+    prompt: '變成綠色',
+    source_material_id: 1,
+    tag_id: 2,
+    output: 'image',
+  })
+})

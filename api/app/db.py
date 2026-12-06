@@ -118,7 +118,7 @@ class Material(Base):
 
 
 class Generation(Base):
-    """A model being generated, or generated and waiting for the teacher to confirm it."""
+    """A model or picture being generated, or waiting for the teacher to confirm it."""
 
     __tablename__ = "generations"
     __table_args__ = (
@@ -136,6 +136,8 @@ class Generation(Base):
     # the prompt and kept under image_key once it exists.
     source_material_id: Mapped[int | None] = mapped_column(ForeignKey("materials.id"))
     image_key: Mapped[str] = mapped_column(String, default="", server_default="")
+    # "model", or "image" when the picture itself is what the teacher wants.
+    output: Mapped[str] = mapped_column(String, default="model", server_default="model")
     status: Mapped[str] = mapped_column(String)
     tier: Mapped[int] = mapped_column(default=0, server_default="0")
     # Empty until the provider has accepted the request.

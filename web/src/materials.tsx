@@ -23,6 +23,7 @@ type Generation = {
   id: number
   prompt: string
   source_material_id: number | null
+  output?: 'model' | 'image'
   has_image: boolean
   status: 'running' | 'review' | 'ready' | 'failed'
   error: string
@@ -80,6 +81,7 @@ export function MaterialsPage() {
   const [prompt, setPrompt] = useState('')
   const [source, setSource] = useState<Material | null>(null)
   const [generationTag, setGenerationTag] = useState('')
+  const [output, setOutput] = useState<'model' | 'image'>('model')
   const promptInput = useRef<HTMLInputElement>(null)
   const [modelNames, setModelNames] = useState<Record<number, string>>({})
   const [tick, setTick] = useState(0)
@@ -196,8 +198,9 @@ export function MaterialsPage() {
     run(() => api(`/api/materials/${material.id}`, { method: 'DELETE' }))
   }
 
-  function pickSource(material: Material) {
+  function pickSource(material: Material, wanted: 'model' | 'image') {
     setSource(material)
+    setOutput(wanted)
     setGenerationTag(String(material.tag_id))
     promptInput.current?.focus()
   }
@@ -212,6 +215,8 @@ export function MaterialsPage() {
             prompt,
             tag_id: Number(generationTag),
             source_material_id: source?.id ?? null,
+            // The API makes a model unless told otherwise.
+            ...(output === 'image' && { output }),
           },
           idempotencyKey: key,
         }),
@@ -293,7 +298,17 @@ export function MaterialsPage() {
       </form>
 
       <form onSubmit={generate} className="panel">
-        <h3>生成 3D 模型</h3>
+        <h3>生成 3D 模型或圖片</h3>
+        <label>
+          要生成什麼
+          <select
+            value={output}
+            onChange={(event) => setOutput(event.target.value as 'model' | 'image')}
+          >
+            <option value="model">3D 模型</option>
+            <option value="image">圖片</option>
+          </select>
+        </label>
         <label>
           描述要生成的物品
           <input
@@ -307,7 +322,11 @@ export function MaterialsPage() {
         </label>
         {source ? (
           <p className="row wrap">
-            <span>用圖片「{source.name}」生成模型。</span>
+            <span>
+              {output === 'image'
+                ? `依描述修改圖片「${source.name}」，存成新的圖片；原圖不會變。`
+                : `用圖片「${source.name}」生成模型。`}
+            </span>
             <button type="button" onClick={() => setSource(null)}>
               不用圖片
             </button>
@@ -315,12 +334,14 @@ export function MaterialsPage() {
         ) : (
           <p>
             <small>
-              不需要圖片：系統會先依描述生成一張圖片給你確認，再用它生成模型。想用現有圖片，請在下方素材按「用這張圖生成模型」。
+              {output === 'image'
+                ? '不需要圖片：系統會依描述生成一張圖片。想從現有圖片修改，請在下方素材按「用這張圖生成圖片」。'
+                : '不需要圖片：系統會先依描述生成一張圖片給你確認，再用它生成模型。想用現有圖片，請在下方素材按「用這張圖生成模型」。'}
             </small>
           </p>
         )}
         <label>
-          模型的 Tag
+          {output === 'image' ? '圖片的 Tag' : '模型的 Tag'}
           <select
             value={generationTag}
             onChange={(event) => setGenerationTag(event.target.value)}
@@ -345,7 +366,7 @@ export function MaterialsPage() {
           <ul className="plain">
             {generations.map((generation) => (
               <li key={generation.id} className="row wrap generation">
-                {generation.source_material_id !== null ? (
+                {generation.source_material_id !== null && generation.output !== 'image' ? (
                   <img
                     src={`/api/materials/${generation.source_material_id}/thumbnail`}
                     alt="來源圖片"
@@ -383,30 +404,34 @@ export function MaterialsPage() {
                     className="row wrap name"
                     onSubmit={(event) => confirmGeneration(event, generation)}
                   >
-                    <small>
-                      {generation.triangles} 個三角面・
-                      {(generation.size_bytes / 1024 / 1024).toFixed(1)} MB
-                    </small>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPreviewing(previewing === generation.id ? null : generation.id)
-                      }
-                    >
-                      {previewing === generation.id ? '收起預覽' : '預覽模型'}
-                    </button>
-                    <a href={`/api/generations/${generation.id}/file`} download="model.glb">
-                      下載模型
-                    </a>
-                    {previewing === generation.id && (
-                      <ModelPreview
-                        src={`/api/generations/${generation.id}/file`}
-                        alt={`${generation.prompt}的 3D 模型`}
-                      />
+                    {generation.output !== 'image' && (
+                      <>
+                        <small>
+                          {generation.triangles} 個三角面・
+                          {(generation.size_bytes / 1024 / 1024).toFixed(1)} MB
+                        </small>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewing(previewing === generation.id ? null : generation.id)
+                          }
+                        >
+                          {previewing === generation.id ? '收起預覽' : '預覽模型'}
+                        </button>
+                        <a href={`/api/generations/${generation.id}/file`} download="model.glb">
+                          下載模型
+                        </a>
+                        {previewing === generation.id && (
+                          <ModelPreview
+                            src={`/api/generations/${generation.id}/file`}
+                            alt={`${generation.prompt}的 3D 模型`}
+                          />
+                        )}
+                      </>
                     )}
                     <input
-                      aria-label="模型名稱"
-                      placeholder="模型名稱"
+                      aria-label={generation.output === 'image' ? '圖片名稱' : '模型名稱'}
+                      placeholder={generation.output === 'image' ? '圖片名稱' : '模型名稱'}
                       value={modelNames[generation.id] ?? generation.prompt.slice(0, 50)}
                       onChange={(event) =>
                         setModelNames({ ...modelNames, [generation.id]: event.target.value })
@@ -520,7 +545,7 @@ export function MaterialsPage() {
       ) : page.total === 0 ? (
         <div className="empty">
           <p>沒有符合的素材。</p>
-          <small>可以在上方上傳圖片，或用文字生成 3D 模型。</small>
+          <small>可以在上方上傳圖片，或用文字生成圖片與 3D 模型。</small>
         </div>
       ) : (
         <>
@@ -539,9 +564,22 @@ export function MaterialsPage() {
                   {material.is_private && '・只有我能用'}
                 </small>
                 {material.type === 'image' && (
-                  <button type="button" disabled={busy} onClick={() => pickSource(material)}>
-                    用這張圖生成模型
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => pickSource(material, 'model')}
+                    >
+                      用這張圖生成模型
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => pickSource(material, 'image')}
+                    >
+                      用這張圖生成圖片
+                    </button>
+                  </>
                 )}
                 {material.created_by === me && (
                   <div className="row">

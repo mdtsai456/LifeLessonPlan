@@ -1,7 +1,8 @@
-"""Generating 3D models from a description, through the provider's queue.
+"""Generating 3D models and pictures from a description, through the provider's queue.
 
-The model is made from a picture. The teacher either picks one from the library, or lets a
-picture be generated from the description and looks at it before the model is made from it.
+A picture is made from the description alone, or by changing a picture from the library as
+the description says. A model is made from a picture: the teacher either picks one from the
+library, or lets one be generated from the description and looks at it first.
 
 A request is paid for once: its row is written before the provider is called, and nothing here
 ever sends the same request again. A restart picks the unfinished rows up from the database.
@@ -12,7 +13,7 @@ import json
 import logging
 import uuid
 from datetime import UTC, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
@@ -54,6 +55,7 @@ class NewGeneration(BaseModel):
     ]
     tag_id: int
     source_material_id: int | None = None
+    output: Literal["model", "image"] = "model"
 
 
 class Confirmation(BaseModel):
@@ -74,6 +76,7 @@ def to_json(generation: db.Generation) -> dict[str, Any]:
         "tag_id": generation.tag_id,
         "prompt": generation.prompt,
         "source_material_id": generation.source_material_id,
+        "output": generation.output,
         "has_image": bool(generation.image_key),
         "status": generation.status,
         "error": generation.error,
@@ -96,7 +99,15 @@ def own_generation(session: Session, teacher: db.Teacher, generation_id: int) ->
 
 def wants_picture(generation: db.Generation) -> bool:
     """Whether the next thing to generate is the picture and not yet the model."""
+    if generation.output == "image":
+        return not generation.image_key
     return generation.source_material_id is None and not generation.image_key
+
+
+def picture_models(generator: Generator, output: str, source: int | None) -> list[str]:
+    """The tiers for the picture stage: changing a library picture, or painting from text."""
+    edits = output == "image" and source is not None
+    return generator.edit_models() if edits else generator.image_models()
 
 
 def picture_type(key: str) -> str:
@@ -119,12 +130,23 @@ def send(engine: Engine, storage: Storage, generator: Generator, generation_id: 
     with Session(engine) as session:
         generation = session.get_one(db.Generation, generation_id)
         arguments: dict[str, Any]
+        source = generation.source_material_id
         if wants_picture(generation):
-            key, model = IMAGE_KEY, generator.image_model()
-            arguments = {
-                "prompt": SETTINGS["image_prompt"].format(prompt=generation.prompt),
-                "image_size": SETTINGS["image_size"],
-            }
+            key = IMAGE_KEY
+            model = picture_models(generator, generation.output, source)[generation.tier]
+            if generation.output == "model":
+                arguments = {
+                    "prompt": SETTINGS["image_prompt"].format(prompt=generation.prompt),
+                    "image_size": SETTINGS["image_size"],
+                }
+            elif source is None:
+                arguments = {"prompt": generation.prompt, "image_size": SETTINGS["image_size"]}
+            else:
+                picture = session.get_one(db.Material, source).object_key
+                arguments = {
+                    "prompt": generation.prompt,
+                    "image_url": storage.url(picture, SETTINGS["source_url_seconds"]),
+                }
         else:
             picture = (
                 generation.image_key
@@ -159,7 +181,13 @@ def start_generation(
     request: Request, body: NewGeneration, teacher: Teacher, session: WriteDb, key: IdempotencyKey
 ) -> JSONResponse:
     generator: Generator = request.app.state.generator
-    if not generator.models() or (body.source_material_id is None and not generator.image_model()):
+    if body.output == "image":
+        available = bool(picture_models(generator, "image", body.source_material_id))
+    else:
+        available = bool(generator.models()) and (
+            body.source_material_id is not None or bool(generator.image_models())
+        )
+    if not available:
         raise ApiError(503, "generation_unavailable", "尚未設定生成服務，請聯絡工程師")
     created: list[int] = []
 
@@ -176,6 +204,7 @@ def start_generation(
             tag_id=body.tag_id,
             prompt=body.prompt,
             source_material_id=body.source_material_id,
+            output=body.output,
             status="running",
             created_at=now,
             updated_at=now,
@@ -239,7 +268,11 @@ def generation_file(
     generation = own_generation(session, teacher, generation_id)
     if generation.status != "ready":
         raise ApiError(409, "generation_not_ready", "這個生成結果還不能使用")
-    return Response(request.app.state.storage.get(generation.object_key), media_type=GLB)
+    storage: Storage = request.app.state.storage
+    if generation.output == "image":
+        key = generation.image_key
+        return Response(storage.get(key), media_type=picture_type(key))
+    return Response(storage.get(generation.object_key), media_type=GLB)
 
 
 @router.post("/{generation_id}/confirm", status_code=201)
@@ -250,6 +283,8 @@ def confirm_generation(
     if generation.status != "ready":
         raise ApiError(409, "generation_not_ready", "這個生成結果還不能使用")
     storage: Storage = request.app.state.storage
+    if generation.output == "image":
+        return confirm_picture(generation, body, storage, teacher, session)
     # The picture the model was made from stands in for a rendering of the model.
     if generation.source_material_id is None:
         thumbnail = process(storage.get(generation.image_key)).thumbnail
@@ -292,6 +327,48 @@ def confirm_generation(
     return result
 
 
+def confirm_picture(
+    generation: db.Generation,
+    body: Confirmation,
+    storage: Storage,
+    teacher: db.Teacher,
+    session: Session,
+) -> dict[str, Any]:
+    """The generated picture becomes an image material, as an uploaded one would."""
+    image = process(storage.get(generation.image_key))
+    stem = uuid.uuid4().hex
+    object_key = f"materials/{stem}.{image.extension}"
+    thumbnail_key = f"thumbnails/{stem}.{image.extension}"
+    try:
+        storage.put(object_key, image.data, image.content_type)
+        storage.put(thumbnail_key, image.thumbnail, image.content_type)
+        now = db.now()
+        material = db.Material(
+            tag_id=generation.tag_id,
+            type="image",
+            name=body.name,
+            is_private=body.is_private,
+            created_by=teacher.id,
+            object_key=object_key,
+            thumbnail_key=thumbnail_key,
+            content_type=image.content_type,
+            size_bytes=len(image.data),
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(material)
+        temporary = generation.image_key
+        session.delete(generation)
+        session.flush()
+        result = material_json(material, teacher.username)
+        session.commit()
+    except BaseException:
+        delete_files(storage, object_key, thumbnail_key)
+        raise
+    delete_files(storage, temporary)
+    return result
+
+
 @router.delete("/{generation_id}", status_code=204)
 def cancel_generation(
     generation_id: int, request: Request, teacher: Teacher, session: WriteDb
@@ -315,6 +392,12 @@ def advance(engine: Engine, storage: Storage, generator: Generator, generation_i
             generation.tier,
         )
         for_picture = wants_picture(generation)
+        output = generation.output
+        tiers = (
+            picture_models(generator, output, generation.source_material_id)
+            if for_picture
+            else generator.models()
+        )
         # The row was last written when its request went out.
         waited = db.now() - generation.updated_at
 
@@ -345,10 +428,15 @@ def advance(engine: Engine, storage: Storage, generator: Generator, generation_i
             try:
                 image = process(downloaded)
             except ApiError as error:
-                raise GenerationFailed(error.message) from None
-            stored = f"generated/{uuid.uuid4().hex}.{image.extension}"
-            storage.put(stored, image.data, image.content_type)
-            changes = {"status": "review", "image_key": stored}
+                outcome |= {"within_spec": False, "error": error.message}
+                retry = tier + 1 < len(tiers)
+                message = "生成的結果不是可用的圖片，請再試一次"
+            else:
+                stored = f"generated/{uuid.uuid4().hex}.{image.extension}"
+                storage.put(stored, image.data, image.content_type)
+                # The model that follows a reviewed picture starts from its own cheapest tier.
+                changes = {"image_key": stored, "tier": 0, "size_bytes": len(image.data)}
+                changes["status"] = "ready" if output == "image" else "review"
         else:
             # A little over the limit is still downloaded, so that the log can say how far over.
             data = generator.download(model_url(result), LIMITS["max_bytes"] * 4)
@@ -364,7 +452,7 @@ def advance(engine: Engine, storage: Storage, generator: Generator, generation_i
                 "within_spec": not problems,
             }
             if problems:
-                retry = tier + 1 < len(generator.models())
+                retry = tier + 1 < len(tiers)
                 message = "生成的模型不符合素材規格：" + "；".join(problems)
             else:
                 stored = f"generated/{uuid.uuid4().hex}.glb"

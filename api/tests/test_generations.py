@@ -541,3 +541,23 @@ def test_discarding_a_generated_picture_removes_its_file(
     assert teacher.delete(f"/api/generations/{generation['id']}").status_code == 204
     assert stored_files(storage) == []
     assert len(generator.submitted) == 1
+
+
+def test_a_key_pasted_with_a_line_break_still_makes_a_legal_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    from app.fal import Fal
+
+    seen: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["Authorization"])
+        return httpx.Response(200, json={"status_url": "s", "response_url": "r"})
+
+    monkeypatch.setenv("FAL_IMAGE_API_KEY", " not-a-real-key\n")
+    fal = Fal()
+    fal.http = httpx.Client(transport=httpx.MockTransport(answer))
+    assert fal.submit(IMAGE_KEY, "some/model", {}) == Submitted("s", "r")
+    assert seen == ["Key not-a-real-key"]

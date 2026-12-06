@@ -18,13 +18,15 @@ export function setUnauthenticatedHandler(handler: () => void) {
 
 export async function api<T>(
   path: string,
-  options: { method?: string; body?: unknown } = {},
+  options: { method?: string; body?: unknown; idempotencyKey?: string } = {},
 ): Promise<T> {
   const method = options.method ?? 'GET'
+  const headers: Record<string, string> =
+    method === 'GET' ? {} : { 'X-CSRF-Protection': '1', 'Content-Type': 'application/json' }
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
   const response = await fetch(path, {
     method,
-    headers:
-      method === 'GET' ? {} : { 'X-CSRF-Protection': '1', 'Content-Type': 'application/json' },
+    headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
   if (response.status === 204) return undefined as T

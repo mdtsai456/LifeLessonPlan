@@ -1,16 +1,20 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider, LoginForm, RequireAuth, useAuth } from './auth.tsx'
+import { StudentsPage } from './students.tsx'
 
 function Home() {
   const { teacher, logout } = useAuth()
   return (
-    <header>
-      <h1>生活教案</h1>
-      <span>{teacher?.username}</span>
-      <button type="button" onClick={logout}>
-        登出
-      </button>
-    </header>
+    <>
+      <header>
+        <h1>生活教案</h1>
+        <span>{teacher?.username}</span>
+        <button type="button" onClick={logout}>
+          登出
+        </button>
+      </header>
+      <StudentsPage />
+    </>
   )
 }
 

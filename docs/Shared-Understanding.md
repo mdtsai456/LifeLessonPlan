@@ -322,16 +322,9 @@ Unity 主動取得學生資料，僅部署於受控訓練裝置，不提供一�
 
 Probe 是公司識別資訊，不是秘密憑證。共用 API Key 在 Unity 客戶端仍可能外洩，受控裝置不等於完整的安全保證。正式設計須處理此信任邊界及權限驗證。已確認的最低措施有四項。Unity API 不回傳學生姓名。Unity API 套用速率限制，以來源 IP 加 Student Code 為單位每分鐘 120 次，另設每個 IP 每分鐘 3,000 次的總上限；兩個數值皆放在設定檔，於負載測試及確認部署場域後校正。API Key 由後端環境變數管理，以便更換。憑證以標頭 `X-Unity-Key`、`X-Probe` 傳遞，不放在網址參數。
 
-Unity 只需要兩支業務 API。兩支 API 都必須驗證 Student Code、Probe 及 API Key。以下 URL 僅為示意，實際路徑及欄位留待 System Design 確認。
-
-| API | 示意路徑 | 回傳內容 |
-|---|---|---|
-| Get Game Flow | `GET /api/unity/students/{student_code}/game-flow` | 完整流程及其 Revision、Configuration IDs 及 Revisions |
-| Get Game Configuration | `GET /api/unity/students/{student_code}/game-configurations/{configuration_id}` | 遊戲類型、配置、版本、NPC 對話及素材下載網址 |
+Unity 只需要兩支業務 API。兩支 API 都必須驗證 Student Code、Probe 及 API Key。路徑、欄位與錯誤代碼見 `openapi.yaml`。
 
 第二支 API 使用 Configuration ID，而不是 Game Type，因為同一學生可以有多份相同遊戲類型的配置。後端必須驗證配置屬於該學生。素材使用 Presigned URL，直接向 Private Storage Bucket 下載；不另外建立第三支素材下載 API。Presigned URL 效期初步設為 1 小時，依 Unity 端回報的預載時間調整。
-
-Game Flow 回傳節點與連線的完整樹。配置回應中每個素材為 `{material_id, type, name, url, size_bytes}`，`type` 為 `image` 或 `model`。錯誤統一為 `{code, message}`，Unity 依 `code` 判斷。
 
 ### 載入流程
 
@@ -379,42 +372,11 @@ Game Flow 回傳節點與連線的完整樹。配置回應中每個素材為 `{m
 
 SQLite 是結構化資料的 Single Source of Truth，存放於 Persistent Volume。不另外產生衍生配置 JSON 檔；Unity 所需配置由 FastAPI 於請求時產生。圖片、3D 模型、貼圖及縮圖存放於 Private Storage Bucket，SQLite 只保存 Metadata 與 Object Key 等引用資料。
 
-### 初步資料表
-
-| Table | 責任 |
-|---|---|
-| `teachers` | 老師帳號、已發出的學生流水號 |
-| `students` | 學生資料及 Student Code |
-| `tags` | 全域及系統標籤、建立者 |
-| `materials` | 全域素材資訊、建立者、私有標記 |
-| `game_configurations` | 五款遊戲配置、Schema Version 及 Revision |
-| `configuration_materials` | 配置與素材引用 |
-| `game_flows` | 分支式遊戲流程及 Revision |
-| `game_flow_configurations` | 流程與配置引用 |
-| `login_sessions` | 老師登入 Session |
-| `operations` | 防止重複提交及非同步操作；第一段只建防重複所需的欄位，fal.ai 相關欄位於該階段補上 |
-
-```mermaid
-erDiagram
-    TEACHERS ||--o{ STUDENTS : owns
-    TEACHERS ||--o{ LOGIN_SESSIONS : authenticates
-    TEACHERS ||--o{ OPERATIONS : submits
-    TEACHERS ||--o{ TAGS : creates
-    TEACHERS ||--o{ MATERIALS : creates
-    TAGS ||--o{ MATERIALS : classifies
-    STUDENTS ||--o{ GAME_CONFIGURATIONS : owns
-    STUDENTS ||--o| GAME_FLOWS : owns
-    GAME_CONFIGURATIONS ||--o{ CONFIGURATION_MATERIALS : references
-    MATERIALS ||--o{ CONFIGURATION_MATERIALS : referenced_by
-    GAME_FLOWS ||--o{ GAME_FLOW_CONFIGURATIONS : references
-    GAME_CONFIGURATIONS ||--o{ GAME_FLOW_CONFIGURATIONS : referenced_by
-```
-
 不為五款遊戲分別建立資料表。使用 `game_type` 及遊戲專屬 JSON Schema 區分。Pydantic 驗證配置；Foreign Key、Transaction 及後端驗證共同保護引用。配置內容及素材引用在同一資料庫交易中更新。
 
 SQLite 與 Storage Bucket 不共用 Database Transaction，必須處理部分失敗、補償操作及一致性檢查。
 
-此處為初步邏輯設計，實體 Schema、索引、Constraints、Migration 及 API Contract 尚未定稿。不建立 Unity Game Session 或永久配置歷史版本資料表。
+不建立 Unity Game Session 或永久配置歷史版本資料表。資料表的實體設計見 `system-design.md`。
 
 ## 11. 技術堆疊
 
@@ -581,7 +543,6 @@ flowchart TD
 
 第一段交付的 Issue 已開在 GitHub Issues，標題以 1 至 12 編號。本文件的「第 N 號」指標題編號，不是 GitHub 的 Issue 編號。清單如下：
 
-3. System Design：第一段用到的資料表之實體 Schema、OpenAPI、MemoryMatch 與 Game Flow 的 JSON Schema（先以 PR 審查合併，之後才寫功能程式碼）
 4. Railway 部署骨架（一個環境、Volume、Bucket）
 5. 老師登入、Session、帳號建立腳本、登入限流
 6. 學生 CRUD 與人數上限

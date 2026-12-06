@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "memory-match.schema.json",
+  "title": "MemoryMatch settings",
+  "description": "schema_version 1。伺服器另外檢查：六個素材互不相同、皆為 image 類型、皆為共用或屬於該老師。",
+  "type": "object",
+  "required": ["memory_seconds", "pair_material_ids", "distractor_material_ids"],
+  "additionalProperties": false,
+  "properties": {
+    "memory_seconds": {
+      "description": "記憶時間，單位為秒。範圍由 Unity 端提供，在此之前只要求為正數。",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "pair_material_ids": {
+      "description": "三組正確配對各自使用的素材。",
+      "$ref": "#/$defs/threeMaterials"
+    },
+    "distractor_material_ids": {
+      "description": "三張干擾圖片使用的素材。",
+      "$ref": "#/$defs/threeMaterials"
+    }
+  },
+  "$defs": {
+    "threeMaterials": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 },
+      "minItems": 3,
+      "maxItems": 3,
+      "uniqueItems": true
+    }
+  }
+}

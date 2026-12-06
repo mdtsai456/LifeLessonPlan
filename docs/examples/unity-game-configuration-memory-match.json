@@ -1,0 +1,21 @@
+{
+  "configuration_id": 12,
+  "game_type": "memory_match",
+  "schema_version": 1,
+  "revision": 4,
+  "opening_dialogue": ["我們來玩翻牌遊戲。", "先記住每張牌的位置。"],
+  "ending_dialogue": ["你全部找到了。"],
+  "settings": {
+    "memory_seconds": 10,
+    "pair_material_ids": [101, 102, 103],
+    "distractor_material_ids": [104, 105, 106]
+  },
+  "materials": [
+    { "material_id": 101, "type": "image", "name": "蘋果", "url": "https://bucket.example/materials/3f2a.png?X-Amz-Signature=abc", "size_bytes": 184320 },
+    { "material_id": 102, "type": "image", "name": "香蕉", "url": "https://bucket.example/materials/9c1d.jpg?X-Amz-Signature=abc", "size_bytes": 96211 },
+    { "material_id": 103, "type": "image", "name": "牛奶", "url": "https://bucket.example/materials/77b0.jpg?X-Amz-Signature=abc", "size_bytes": 120044 },
+    { "material_id": 104, "type": "image", "name": "高麗菜", "url": "https://bucket.example/materials/a410.jpg?X-Amz-Signature=abc", "size_bytes": 143002 },
+    { "material_id": 105, "type": "image", "name": "雞肉", "url": "https://bucket.example/materials/e2c9.jpg?X-Amz-Signature=abc", "size_bytes": 131877 },
+    { "material_id": 106, "type": "image", "name": "葡萄", "url": "https://bucket.example/materials/0d5e.png?X-Amz-Signature=abc", "size_bytes": 201533 }
+  ]
+}

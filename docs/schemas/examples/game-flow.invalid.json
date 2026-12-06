@@ -1,0 +1,10 @@
+{
+  "revision": 0,
+  "nodes": [
+    { "id": "start", "type": "start" },
+    { "id": "g1", "type": "game" },
+    { "id": "c1", "type": "choice", "options": [{ "id": "a", "label": "只有一個選項" }] },
+    { "id": "end1", "type": "finish" }
+  ],
+  "edges": [{ "source": "start" }]
+}

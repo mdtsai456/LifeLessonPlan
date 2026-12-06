@@ -1,0 +1,62 @@
+# 唯一的設定檔。這裡的數值可以調整而不必改程式。
+# 機密值不放這裡，放環境變數。
+# 標示「暫定」的數值等 Unity 端回覆後更新。
+
+[students]
+max_per_teacher = 40          # 每位老師的學生人數上限
+max_sequence = 999            # Student Code 流水號的上限，只增不減
+
+[auth]
+session_hours = 24            # 登入有效期限，不因操作延長
+lockout_failures = 5          # 視窗內失敗幾次即鎖定
+lockout_window_minutes = 15
+lockout_minutes = 15
+
+[limits]
+name_max_length = 50              # 學生、Tag、素材、配置的名稱，以及 Choice 選項文字
+dialogue_line_max_length = 200    # 每句對話，以及 Choice 的題目文字
+dialogue_max_lines = 20           # 每段對話最多幾句
+game_flow_max_nodes = 50
+batch_max_students = 40           # 貼上名單一次最多幾行
+
+[images]
+max_upload_bytes = 10485760   # 10 MB
+max_long_edge = 2048          # 像素，超過時縮小
+thumbnail_size = 256          # 像素
+jpeg_quality = 90             # 暫定
+
+[unity]
+rate_per_student_per_minute = 120   # 以來源 IP 加 Student Code 為單位，暫定
+rate_per_ip_per_minute = 3000       # 暫定
+presigned_url_seconds = 3600        # 暫定
+
+[operations]
+retention_days = 7            # Idempotency-Key 的紀錄保存多久
+
+# 超市的插槽與容量。全部暫定，等 Unity 端提供實際的 Slot ID 與容量。
+[market_shopping]
+max_stock_per_slot = 10
+
+[[market_shopping.areas]]
+id = "shelf"
+slots = 21
+
+[[market_shopping.areas]]
+id = "vegetable_fridge"
+slots = 4
+tag = "蔬菜類"
+
+[[market_shopping.areas]]
+id = "fruit_stand"
+slots = 8
+tag = "水果類"
+
+[[market_shopping.areas]]
+id = "meat_fridge"
+slots = 4
+tag = "肉類"
+
+[[market_shopping.areas]]
+id = "milk_fridge"
+slots = 2
+tag = "牛奶類"

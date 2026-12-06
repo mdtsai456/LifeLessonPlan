@@ -20,8 +20,10 @@ type Material = {
 }
 type Generation = {
   id: number
-  source_material_id: number
-  status: 'running' | 'ready' | 'failed'
+  prompt: string
+  source_material_id: number | null
+  has_image: boolean
+  status: 'running' | 'review' | 'ready' | 'failed'
   error: string
   size_bytes: number
   triangles: number
@@ -74,6 +76,10 @@ export function MaterialsPage() {
   const submitTag = useSubmissionKey()
   const submitGeneration = useSubmissionKey()
   const [generations, setGenerations] = useState<Generation[]>([])
+  const [prompt, setPrompt] = useState('')
+  const [source, setSource] = useState<Material | null>(null)
+  const [generationTag, setGenerationTag] = useState('')
+  const promptInput = useRef<HTMLInputElement>(null)
   const [modelNames, setModelNames] = useState<Record<number, string>>({})
   const [tick, setTick] = useState(0)
 
@@ -188,16 +194,33 @@ export function MaterialsPage() {
     run(() => api(`/api/materials/${material.id}`, { method: 'DELETE' }))
   }
 
-  function generate(material: Material) {
-    run(() =>
-      submitGeneration((key) =>
+  function pickSource(material: Material) {
+    setSource(material)
+    setGenerationTag(String(material.tag_id))
+    promptInput.current?.focus()
+  }
+
+  function generate(event: FormEvent) {
+    event.preventDefault()
+    run(async () => {
+      await submitGeneration((key) =>
         api('/api/generations', {
           method: 'POST',
-          body: { source_material_id: material.id, tag_id: material.tag_id },
+          body: {
+            prompt,
+            tag_id: Number(generationTag),
+            source_material_id: source?.id ?? null,
+          },
           idempotencyKey: key,
         }),
-      ),
-    )
+      )
+      setPrompt('')
+      setSource(null)
+    })
+  }
+
+  function makeModel(generation: Generation) {
+    run(() => api(`/api/generations/${generation.id}/model`, { method: 'POST' }))
   }
 
   function confirmGeneration(event: FormEvent, generation: Generation) {
@@ -205,7 +228,7 @@ export function MaterialsPage() {
     run(() =>
       api(`/api/generations/${generation.id}/confirm`, {
         method: 'POST',
-        body: { name: modelNames[generation.id] ?? '' },
+        body: { name: modelNames[generation.id] ?? generation.prompt.slice(0, 50) },
       }),
     )
   }
@@ -267,17 +290,91 @@ export function MaterialsPage() {
         )}
       </form>
 
+      <form onSubmit={generate} className="panel">
+        <h3>生成 3D 模型</h3>
+        <label>
+          描述要生成的物品
+          <input
+            ref={promptInput}
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            placeholder="例如：紅蘋果"
+            maxLength={200}
+            required
+          />
+        </label>
+        {source ? (
+          <p className="row wrap">
+            <span>用圖片「{source.name}」生成模型。</span>
+            <button type="button" onClick={() => setSource(null)}>
+              不用圖片
+            </button>
+          </p>
+        ) : (
+          <p>
+            <small>
+              不需要圖片：系統會先依描述生成一張圖片給你確認，再用它生成模型。想用現有圖片，請在下方素材按「用這張圖生成模型」。
+            </small>
+          </p>
+        )}
+        <label>
+          模型的 Tag
+          <select
+            value={generationTag}
+            onChange={(event) => setGenerationTag(event.target.value)}
+            required
+          >
+            <option value="">請選擇</option>
+            {tags.map((tag) => (
+              <option key={tag.id} value={tag.id}>
+                {tag.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="primary" disabled={busy}>
+          開始生成
+        </button>
+      </form>
+
       {generations.length > 0 && (
         <section className="panel" aria-label="待確認的生成結果">
           <h3>待確認的生成結果</h3>
           <ul className="plain">
             {generations.map((generation) => (
               <li key={generation.id} className="row wrap generation">
-                <img
-                  src={`/api/materials/${generation.source_material_id}/thumbnail`}
-                  alt="來源圖片"
-                />
+                {generation.source_material_id !== null ? (
+                  <img
+                    src={`/api/materials/${generation.source_material_id}/thumbnail`}
+                    alt="來源圖片"
+                  />
+                ) : (
+                  generation.has_image && (
+                    <a
+                      href={`/api/generations/${generation.id}/image`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="看大圖"
+                    >
+                      <img src={`/api/generations/${generation.id}/image`} alt="生成的圖片" />
+                    </a>
+                  )
+                )}
+                <strong>{generation.prompt}</strong>
                 {generation.status === 'running' && <span className="name">生成中…</span>}
+                {generation.status === 'review' && (
+                  <span className="row wrap name">
+                    <span>這張圖片可以嗎？</span>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => makeModel(generation)}
+                    >
+                      用這張圖生成模型
+                    </button>
+                  </span>
+                )}
                 {generation.status === 'failed' && <span className="name">{generation.error}</span>}
                 {generation.status === 'ready' && (
                   <form
@@ -294,7 +391,7 @@ export function MaterialsPage() {
                     <input
                       aria-label="模型名稱"
                       placeholder="模型名稱"
-                      value={modelNames[generation.id] ?? ''}
+                      value={modelNames[generation.id] ?? generation.prompt.slice(0, 50)}
                       onChange={(event) =>
                         setModelNames({ ...modelNames, [generation.id]: event.target.value })
                       }
@@ -311,7 +408,9 @@ export function MaterialsPage() {
                   disabled={busy}
                   onClick={() => discard(generation)}
                 >
-                  {generation.status === 'ready' ? '捨棄' : '取消'}
+                  {generation.status === 'ready' || generation.status === 'review'
+                    ? '捨棄'
+                    : '取消'}
                 </button>
               </li>
             ))}
@@ -420,8 +519,8 @@ export function MaterialsPage() {
                   {material.is_private && '・只有我能用'}
                 </small>
                 {material.type === 'image' && (
-                  <button type="button" disabled={busy} onClick={() => generate(material)}>
-                    生成 3D 模型
+                  <button type="button" disabled={busy} onClick={() => pickSource(material)}>
+                    用這張圖生成模型
                   </button>
                 )}
                 {material.created_by === me && (

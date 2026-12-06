@@ -103,7 +103,7 @@ Unity 每次開始新訓練時必須重新取得資料；仍設定已刪除代�
 | Text-to-Model | fal.ai |
 | Image-to-Model | fal.ai |
 
-Text-to-Model 分兩段。系統先生成一張圖片供老師確認，再由該圖片生成模型。中間那張圖只供當次生成使用，不存入素材庫。
+每一次生成都要輸入文字描述；圖片是選填的。Text-to-Model 與使用素材庫圖片的 Image-to-Model 已實作於 `app/generations.py`。
 
 Image-to-Image 及 Image-to-Model 支援兩種圖片來源：既有 Material Library 或直接上傳圖片。直接上傳的來源圖片只供當次生成使用，不自動加入正式素材庫，也不修改既有來源素材。
 

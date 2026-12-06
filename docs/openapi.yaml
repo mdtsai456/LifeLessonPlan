@@ -427,8 +427,11 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
     post:
       tags: [generations]
-      summary: 由素材庫的一張圖片生成 3D 模型
-      description: 立刻回應，生成在背景進行；用列表查詢進度。相同識別碼重送不會重複生成，也不會重複付費。
+      summary: 依文字描述生成 3D 模型，可另外指定素材庫的一張圖片
+      description: >-
+        立刻回應，生成在背景進行；用列表查詢進度。相同識別碼重送不會重複生成，也不會重複付費。
+        有指定圖片時直接由圖片生成模型。沒有指定時先依描述生成一張圖片，狀態變為 `review`，
+        老師看過後呼叫 `/model` 才生成模型。
       parameters:
         - $ref: "#/components/parameters/Csrf"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -438,10 +441,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [source_material_id, tag_id]
+              required: [prompt, tag_id]
               additionalProperties: false
               properties:
-                source_material_id: { description: 來源圖片，必須是自己看得到的圖片素材, type: integer }
+                prompt: { description: 要生成的物品, type: string, minLength: 1, maxLength: 200 }
+                source_material_id:
+                  description: 來源圖片，必須是自己看得到的圖片素材。不給或 null 表示先由描述生成圖片
+                  type: [integer, "null"]
                 tag_id: { description: 生成的模型要放進哪個 Tag, type: integer }
       responses:
         "201":
@@ -466,6 +472,36 @@ paths:
         "204": { description: 已刪除 }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+
+  /api/generations/{generation_id}/image:
+    parameters:
+      - $ref: "#/components/parameters/GenerationId"
+    get:
+      tags: [generations]
+      summary: 依描述生成的那張圖片
+      responses:
+        "200":
+          description: 圖片
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/generations/{generation_id}/model:
+    parameters:
+      - $ref: "#/components/parameters/GenerationId"
+    post:
+      tags: [generations]
+      summary: 老師看過生成的圖片後，用它生成模型
+      description: 只在狀態為 `review` 時可用。重複呼叫只會生成一次。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      responses:
+        "204": { description: 已開始生成模型 }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 
   /api/generations/{generation_id}/file:
     parameters:
@@ -959,15 +995,29 @@ components:
 
     Generation:
       type: object
-      required: [id, tag_id, source_material_id, status, error, size_bytes, triangles, created_at]
+      required:
+        - id
+        - tag_id
+        - prompt
+        - source_material_id
+        - has_image
+        - status
+        - error
+        - size_bytes
+        - triangles
+        - created_at
       properties:
         id: { type: integer }
         tag_id: { type: integer }
-        source_material_id: { type: integer }
+        prompt: { description: 老師輸入的描述, type: string }
+        source_material_id: { description: 來源圖片素材；由描述生成圖片時為 null, type: [integer, "null"] }
+        has_image: { description: 是否已有依描述生成的圖片可用 `/image` 取得, type: boolean }
         status:
-          description: "`running` 生成中；`ready` 可預覽與確認；`failed` 失敗，原因在 `error`。"
+          description: >-
+            `running` 生成中；`review` 圖片已生成，等老師確認後才生成模型；`ready` 模型可預覽與確認；
+            `failed` 失敗，原因在 `error`。
           type: string
-          enum: [running, ready, failed]
+          enum: [running, review, ready, failed]
         error: { description: 失敗原因；沒有失敗時為空字串, type: string }
         size_bytes: { description: "`ready` 時為模型檔案大小，其餘為 0", type: integer }
         triangles: { description: "`ready` 時為三角面數，其餘為 0", type: integer }

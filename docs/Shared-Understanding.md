@@ -600,3 +600,4 @@ flowchart TD
 
 - Railway 的專案、環境、Volume 與 Bucket 於第 4 號 Issue 建立；fal.ai 與 Unity API Key 等機密值由專案負責人自行填入。fal.ai 的帳號與 Key 於第一段完成時備妥。
 - 第 3 號 Issue 合併後，將 OpenAPI 與素材規格草稿轉交 Unity 端；Unity 端回覆插槽、容量、速度與記憶時間範圍後更新設定檔。
+- 上線前：負載測試、平板實機驗證、真實 AI API 驗證；清空開發期間的資料並以隨機密碼重建老師帳號；決定是否另建正式環境。

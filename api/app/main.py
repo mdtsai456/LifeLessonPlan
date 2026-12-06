@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from sqlalchemy import Engine
 
-from app import auth, db
+from app import auth, db, students
 from app.errors import ApiError, error_response, handle_api_error, handle_validation_error
 
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
@@ -33,6 +33,7 @@ def create_app(web_dist: Path = WEB_DIST, engine: Engine | None = None) -> FastA
         return await call_next(request)
 
     app.include_router(auth.router)
+    app.include_router(students.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

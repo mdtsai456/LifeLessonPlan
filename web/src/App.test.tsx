@@ -3,6 +3,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
 import { fakeServer, UNAUTHENTICATED } from './test-server.ts'
 
+const EMPTY = { status: 200, body: { items: [], max_students: 40 } }
+
 afterEach(() => vi.unstubAllGlobals())
 
 function fillAndSubmit(password: string, username?: string) {
@@ -26,6 +28,7 @@ test('logging in opens the app and sends the CSRF header', async () => {
   const calls = fakeServer({
     'GET /api/auth/me': UNAUTHENTICATED,
     'POST /api/auth/login': { status: 200, body: { username: 'Teacher001' } },
+    'GET /api/students': EMPTY,
   })
   window.history.pushState({}, '', '/login')
   render(<App />)
@@ -60,7 +63,10 @@ test('a failed login shows the message from the server and stays on the page', a
 })
 
 test('a logged-in teacher who opens the login page goes to the app', async () => {
-  fakeServer({ 'GET /api/auth/me': { status: 200, body: { username: 'Teacher001' } } })
+  fakeServer({
+    'GET /api/auth/me': { status: 200, body: { username: 'Teacher001' } },
+    'GET /api/students': EMPTY,
+  })
   window.history.pushState({}, '', '/login')
 
   render(<App />)
@@ -73,6 +79,7 @@ test('logging out returns to the login page', async () => {
   const calls = fakeServer({
     'GET /api/auth/me': { status: 200, body: { username: 'Teacher001' } },
     'POST /api/auth/logout': { status: 204 },
+    'GET /api/students': EMPTY,
   })
   window.history.pushState({}, '', '/')
   render(<App />)

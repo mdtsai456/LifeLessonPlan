@@ -35,19 +35,6 @@
 - 每條連線都執行 `PRAGMA foreign_keys = ON`、`journal_mode = WAL`、`busy_timeout = 5000`。
 - 外鍵除了下面標示「連帶刪除」的以外，一律使用預設的 `NO ACTION`：被引用的資料列刪不掉。應用程式先自行檢查並回傳清楚的錯誤，外鍵是最後一道防線。
 
-### students
-
-| 欄位 | 型別 | 限制 |
-|---|---|---|
-| id | INTEGER | 主鍵 |
-| teacher_id | INTEGER | NOT NULL，外鍵 teachers |
-| sequence | INTEGER | NOT NULL |
-| code | TEXT | NOT NULL，UNIQUE。例如 `Teacher001Student007` |
-| display_name | TEXT | NOT NULL |
-| created_at、updated_at | DATETIME | NOT NULL |
-
-UNIQUE (`teacher_id`, `sequence`)。
-
 ### tags
 
 | 欄位 | 型別 | 限制 |
@@ -121,23 +108,6 @@ UNIQUE (`teacher_id`, `sequence`)。
 
 主鍵 (`game_flow_id`, `configuration_id`)。每次儲存流程時，在同一個交易內依 GameNode 重建。
 
-### operations
-
-第一段只用來防止重複提交。fal.ai 的欄位與狀態機於 fal.ai 階段加入。
-
-| 欄位 | 型別 | 限制 |
-|---|---|---|
-| id | INTEGER | 主鍵 |
-| teacher_id | INTEGER | NOT NULL，外鍵 teachers |
-| idempotency_key | TEXT | NOT NULL |
-| endpoint | TEXT | NOT NULL。HTTP 方法加路徑 |
-| request_hash | TEXT | NOT NULL。請求內容的 SHA-256 |
-| response_status | INTEGER | NOT NULL |
-| response_body | TEXT | NOT NULL。JSON |
-| created_at | DATETIME | NOT NULL，有索引 |
-
-UNIQUE (`teacher_id`, `idempotency_key`)。
-
 ## 3. 交易
 
 - 每個寫入請求使用一個以 `BEGIN IMMEDIATE` 開始的交易。檢查與寫入都在這個交易裡，不分兩段。
@@ -148,8 +118,7 @@ UNIQUE (`teacher_id`, `idempotency_key`)。
 
 | 操作 | 同一個交易內做的事 |
 |---|---|
-| 新增學生 | 計算現有人數並比對上限、`last_student_sequence` 加一、新增 students、新增 operations |
-| 貼上名單 | 同上，一次處理整批；任何一位不能建立就整批不建立 |
+| 貼上名單 | 與新增學生相同，一次處理整批；任何一位不能建立就整批不建立 |
 | 刪除學生 | 依序刪除該學生的 game_flows、game_configurations、students |
 | 儲存配置 | 比對 `revision`、驗證每個素材存在且為共用或屬於該老師、更新內容、重建 configuration_materials |
 | 刪除配置 | 確認 game_flow_configurations 沒有引用、刪除 |
@@ -170,13 +139,7 @@ UNIQUE (`teacher_id`, `idempotency_key`)。
 
 ## 5. 防止重複提交
 
-- 適用於 `openapi.yaml` 中帶有 `Idempotency-Key` 參數的端點，也就是所有會建立資料的 POST。
-- 前端在使用者按下送出時產生一個 UUID，同一次送出的重試都使用同一個值。
-- 伺服器在建立資料的同一個交易內新增 operations 列，記下回應。
-- 相同老師、相同識別碼再次送來時：請求內容相同就回傳記下的回應，不再執行；請求內容不同就回 422 `idempotency_key_reused`。
-- 兩個相同的請求同時到達時，UNIQUE 限制讓後到的交易失敗並回復。後到的請求接著讀出先到的那一筆並回傳它的回應。
-- 只記錄成功建立的請求。失敗的請求沒有留下任何資料，可以用同一個識別碼重試。
-- operations 列保存 7 天後由清理任務刪除。
+所有會建立資料的 POST 都使用 `app/idempotency.py` 的共用機制。operations 列保存 7 天後由清理任務刪除。
 
 ## 6. SQLite 與 Bucket 的一致性
 

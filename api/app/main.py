@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from sqlalchemy import Engine
 
-from app import auth, configurations, db, materials, students, tags
+from app import auth, configurations, db, game_flows, materials, students, tags
 from app.errors import ApiError, error_response, handle_api_error, handle_validation_error
 from app.storage import Storage, make_storage
 
@@ -41,6 +41,7 @@ def create_app(
     app.include_router(tags.router)
     app.include_router(materials.router)
     app.include_router(configurations.router)
+    app.include_router(game_flows.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

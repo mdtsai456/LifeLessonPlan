@@ -134,6 +134,7 @@ export function StudentsPage() {
                 <span className="name">{student.display_name}</span>
                 <code>{student.code}</code>
                 <Link to={`/students/${student.id}/configurations`}>遊戲配置</Link>
+                <Link to={`/students/${student.id}/game-flow`}>遊戲流程</Link>
                 <button
                   type="button"
                   onClick={() => setEditing({ id: student.id, name: student.display_name })}

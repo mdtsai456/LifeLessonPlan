@@ -2,10 +2,13 @@ export class ApiError extends Error {
   status: number
   code: string
 
-  constructor(status: number, code: string, message: string) {
+  details: unknown[]
+
+  constructor(status: number, code: string, message: string, details: unknown[] = []) {
     super(message)
     this.status = status
     this.code = code
+    this.details = details
   }
 }
 
@@ -33,7 +36,7 @@ export async function api<T>(
   const data = await response.json()
   if (!response.ok) {
     if (data.code === 'unauthenticated') onUnauthenticated()
-    throw new ApiError(response.status, data.code, data.message)
+    throw new ApiError(response.status, data.code, data.message, data.details)
   }
   return data
 }

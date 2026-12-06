@@ -99,13 +99,13 @@ class CopyTargets(BaseModel):
     target_student_ids: Annotated[list[int], Field(min_length=1)]
 
 
-def summary(configuration: db.GameConfiguration) -> dict[str, Any]:
+def summary(configuration: db.GameConfiguration, in_game_flow: bool) -> dict[str, Any]:
     return {
         "id": configuration.id,
         "game_type": configuration.game_type,
         "name": configuration.name,
         "revision": configuration.revision,
-        "in_game_flow": False,  # Game Flow arrives with issue 9.
+        "in_game_flow": in_game_flow,
         "updated_at": configuration.updated_at.replace(tzinfo=UTC).isoformat(),
     }
 
@@ -220,7 +220,16 @@ def list_configurations(
     if game_type is not None:
         query = query.where(db.GameConfiguration.game_type == game_type)
     rows = session.scalars(query.order_by(db.GameConfiguration.id))
-    return {"items": [summary(configuration) for configuration in rows]}
+    in_flow = set(
+        session.scalars(
+            select(db.GameFlowConfiguration.configuration_id)
+            .join(db.GameFlow, db.GameFlow.id == db.GameFlowConfiguration.game_flow_id)
+            .where(db.GameFlow.student_id == student_id)
+        )
+    )
+    return {
+        "items": [summary(configuration, configuration.id in in_flow) for configuration in rows]
+    }
 
 
 @router.post("/students/{student_id}/configurations", status_code=201)
@@ -286,6 +295,13 @@ def update_configuration(
 @router.delete("/configurations/{configuration_id}", status_code=204)
 def delete_configuration(configuration_id: int, teacher: Teacher, session: WriteDb) -> None:
     configuration = own_configuration(session, teacher, configuration_id)
+    in_use = session.scalar(
+        select(db.GameFlowConfiguration.game_flow_id).where(
+            db.GameFlowConfiguration.configuration_id == configuration.id
+        )
+    )
+    if in_use is not None:
+        raise ApiError(409, "configuration_in_use", "這份配置正被遊戲流程使用，不能刪除")
     link_materials(session, configuration.id, [])
     session.delete(configuration)
     session.commit()

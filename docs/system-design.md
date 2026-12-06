@@ -35,25 +35,6 @@
 - 每條連線都執行 `PRAGMA foreign_keys = ON`、`journal_mode = WAL`、`busy_timeout = 5000`。
 - 外鍵除了下面標示「連帶刪除」的以外，一律使用預設的 `NO ACTION`：被引用的資料列刪不掉。應用程式先自行檢查並回傳清楚的錯誤，外鍵是最後一道防線。
 
-### game_flows
-
-| 欄位 | 型別 | 限制 |
-|---|---|---|
-| id | INTEGER | 主鍵 |
-| student_id | INTEGER | NOT NULL，UNIQUE，外鍵 students |
-| revision | INTEGER | NOT NULL，預設 1 |
-| content | TEXT | NOT NULL。JSON：`nodes`、`edges`，節點含畫布座標 |
-| created_at、updated_at | DATETIME | NOT NULL |
-
-### game_flow_configurations
-
-| 欄位 | 型別 | 限制 |
-|---|---|---|
-| game_flow_id | INTEGER | NOT NULL，外鍵 game_flows，連帶刪除 |
-| configuration_id | INTEGER | NOT NULL，外鍵 game_configurations，有索引 |
-
-主鍵 (`game_flow_id`, `configuration_id`)。每次儲存流程時，在同一個交易內依 GameNode 重建。
-
 ## 3. 交易
 
 - 每個寫入請求使用一個以 `BEGIN IMMEDIATE` 開始的交易。檢查與寫入都在這個交易裡，不分兩段。
@@ -65,24 +46,13 @@
 | 操作 | 同一個交易內做的事 |
 |---|---|
 | 貼上名單 | 與新增學生相同，一次處理整批；任何一位不能建立就整批不建立 |
-| 刪除學生 | 依序刪除該學生的 game_flows、game_configurations、students。目前尚未包含 game_flows |
-| 刪除配置 | 確認 game_flow_configurations 沒有引用、刪除 |
-| 儲存流程 | 比對 `revision`、驗證結構與配置歸屬、更新內容、重建 game_flow_configurations |
 | 複製給多位學生 | 每位目標學生一個交易，互不影響 |
 
-刪除學生時不依賴連帶刪除的順序，由應用程式照上表的順序明確刪除。
-
-## 4. 樂觀並行控制
-
-配置的做法已實作於 `app/configurations.py`，Game Flow 沿用同一做法。
-
-- Game Flow 第一次儲存時請求帶 `revision: null`。若該學生已有流程，回 409。
-
-## 5. 防止重複提交
+## 4. 防止重複提交
 
 所有會建立資料的 POST 都使用 `app/idempotency.py` 的共用機制。operations 列保存 7 天後由清理任務刪除。
 
-## 6. SQLite 與 Bucket 的一致性
+## 5. SQLite 與 Bucket 的一致性
 
 兩者不共用交易。原則是：資料庫的資料列絕不指向不存在的檔案；反過來，Bucket 裡可以短暫存在沒有資料列的檔案，由清理任務收掉。
 
@@ -90,27 +60,7 @@
 
 孤兒的清理：每小時的清理任務列出 Bucket 中的檔案，刪除建立超過 1 小時且沒有任何 materials 列引用的檔案。1 小時的緩衝是為了不誤刪上傳中、資料列還沒寫入的檔案。
 
-## 7. Game Flow 的結構規則
-
-`schemas/game-flow.schema.json` 檢查資料的形狀。以下規則由伺服器另外檢查，違反時回 422 `invalid_game_flow`，`details` 的每一項帶下表的 `code` 與相關的 `node_id`。
-
-| code | 規則 |
-|---|---|
-| `duplicate_node_id` | 節點的 `id` 不重複；同一個 ChoiceNode 內選項的 `id` 不重複 |
-| `too_many_nodes` | 節點數不超過設定檔的上限 |
-| `start_count` | 恰好一個 StartNode |
-| `no_game_node` | 至少一個 GameNode |
-| `unknown_node` | 每條連線的 `source` 與 `target` 都是存在的節點 |
-| `wrong_out_degree` | StartNode 與 GameNode 恰好一條連出的連線；EndNode 沒有；ChoiceNode 的每個選項恰好一條，以 `option_id` 對應 |
-| `merge` | 除了 StartNode 以外，每個節點恰好一條連入的連線；StartNode 沒有 |
-| `unreachable` | 每個節點都能從 StartNode 走到。這一條同時排除了循環與孤立節點 |
-| `configuration_not_owned` | GameNode 的 `configuration_id` 是該學生的配置 |
-
-通過以上規則的流程必然是一棵樹，而且每條路徑都會走到 EndNode，不需要另外檢查。
-
-文字長度依設定檔檢查：選項文字用名稱的上限，題目文字用單句對話的上限。超過時回 422 `validation_error`。
-
-## 8. Unity API
+## 6. Unity API
 
 - 驗證順序：先比對 `X-Unity-Key` 與 `X-Probe`，任一不符就回 401 `invalid_credentials`，不透露是哪一個錯。再查 Student Code。比對使用固定時間的比較函式。
 - 速率限制在記憶體內計數，因為只有一個執行個體。服務重啟後計數歸零。超過時回 429 `rate_limited` 並帶 `Retry-After`。

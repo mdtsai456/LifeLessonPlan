@@ -55,7 +55,12 @@ def test_cleanup_removes_expired_sessions_and_old_operations(
     assert (rows(engine, db.LoginSession), rows(engine, db.Operation)) == (1, 1)
 
     clock.advance(hours=23)
-    assert clean_up(engine, storage) == {"login_sessions": 0, "operations": 0, "orphan_files": 0}
+    assert clean_up(engine, storage) == {
+        "login_sessions": 0,
+        "operations": 0,
+        "orphan_files": 0,
+        "generations": 0,
+    }
     assert teacher.get("/api/auth/me").status_code == 200
 
     clock.advance(hours=2)  # the session lasted 24 hours

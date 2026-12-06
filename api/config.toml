@@ -25,6 +25,22 @@ max_long_edge = 2048          # 像素，超過時縮小
 thumbnail_size = 256          # 像素
 jpeg_quality = 90             # 暫定
 
+[models]
+max_bytes = 15728640          # 15 MB，暫定
+max_triangles = 20000         # 暫定
+max_texture_long_edge = 1024  # 像素，暫定
+
+[generation]
+# 圖片轉模型用的模型，由便宜到貴；結果不合素材規格時改用下一個。空字串表示沒有這一級。
+# 各級可用環境變數 IMAGE_TO_MODEL_CHEAPEST_MODEL、_CHEAPER_MODEL、_CHEAP_MODEL 覆蓋。
+image_to_model_models = ["fal-ai/trellis", "fal-ai/trellis-2", ""]
+texture_size = 1024           # 送給生成服務的貼圖尺寸
+poll_seconds = 5              # 多久向生成服務查一次進度
+unsent_minutes = 2            # 請求送出後這麼久還沒有回條，就算失敗；不會重送
+timeout_minutes = 20          # 超過這麼久沒有結果就算失敗；不會重送
+pending_hours = 24            # 未確認的生成結果保留多久
+source_url_seconds = 3600     # 來源圖片的下載連結給生成服務用多久
+
 [unity]
 probe = "02750963"                    # 公司統一編號，不是機密；API Key 放環境變數 UNITY_API_KEY
 rate_per_student_per_minute = 120   # 以來源 IP 加 Student Code 為單位，暫定

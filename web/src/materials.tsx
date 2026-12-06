@@ -18,6 +18,14 @@ type Material = {
   is_private: boolean
   created_by: string
 }
+type Generation = {
+  id: number
+  source_material_id: number
+  status: 'running' | 'ready' | 'failed'
+  error: string
+  size_bytes: number
+  triangles: number
+}
 type Page = { items: Material[]; total: number; page: number; page_size: number }
 type Filters = { tagId: string; type: string; q: string; mine: boolean; page: number }
 
@@ -64,6 +72,10 @@ export function MaterialsPage() {
   const fileInput = useRef<HTMLInputElement>(null)
   const submitUpload = useSubmissionKey()
   const submitTag = useSubmissionKey()
+  const submitGeneration = useSubmissionKey()
+  const [generations, setGenerations] = useState<Generation[]>([])
+  const [modelNames, setModelNames] = useState<Record<number, string>>({})
+  const [tick, setTick] = useState(0)
 
   // `version` goes up after every change, which reloads both lists.
   useEffect(() => {
@@ -81,6 +93,21 @@ export function MaterialsPage() {
     if (filters.mine) query.set('mine', 'true')
     api<Page>(`/api/materials?${query}`).then(setPage, (caught) => setError(messageOf(caught)))
   }, [filters, version])
+
+  useEffect(() => {
+    api<{ items: Generation[] }>('/api/generations').then(
+      (result) => setGenerations(result.items),
+      (caught) => setError(messageOf(caught)),
+    )
+  }, [version, tick])
+
+  // While something is being generated, ask again every few seconds.
+  const generating = generations.some((generation) => generation.status === 'running')
+  useEffect(() => {
+    if (!generating) return
+    const timer = setInterval(() => setTick((current) => current + 1), 5000)
+    return () => clearInterval(timer)
+  }, [generating])
 
   /** Runs one request at a time, reports its error, then reloads the lists. */
   async function run(action: () => Promise<void>) {
@@ -161,6 +188,32 @@ export function MaterialsPage() {
     run(() => api(`/api/materials/${material.id}`, { method: 'DELETE' }))
   }
 
+  function generate(material: Material) {
+    run(() =>
+      submitGeneration((key) =>
+        api('/api/generations', {
+          method: 'POST',
+          body: { source_material_id: material.id, tag_id: material.tag_id },
+          idempotencyKey: key,
+        }),
+      ),
+    )
+  }
+
+  function confirmGeneration(event: FormEvent, generation: Generation) {
+    event.preventDefault()
+    run(() =>
+      api(`/api/generations/${generation.id}/confirm`, {
+        method: 'POST',
+        body: { name: modelNames[generation.id] ?? '' },
+      }),
+    )
+  }
+
+  function discard(generation: Generation) {
+    run(() => api(`/api/generations/${generation.id}`, { method: 'DELETE' }))
+  }
+
   const tagName = (id: number) => tags.find((tag) => tag.id === id)?.name ?? ''
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
 
@@ -213,6 +266,58 @@ export function MaterialsPage() {
           </progress>
         )}
       </form>
+
+      {generations.length > 0 && (
+        <section className="panel" aria-label="待確認的生成結果">
+          <h3>待確認的生成結果</h3>
+          <ul className="plain">
+            {generations.map((generation) => (
+              <li key={generation.id} className="row wrap generation">
+                <img
+                  src={`/api/materials/${generation.source_material_id}/thumbnail`}
+                  alt="來源圖片"
+                />
+                {generation.status === 'running' && <span className="name">生成中…</span>}
+                {generation.status === 'failed' && <span className="name">{generation.error}</span>}
+                {generation.status === 'ready' && (
+                  <form
+                    className="row wrap name"
+                    onSubmit={(event) => confirmGeneration(event, generation)}
+                  >
+                    <small>
+                      {generation.triangles} 個三角面・
+                      {(generation.size_bytes / 1024 / 1024).toFixed(1)} MB
+                    </small>
+                    <a href={`/api/generations/${generation.id}/file`} download="model.glb">
+                      下載預覽
+                    </a>
+                    <input
+                      aria-label="模型名稱"
+                      placeholder="模型名稱"
+                      value={modelNames[generation.id] ?? ''}
+                      onChange={(event) =>
+                        setModelNames({ ...modelNames, [generation.id]: event.target.value })
+                      }
+                      required
+                    />
+                    <button type="submit" disabled={busy}>
+                      確認加入素材庫
+                    </button>
+                  </form>
+                )}
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={busy}
+                  onClick={() => discard(generation)}
+                >
+                  {generation.status === 'ready' ? '捨棄' : '取消'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <details className="panel">
         <summary>管理 Tag</summary>
@@ -314,6 +419,11 @@ export function MaterialsPage() {
                   {tagName(material.tag_id)}・{material.created_by}
                   {material.is_private && '・只有我能用'}
                 </small>
+                {material.type === 'image' && (
+                  <button type="button" disabled={busy} onClick={() => generate(material)}>
+                    生成 3D 模型
+                  </button>
+                )}
                 {material.created_by === me && (
                   <div className="row">
                     <button type="button" disabled={busy} onClick={() => rename(material)}>

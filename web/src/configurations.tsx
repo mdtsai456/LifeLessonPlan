@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError } from './api.ts'
 import { CopyPanel } from './copy.tsx'
+import { newQuestion, ParkourFields } from './decision-parkour.tsx'
+import type { Question, Slot } from './decision-parkour.tsx'
 
 type Student = { id: number; code: string; display_name: string }
 type Summary = {
@@ -11,18 +13,25 @@ type Summary = {
   name: string
   revision: number
 }
+type MemoryMatch = {
+  memory_seconds: number
+  pair_material_ids: number[]
+  distractor_material_ids: number[]
+}
+type DecisionParkour = {
+  theme: string
+  speed: number
+  questions: { correct_material_id: number; distractor_material_ids: number[] }[]
+}
 type Configuration = {
   id: number
   student_id: number
+  game_type?: string
   name: string
   revision: number
   opening_dialogue: string[]
   ending_dialogue: string[]
-  settings: {
-    memory_seconds: number
-    pair_material_ids: number[]
-    distractor_material_ids: number[]
-  }
+  settings: MemoryMatch | DecisionParkour
 }
 type Material = { id: number; name: string; created_by: string }
 type MaterialPage = {
@@ -32,10 +41,10 @@ type MaterialPage = {
   page_size: number
 }
 type Tag = { id: number; name: string }
-type Slot = number | null
 
 const GAME_NAMES: Record<string, string> = {
   memory_match: 'MemoryMatch 記憶翻牌',
+  decision_parkour: 'DecisionParkour 決策跑酷',
 }
 const MAX_LINES = 20
 const MAX_LINE_LENGTH = 200
@@ -94,8 +103,11 @@ export function ConfigurationsPage() {
       </p>
       <h2>{student ? `${student.display_name} 的遊戲配置` : '遊戲配置'}</h2>
       {error && <p role="alert">{error}</p>}
-      <p>
+      <p className="row wrap">
         <Link to={`/students/${studentId}/configurations/new`}>新增 MemoryMatch 配置</Link>
+        <Link to={`/students/${studentId}/configurations/new?game=decision_parkour`}>
+          新增 DecisionParkour 配置
+        </Link>
       </p>
       {!items ? (
         !error && <p className="loading">載入中…</p>
@@ -198,6 +210,7 @@ function DialogueEditor(props: {
 }
 
 function MaterialPicker(props: {
+  type: 'image' | 'model'
   taken: number[]
   onPick: (id: number) => void
   onClose: () => void
@@ -220,19 +233,24 @@ function MaterialPicker(props: {
   useEffect(() => {
     const query = new URLSearchParams({
       page: String(pageNumber),
-      type: 'image',
+      type: props.type,
     })
     if (tagId) query.set('tag_id', tagId)
     if (q) query.set('q', q)
     api<MaterialPage>(`/api/materials?${query}`).then(setPage, (caught) =>
       setError(messageOf(caught)),
     )
-  }, [pageNumber, tagId, q])
+  }, [pageNumber, tagId, q, props.type])
 
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="選擇圖片素材" className="overlay">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={props.type === 'image' ? '選擇圖片素材' : '選擇模型素材'}
+      className="overlay"
+    >
       <div className="card wide">
         <div className="row wrap">
           <select
@@ -273,7 +291,11 @@ function MaterialPicker(props: {
         {!page ? (
           <p className="loading">載入中…</p>
         ) : page.total === 0 ? (
-          <p className="empty">沒有符合的圖片。請先到素材庫上傳。</p>
+          <p className="empty">
+            {props.type === 'image'
+              ? '沒有符合的圖片。請先到素材庫上傳。'
+              : '沒有符合的模型。請先到素材庫生成。'}
+          </p>
         ) : (
           <ul className="grid">
             {page.items.map((material) => (
@@ -350,6 +372,17 @@ export function ConfigurationEditor() {
   const configurationId = params.configurationId ? Number(params.configurationId) : null
   const [studentId, setStudentId] = useState(params.studentId ? Number(params.studentId) : null)
   const [loaded, setLoaded] = useState(configurationId === null)
+  const [gameType, setGameType] = useState(
+    useSearchParams()[0].get('game') === 'decision_parkour' ? 'decision_parkour' : 'memory_match',
+  )
+  const parkour = gameType === 'decision_parkour'
+  const [theme, setTheme] = useState('')
+  const [speed, setSpeed] = useState('1')
+  const [questions, setQuestions] = useState<Question[]>(() => [
+    newQuestion(),
+    newQuestion(),
+    newQuestion(),
+  ])
   const [name, setName] = useState('')
   const [seconds, setSeconds] = useState('5')
   const [pairs, setPairs] = useState<Slot[]>([null, null, null])
@@ -357,8 +390,9 @@ export function ConfigurationEditor() {
   const [opening, setOpening] = useState<string[]>([])
   const [ending, setEnding] = useState<string[]>([])
   const [revision, setRevision] = useState(0)
+  // `group` is a question's position when the game is DecisionParkour.
   const [picking, setPicking] = useState<{
-    group: 'pairs' | 'distractors'
+    group: 'pairs' | 'distractors' | number
     index: number
   } | null>(null)
   const [conflict, setConflict] = useState(false)
@@ -370,9 +404,21 @@ export function ConfigurationEditor() {
   function show(configuration: Configuration) {
     setStudentId(configuration.student_id)
     setName(configuration.name)
-    setSeconds(String(configuration.settings.memory_seconds))
-    setPairs(configuration.settings.pair_material_ids)
-    setDistractors(configuration.settings.distractor_material_ids)
+    const settings = configuration.settings
+    if ('questions' in settings) {
+      setGameType('decision_parkour')
+      setTheme(settings.theme)
+      setSpeed(String(settings.speed))
+      setQuestions(
+        settings.questions.map((question) =>
+          newQuestion([question.correct_material_id, ...question.distractor_material_ids]),
+        ),
+      )
+    } else {
+      setSeconds(String(settings.memory_seconds))
+      setPairs(settings.pair_material_ids)
+      setDistractors(settings.distractor_material_ids)
+    }
     setOpening(configuration.opening_dialogue)
     setEnding(configuration.ending_dialogue)
     setRevision(configuration.revision)
@@ -390,11 +436,20 @@ export function ConfigurationEditor() {
     name,
     opening_dialogue: opening,
     ending_dialogue: ending,
-    settings: {
-      memory_seconds: Number(seconds),
-      pair_material_ids: pairs,
-      distractor_material_ids: distractors,
-    },
+    settings: parkour
+      ? {
+          theme,
+          speed: Number(speed),
+          questions: questions.map(({ materials }) => ({
+            correct_material_id: materials[0],
+            distractor_material_ids: materials.slice(1),
+          })),
+        }
+      : {
+          memory_seconds: Number(seconds),
+          pair_material_ids: pairs,
+          distractor_material_ids: distractors,
+        },
   })
 
   async function run(action: () => Promise<void>) {
@@ -424,7 +479,11 @@ export function ConfigurationEditor() {
 
   function save(event: FormEvent) {
     event.preventDefault()
-    if ([...pairs, ...distractors].includes(null)) {
+    if (parkour && questions.some((question) => question.materials.includes(null))) {
+      setError('每一題的三個模型都要選好才能儲存')
+      return
+    }
+    if (!parkour && [...pairs, ...distractors].includes(null)) {
       setError('六張圖片都要選好才能儲存')
       return
     }
@@ -437,7 +496,7 @@ export function ConfigurationEditor() {
       try {
         await api(`/api/students/${studentId}/configurations`, {
           method: 'POST',
-          body: { ...content(), game_type: 'memory_match' },
+          body: { ...content(), game_type: gameType },
           idempotencyKey: createKey.current,
         })
       } catch (caught) {
@@ -452,23 +511,50 @@ export function ConfigurationEditor() {
 
   function pick(id: number) {
     if (!picking) return
-    const [slots, setSlots] =
-      picking.group === 'pairs' ? [pairs, setPairs] : [distractors, setDistractors]
-    setSlots(slots.map((old, index) => (index === picking.index ? id : old)))
+    const { group, index: slot } = picking
     setPicking(null)
+    if (typeof group === 'number') {
+      setQuestions(
+        questions.map((question, at) =>
+          at === group
+            ? {
+                ...question,
+                materials: question.materials.map((old, i) => (i === slot ? id : old)),
+              }
+            : question,
+        ),
+      )
+      return
+    }
+    const [slots, setSlots] = group === 'pairs' ? [pairs, setPairs] : [distractors, setDistractors]
+    setSlots(slots.map((old, index) => (index === slot ? id : old)))
   }
 
   if (!loaded)
     return <main>{error ? <p role="alert">{error}</p> : <p className="loading">載入中…</p>}</main>
 
-  const taken = [...pairs, ...distractors].filter((id) => id !== null)
+  // What the open picker may not offer: the other materials that must differ from this one.
+  const pickingFrom = !picking
+    ? []
+    : typeof picking.group === 'number'
+      ? questions[picking.group].materials
+      : [...pairs, ...distractors]
+  const current = !picking
+    ? null
+    : typeof picking.group === 'number'
+      ? questions[picking.group].materials[picking.index]
+      : (picking.group === 'pairs' ? pairs : distractors)[picking.index]
+  const taken = pickingFrom.filter((id) => id !== null && id !== current) as number[]
 
   return (
     <main>
       <p>
         <Link to={`/students/${studentId}/configurations`}>← 配置列表</Link>
       </p>
-      <h2>{configurationId === null ? '新增' : '編輯'} MemoryMatch 配置</h2>
+      <h2>
+        {configurationId === null ? '新增' : '編輯'} {parkour ? 'DecisionParkour' : 'MemoryMatch'}{' '}
+        配置
+      </h2>
       <form onSubmit={save} className="panel">
         <label>
           配置名稱
@@ -479,29 +565,43 @@ export function ConfigurationEditor() {
             required
           />
         </label>
-        <label>
-          記憶時間（秒）
-          <input
-            type="number"
-            min="0.1"
-            step="0.1"
-            value={seconds}
-            onChange={(event) => setSeconds(event.target.value)}
-            required
+        {parkour ? (
+          <ParkourFields
+            theme={theme}
+            speed={speed}
+            questions={questions}
+            onTheme={setTheme}
+            onSpeed={setSpeed}
+            onQuestions={setQuestions}
+            onOpen={(question, slot) => setPicking({ group: question, index: slot })}
           />
-        </label>
-        <Slots
-          title="三組配對（每張圖會出現兩次）"
-          label="配對"
-          slots={pairs}
-          onOpen={(index) => setPicking({ group: 'pairs', index })}
-        />
-        <Slots
-          title="三張干擾圖片"
-          label="干擾"
-          slots={distractors}
-          onOpen={(index) => setPicking({ group: 'distractors', index })}
-        />
+        ) : (
+          <>
+            <label>
+              記憶時間（秒）
+              <input
+                type="number"
+                min="0.1"
+                step="0.1"
+                value={seconds}
+                onChange={(event) => setSeconds(event.target.value)}
+                required
+              />
+            </label>
+            <Slots
+              title="三組配對（每張圖會出現兩次）"
+              label="配對"
+              slots={pairs}
+              onOpen={(index) => setPicking({ group: 'pairs', index })}
+            />
+            <Slots
+              title="三張干擾圖片"
+              label="干擾"
+              slots={distractors}
+              onOpen={(index) => setPicking({ group: 'distractors', index })}
+            />
+          </>
+        )}
         <DialogueEditor title="開場對話" lines={opening} onChange={setOpening} />
         <DialogueEditor title="結束對話" lines={ending} onChange={setEnding} />
         {error && <p role="alert">{error}</p>}
@@ -513,9 +613,8 @@ export function ConfigurationEditor() {
 
       {picking && (
         <MaterialPicker
-          taken={taken.filter(
-            (id) => id !== (picking.group === 'pairs' ? pairs : distractors)[picking.index],
-          )}
+          type={parkour ? 'model' : 'image'}
+          taken={taken}
           onPick={pick}
           onClose={() => setPicking(null)}
         />

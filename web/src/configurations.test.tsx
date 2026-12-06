@@ -380,3 +380,160 @@ test('shows an error when the configuration cannot be loaded', async () => {
   })
   expect((await screen.findByRole('alert')).textContent).toBe('找不到這份配置')
 })
+
+// DecisionParkour
+
+const MODELS = {
+  status: 200,
+  body: {
+    items: [1, 2, 3, 4].map((id) => ({ id, name: `模型${id}`, created_by: 'Teacher001' })),
+    total: 4,
+    page: 1,
+    page_size: 50,
+  },
+}
+const question = (correct: number, ...distractors: number[]) => ({
+  correct_material_id: correct,
+  distractor_material_ids: distractors,
+})
+const parkour = (extra: object = {}) => ({
+  id: 8,
+  student_id: 1,
+  game_type: 'decision_parkour',
+  name: '水果跑酷',
+  revision: 2,
+  opening_dialogue: [],
+  ending_dialogue: [],
+  settings: {
+    theme: '哪一個是水果？',
+    speed: 2.5,
+    questions: [question(1, 2, 3), question(2, 3, 4), question(3, 4, 1)],
+  },
+  ...extra,
+})
+
+async function pickModel(slot: string, model: string) {
+  fireEvent.click(screen.getByRole('button', { name: `${slot}：尚未選擇` }))
+  const dialog = await screen.findByRole('dialog', { name: '選擇模型素材' })
+  fireEvent.click(await within(dialog).findByRole('button', { name: model }))
+}
+
+test('the list offers both games and names the game of each configuration', async () => {
+  start('/students/1/configurations', {
+    'GET /api/students': STUDENTS,
+    'GET /api/students/1/configurations': listOf(SUMMARY, {
+      id: 8,
+      game_type: 'decision_parkour',
+      name: '水果跑酷',
+      revision: 1,
+    }),
+  })
+  expect(await screen.findByText('DecisionParkour 決策跑酷')).toBeTruthy()
+  expect(screen.getByRole('link', { name: '新增 DecisionParkour 配置' }).getAttribute('href')).toBe(
+    '/students/1/configurations/new?game=decision_parkour',
+  )
+})
+
+test('creates a DecisionParkour configuration from models, in the order set', async () => {
+  const { routes, calls } = start('/students/1/configurations/new?game=decision_parkour', {
+    'GET /api/tags': TAGS,
+    'GET /api/materials?page=1&type=model': MODELS,
+    'GET /api/students': STUDENTS,
+    'GET /api/students/1/configurations': listOf(),
+  })
+  expect(screen.getByRole('heading', { name: '新增 DecisionParkour 配置' })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '水果跑酷' } })
+  fireEvent.change(screen.getByLabelText(/主題/), { target: { value: '哪一個是水果？' } })
+  fireEvent.change(screen.getByLabelText('前進速度'), { target: { value: '2.5' } })
+
+  // Three questions to start with, and no fewer.
+  expect(screen.getAllByRole('listitem')).toHaveLength(3)
+  expect((screen.getByRole('button', { name: '刪除第 1 題' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(screen.getByRole('alert').textContent).toBe('每一題的三個模型都要選好才能儲存')
+
+  for (const [number, models] of [
+    [1, [1, 2, 3]],
+    [2, [2, 3, 4]],
+    [3, [3, 4, 1]],
+  ] as const) {
+    await pickModel(`第 ${number} 題正確物件`, `模型${models[0]}`)
+    await pickModel(`第 ${number} 題干擾物件 1`, `模型${models[1]}`)
+    await pickModel(`第 ${number} 題干擾物件 2`, `模型${models[2]}`)
+  }
+
+  // Within one question a model can be used once; another question may use it again.
+  fireEvent.click(screen.getByRole('button', { name: '第 1 題正確物件：素材 1' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(
+    ((await within(dialog).findByRole('button', { name: '模型2（已選用）' })) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true)
+  expect(
+    (within(dialog).getByRole('button', { name: '模型4' }) as HTMLButtonElement).disabled,
+  ).toBe(false)
+  fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
+
+  // A fourth question, moved to the front, then the old second one removed.
+  fireEvent.click(screen.getByRole('button', { name: '新增一題' }))
+  await pickModel('第 4 題正確物件', '模型4')
+  await pickModel('第 4 題干擾物件 1', '模型1')
+  await pickModel('第 4 題干擾物件 2', '模型2')
+  for (const from of [4, 3, 2])
+    fireEvent.click(screen.getByRole('button', { name: `第 ${from} 題上移` }))
+  fireEvent.click(screen.getByRole('button', { name: '刪除第 3 題' }))
+
+  routes['POST /api/students/1/configurations'] = { status: 201, body: parkour() }
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(await screen.findByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
+  expect(sent(calls, 'POST')[0].body).toEqual({
+    game_type: 'decision_parkour',
+    name: '水果跑酷',
+    opening_dialogue: [],
+    ending_dialogue: [],
+    settings: {
+      theme: '哪一個是水果？',
+      speed: 2.5,
+      questions: [question(4, 1, 2), question(1, 2, 3), question(3, 4, 1)],
+    },
+  })
+})
+
+test('no more than nine questions can be added', async () => {
+  start('/students/1/configurations/new?game=decision_parkour', {})
+  const add = screen.getByRole('button', { name: '新增一題' }) as HTMLButtonElement
+  for (let count = 3; count < 9; count++) fireEvent.click(add)
+  expect(screen.getAllByRole('listitem')).toHaveLength(9)
+  expect(add.disabled).toBe(true)
+})
+
+test('edits a DecisionParkour configuration: drag a question, then save', async () => {
+  const { routes, calls } = start('/configurations/8', {
+    'GET /api/configurations/8': { status: 200, body: parkour() },
+  })
+  expect(await screen.findByRole('heading', { name: '編輯 DecisionParkour 配置' })).toBeTruthy()
+  expect((screen.getByLabelText(/主題/) as HTMLInputElement).value).toBe('哪一個是水果？')
+  expect((screen.getByLabelText('前進速度') as HTMLInputElement).value).toBe('2.5')
+
+  const rows = screen.getAllByRole('listitem')
+  fireEvent.dragStart(rows[2])
+  fireEvent.dragOver(rows[0])
+  fireEvent.drop(rows[0])
+
+  routes['PUT /api/configurations/8'] = { status: 200, body: parkour({ revision: 3 }) }
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect((await screen.findByRole('status')).textContent).toBe('已儲存')
+  expect(sent(calls, 'PUT')[0].body).toEqual({
+    name: '水果跑酷',
+    opening_dialogue: [],
+    ending_dialogue: [],
+    revision: 2,
+    settings: {
+      theme: '哪一個是水果？',
+      speed: 2.5,
+      questions: [question(3, 4, 1), question(1, 2, 3), question(2, 3, 4)],
+    },
+  })
+})

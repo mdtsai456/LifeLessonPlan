@@ -420,16 +420,11 @@ SQLite 與 Storage Bucket 不共用 Database Transaction，必須處理部分失
 
 | Layer | Technology |
 |---|---|
-| Frontend | React.js |
-| Language | TypeScript（Strict Mode） |
-| Build Tool | Vite（Node 22、npm、ESLint、`tsc`） |
-| Routing | React Router |
 | Game Flow Editor | React Flow |
 | 3D Preview | `<model-viewer>` |
 | State Management | React 原生狀態管理 |
 | HTTP Client | Native Fetch |
 | Responsive Layout | CSS Flexbox、Grid、Media Queries |
-| Backend | Python 3.12 + FastAPI（uv、ruff、mypy） |
 | Data Validation | Pydantic |
 | Database | SQLite（WAL Mode） |
 | ORM | SQLAlchemy 2.x |
@@ -450,7 +445,7 @@ SQLite 與 Storage Bucket 不共用 Database Transaction，必須處理部分失
 | Repository | Monorepo：`web/`、`api/`、`docs/`；repo `mdtsai456/LifeLessonPlan`（建議設為私有） |
 | Deployment Strategy | Single Application Service / Single Backend Instance |
 
-React 建置結果由 FastAPI 提供，同源部署。SQLite 啟用 Foreign Key Constraints、WAL Mode 與 Busy Timeout，等待時間初步設為 5000 ms。交易保持簡短，等待 AI 服務時不占用寫入交易。接受短暫重新部署停機。SQLite 的適用性仍須透過負載測試驗證。
+SQLite 啟用 Foreign Key Constraints、WAL Mode 與 Busy Timeout，等待時間初步設為 5000 ms。交易保持簡短，等待 AI 服務時不占用寫入交易。接受短暫重新部署停機。SQLite 的適用性仍須透過負載測試驗證。
 
 ## 12. 系統可靠性及非功能性需求
 
@@ -587,7 +582,6 @@ flowchart TD
 
 第一段交付的 Issue 已開在 GitHub Issues，標題以 1 至 12 編號。本文件的「第 N 號」指標題編號，不是 GitHub 的 Issue 編號。清單如下：
 
-1. repo 骨架與工具設定
 2. GitHub Actions 品質檢查
 3. System Design：第一段用到的資料表之實體 Schema、OpenAPI、MemoryMatch 與 Game Flow 的 JSON Schema（先以 PR 審查合併，之後才寫功能程式碼）
 4. Railway 部署骨架（一個環境、Volume、Bucket）

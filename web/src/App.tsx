@@ -9,7 +9,7 @@ import { StudentsPage } from './students.tsx'
 function Layout({ children }: { children: ReactNode }) {
   const { teacher, logout } = useAuth()
   return (
-    <>
+    <div className="app">
       <header>
         <h1>生活教案</h1>
         <nav>
@@ -22,7 +22,7 @@ function Layout({ children }: { children: ReactNode }) {
         </button>
       </header>
       {children}
-    </>
+    </div>
   )
 }
 

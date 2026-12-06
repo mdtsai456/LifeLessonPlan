@@ -67,7 +67,7 @@ export function CopyPanel(props: {
             ))}
           </ul>
           {replaceable.length > 0 && (
-            <button type="button" onClick={() => send(replaceable, true)}>
+            <button className="primary" type="button" onClick={() => send(replaceable, true)}>
               取代這 {replaceable.length} 位的既有流程
             </button>
           )}
@@ -100,7 +100,12 @@ export function CopyPanel(props: {
               {student.display_name}（{student.code}）
             </label>
           ))}
-          <button type="button" disabled={chosen.length === 0} onClick={() => send(chosen, false)}>
+          <button
+            className="primary"
+            type="button"
+            disabled={chosen.length === 0}
+            onClick={() => send(chosen, false)}
+          >
             複製給 {chosen.length} 位學生
           </button>
         </>

@@ -334,11 +334,11 @@ function GameFlowEditor() {
         <button type="button" onClick={() => add('end')}>
           新增結束節點
         </button>
-        <button type="button" disabled={busy} onClick={save}>
+        <button className="primary" type="button" disabled={busy} onClick={save}>
           儲存
         </button>
         {revision !== null && (
-          <button type="button" disabled={busy} onClick={removeFlow}>
+          <button className="danger" type="button" disabled={busy} onClick={removeFlow}>
             刪除流程
           </button>
         )}
@@ -447,6 +447,7 @@ function GameFlowEditor() {
                     }
                   />
                   <button
+                    className="danger"
                     type="button"
                     disabled={selected.data.options!.length <= 2}
                     onClick={() => removeOption(option.id)}
@@ -467,7 +468,7 @@ function GameFlowEditor() {
               </button>
             </>
           )}
-          <button type="button" onClick={removeSelected}>
+          <button className="danger" type="button" onClick={removeSelected}>
             刪除這個節點
           </button>
         </section>
@@ -485,6 +486,7 @@ function GameFlowEditor() {
             <p>你看到的不是最新版。要保留哪一個版本？</p>
             <div className="row wrap">
               <button
+                className="primary"
                 type="button"
                 disabled={busy}
                 onClick={() => run(async () => put((await latest())?.revision ?? null))}

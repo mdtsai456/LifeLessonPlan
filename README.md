@@ -11,6 +11,8 @@ npm install        # 安裝
 npm run dev        # 開發伺服器，/api 轉送到 localhost:8000
 npm run lint       # ESLint
 npm run typecheck  # tsc
+npm run format     # Prettier 排版（CI 會檢查）
+npm run check      # lint、型別、排版、測試一次跑完
 npm test           # Vitest
 npm run build      # 建置到 web/dist
 npm run e2e        # Playwright 主流程；需先啟動後端（已建置前端、已建立 same 模式帳號、設定 UNITY_API_KEY），以 BASE_URL 指定位址

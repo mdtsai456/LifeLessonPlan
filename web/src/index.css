@@ -188,8 +188,54 @@ code {
 }
 
 [role='status'] {
-  color: var(--green);
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--green);
+  border-radius: 0.5rem;
+  background: var(--green-soft);
+  color: var(--green-dark);
   font-weight: 600;
+}
+
+/* Nothing here yet: says so, and what to do next. */
+.empty {
+  margin: 0 0 1rem;
+  padding: 2rem 1.5rem;
+  border: 1px dashed #c9c2ad;
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty p {
+  margin: 0 0 0.25rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* While loading: the words, then three rows the shape of what is coming. */
+.loading {
+  color: var(--muted);
+}
+
+.loading::after {
+  display: block;
+  height: 10.5rem;
+  margin-top: 0.75rem;
+  border-radius: var(--radius);
+  background:
+    linear-gradient(100deg, #fff0 30%, #fff9 50%, #fff0 70%) 0 0 / 200% 100%,
+    repeating-linear-gradient(#e8e3d3 0 3rem, #0000 3rem 3.75rem);
+  content: '';
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position:
+      -200% 0,
+      0 0;
+  }
 }
 
 /* Controls */

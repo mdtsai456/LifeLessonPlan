@@ -46,7 +46,8 @@ export function StudentsPage() {
     }
   }
 
-  if (!listing) return <main>{error ? <p role="alert">{error}</p> : <p>載入中…</p>}</main>
+  if (!listing)
+    return <main>{error ? <p role="alert">{error}</p> : <p className="loading">載入中…</p>}</main>
 
   const { items, max_students } = listing
   const setItems = (next: Student[]) => setListing({ items: next, max_students })
@@ -164,6 +165,9 @@ export function StudentsPage() {
       {full && <p>已達人數上限，刪除學生後才能新增。</p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      {items.length === 0 && (
+        <p className="empty">還沒有學生。在上方輸入名稱新增一位，或用「貼上名單」一次建立全班。</p>
+      )}
       <ul className="students">
         {items.map((student) => (
           <li key={student.id}>

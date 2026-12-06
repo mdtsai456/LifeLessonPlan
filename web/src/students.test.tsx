@@ -242,3 +242,17 @@ test('a pasted name that is too long is pointed out without sending anything', a
   expect(screen.getByRole('alert')).toHaveTextContent('第 2 個名稱超過 50 個字')
   expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0)
 })
+
+test('an empty class says so and how to start, until the first student is added', async () => {
+  fakeServer({
+    'GET /api/students': list(0),
+    'POST /api/students': { status: 201, body: student(1, '小明') },
+  })
+  render(<StudentsPage />, { wrapper: MemoryRouter })
+
+  expect(await screen.findByText(/還沒有學生/)).toBeInTheDocument()
+  typeNewName('小明')
+  fireEvent.click(screen.getByRole('button', { name: '新增學生' }))
+  await screen.findByText('小明')
+  expect(screen.queryByText(/還沒有學生/)).toBeNull()
+})

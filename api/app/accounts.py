@@ -3,10 +3,12 @@
 uv run python -m app.accounts create --mode random --out teachers.csv
 uv run python -m app.accounts create --mode same      # 僅限上線前
 uv run python -m app.accounts reset Teacher005
+uv run python -m app.accounts seed                    # 部署啟動時執行，見 seed_teachers
 """
 
 import argparse
 import csv
+import os
 import secrets
 import sys
 from collections.abc import Sequence
@@ -35,6 +37,17 @@ def create_teachers(session: Session, same_as_username: bool) -> list[tuple[str,
     return created
 
 
+def seed_teachers(session: Session) -> int:
+    """Create the pre-launch accounts on a deployment whose database has none.
+
+    Only when SEED_TEACHERS=same is set. Once any account exists this does nothing,
+    so a redeploy never resets passwords.
+    """
+    if os.environ.get("SEED_TEACHERS") != "same" or session.scalar(select(db.Teacher.id)):
+        return 0
+    return len(create_teachers(session, same_as_username=True))
+
+
 def reset_password(session: Session, username: str) -> str:
     """Set a new random password, lift any lockout and end the teacher's sessions."""
     teacher = session.scalar(select(db.Teacher).where(db.Teacher.username == username))
@@ -58,11 +71,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     create.add_argument("--out", help="隨機密碼模式必填：只輸出這一次的 CSV 檔案路徑")
     reset = commands.add_parser("reset")
     reset.add_argument("username")
+    commands.add_parser("seed")
     args = parser.parse_args(argv)
 
     with Session(db.make_engine()) as session:
         if args.command == "reset":
             print(f"{args.username} 的新密碼：{reset_password(session, args.username)}")
+            return
+        if args.command == "seed":
+            print(f"已建立 {seed_teachers(session)} 個帳號", file=sys.stderr)
             return
         if args.mode == "random" and not args.out:
             parser.error("--mode random 需要 --out")

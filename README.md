@@ -40,6 +40,8 @@ uv run python -m app.accounts create --mode random --out teachers.csv  # 隨機�
 uv run python -m app.accounts reset Teacher005                       # 重設密碼、解除鎖定並登出該帳號
 ```
 
+部署環境設定 `SEED_TEACHERS=same` 時，啟動會在沒有任何帳號的情況下自動執行 `same` 模式；已有帳號就不動。
+
 ## 部署
 
 Railway 依 `railway.json` 用 `Dockerfile` 建置：先建置前端，再啟動 FastAPI；啟動前執行 `alembic upgrade head`。健康檢查為 `GET /api/health`。環境變數名稱見 `.env.example`。

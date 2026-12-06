@@ -31,6 +31,12 @@ rate_per_student_per_minute = 120   # 以來源 IP 加 Student Code 為單位，
 rate_per_ip_per_minute = 3000       # 暫定
 presigned_url_seconds = 3600        # 暫定
 
+[tasks]
+cleanup_interval_minutes = 60   # 清理多久執行一次
+orphan_grace_minutes = 60       # Bucket 裡沒有資料列引用的檔案，建立超過這麼久才刪除
+backup_hour_taipei = 3          # 每日備份的時間（臺北時間，整點）
+backup_retention_days = 30      # 資料庫快照保留幾天
+
 [operations]
 retention_days = 7            # Idempotency-Key 的紀錄保存多久
 

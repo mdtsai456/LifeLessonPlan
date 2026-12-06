@@ -1,4 +1,6 @@
-from collections.abc import Awaitable, Callable
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -6,9 +8,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import Engine
 
-from app import auth, configurations, db, game_flows, materials, students, tags, unity
+from app import auth, configurations, db, game_flows, materials, students, tags, tasks, unity
 from app.errors import ApiError, error_response, handle_api_error, handle_validation_error
-from app.storage import Storage, make_storage
+from app.storage import Storage, make_backup_storage, make_storage
 
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 
@@ -16,7 +18,16 @@ WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 def create_app(
     web_dist: Path = WEB_DIST, engine: Engine | None = None, storage: Storage | None = None
 ) -> FastAPI:
-    app = FastAPI(title="LifeLessonPlan")
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Cleanup and backup run in this process for as long as the server is up.
+        background = asyncio.create_task(
+            tasks.loop(app.state.engine, app.state.storage, make_backup_storage())
+        )
+        yield
+        background.cancel()
+
+    app = FastAPI(title="LifeLessonPlan", lifespan=lifespan)
     app.state.engine = engine or db.make_engine()
     app.state.storage = storage or make_storage()
     app.state.unity_limiter = unity.RateLimiter()

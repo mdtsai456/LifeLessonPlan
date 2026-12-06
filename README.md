@@ -45,3 +45,5 @@ uv run python -m app.accounts reset Teacher005                       # 重設密
 ## 部署
 
 Railway 依 `railway.json` 用 `Dockerfile` 建置：先建置前端，再啟動 FastAPI；啟動前執行 `alembic upgrade head`。健康檢查為 `GET /api/health`。環境變數名稱見 `.env.example`。
+
+服務行程內每小時清理一次、每天備份一次，沒有另外的排程服務。備份內容與還原步驟見 `docs/restore.md`。

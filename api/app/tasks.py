@@ -1,0 +1,174 @@
+"""Hourly cleanup and daily backup, run inside the web process. There is no separate scheduler.
+
+uv run python -m app.tasks backup               # 立刻備份一次
+uv run python -m app.tasks restore 2026-12-06   # 還原該日的備份，步驟見 docs/restore.md
+"""
+
+import argparse
+import asyncio
+import json
+import logging
+import os
+import sqlite3
+import tempfile
+from collections.abc import Callable, Sequence
+from datetime import date, datetime, timedelta
+from functools import partial
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import Engine, delete, select
+from sqlalchemy.orm import Session
+
+from app import db
+from app.config import CONFIG
+from app.storage import Storage, make_backup_storage, make_storage
+
+TASKS = CONFIG["tasks"]
+TAIPEI = ZoneInfo("Asia/Taipei")
+MATERIAL_PREFIXES = ("materials/", "thumbnails/")
+SNAPSHOTS = "db/"
+
+# uvicorn's logger, because it is the one already configured to print INFO lines.
+log = logging.getLogger("uvicorn.error")
+
+
+def clean_up(engine: Engine, storage: Storage) -> dict[str, int]:
+    now = db.now()
+    with db.write_session(engine) as session:
+        sessions = session.execute(delete(db.LoginSession).where(db.LoginSession.expires_at < now))
+        operations = session.execute(
+            delete(db.Operation).where(
+                db.Operation.created_at
+                < now - timedelta(days=CONFIG["operations"]["retention_days"])
+            )
+        )
+        session.commit()
+
+    # Files are listed before the rows are read, so a file whose row is written in between is
+    # still seen as referenced. The grace period covers uploads whose row is not written yet.
+    old_enough = now - timedelta(minutes=TASKS["orphan_grace_minutes"])
+    candidates = [
+        key
+        for prefix in MATERIAL_PREFIXES
+        for key, modified in storage.list(prefix)
+        if modified < old_enough
+    ]
+    with Session(engine) as session:
+        referenced = set(session.scalars(select(db.Material.object_key)))
+        referenced.update(session.scalars(select(db.Material.thumbnail_key)))
+    orphans = [key for key in candidates if key not in referenced]
+    for key in orphans:
+        storage.delete(key)
+    return {
+        "login_sessions": sessions.rowcount,  # type: ignore[attr-defined]
+        "operations": operations.rowcount,  # type: ignore[attr-defined]
+        "orphan_files": len(orphans),
+    }
+
+
+def snapshot_key(day: date) -> str:
+    return f"{SNAPSHOTS}{day.isoformat()}.db"
+
+
+def back_up(database: Path, storage: Storage, backup: Storage, today: date) -> dict[str, int]:
+    """Copy a consistent database snapshot and any new material files to the backup Bucket."""
+    with tempfile.TemporaryDirectory() as folder:
+        snapshot = Path(folder) / "snapshot.db"
+        source = sqlite3.connect(database)
+        target = sqlite3.connect(snapshot)
+        try:
+            source.backup(target)  # consistent even while the server is writing
+        finally:
+            source.close()
+            target.close()
+        backup.put(snapshot_key(today), snapshot.read_bytes(), "application/vnd.sqlite3")
+
+    # Materials never change after they are created, so only missing ones are copied.
+    copied = 0
+    for prefix in MATERIAL_PREFIXES:
+        have = {key for key, _ in backup.list(prefix)}
+        for key, _ in storage.list(prefix):
+            if key not in have:
+                backup.put(key, storage.get(key), "application/octet-stream")
+                copied += 1
+
+    oldest = snapshot_key(today - timedelta(days=TASKS["backup_retention_days"] - 1))
+    expired = [key for key, _ in backup.list(SNAPSHOTS) if key < oldest]
+    for key in expired:
+        backup.delete(key)
+    return {"materials_copied": copied, "snapshots_deleted": len(expired)}
+
+
+def restore(database: Path, storage: Storage, backup: Storage, day: date) -> dict[str, int]:
+    """Put back the snapshot of `day` and every backed-up material file that is missing."""
+    if database.exists():
+        raise SystemExit(f"{database} 已存在。請先停止服務並移走這個檔案，再執行還原。")
+    database.write_bytes(backup.get(snapshot_key(day)))
+    copied = 0
+    for prefix in MATERIAL_PREFIXES:
+        have = {key for key, _ in storage.list(prefix)}
+        for key, _ in backup.list(prefix):
+            if key not in have:
+                storage.put(key, backup.get(key), content_type_of(key))
+                copied += 1
+    return {"materials_copied": copied}
+
+
+def content_type_of(key: str) -> str:
+    return "image/png" if key.endswith(".png") else "image/jpeg"
+
+
+def run(name: str, task: Callable[[], dict[str, int]]) -> bool:
+    """Run one task and log its outcome as one JSON line. A failure never propagates."""
+    try:
+        result: dict[str, Any] = {"task": name, "ok": True, **task()}
+    except Exception as error:
+        log.exception(json.dumps({"task": name, "ok": False, "error": repr(error)}))
+        return False
+    log.info(json.dumps(result))
+    return True
+
+
+def database_path() -> Path:
+    return Path(os.environ.get("DATABASE_PATH", "app.db"))
+
+
+async def loop(engine: Engine, storage: Storage, backup: Storage | None) -> None:
+    """Wakes every minute. Cleanup runs at start-up and then on its interval; the backup runs
+    once on each Taipei calendar day, at the configured hour or as soon after it as possible."""
+    next_cleanup = db.now()
+    backed_up: date | None = None
+    while True:
+        now = db.now()
+        if now >= next_cleanup:
+            await asyncio.to_thread(run, "cleanup", partial(clean_up, engine, storage))
+            next_cleanup = now + timedelta(minutes=TASKS["cleanup_interval_minutes"])
+        taipei = datetime.now(TAIPEI)
+        today = taipei.date()
+        if backup and backed_up != today and taipei.hour >= TASKS["backup_hour_taipei"]:
+            task = partial(back_up, database_path(), storage, backup, today)
+            if await asyncio.to_thread(run, "backup", task):
+                backed_up = today
+        await asyncio.sleep(60)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("backup")
+    commands.add_parser("restore").add_argument("day", type=date.fromisoformat)
+    args = parser.parse_args(argv)
+
+    backup = make_backup_storage()
+    if backup is None:
+        raise SystemExit("沒有設定備份 Bucket（BACKUP_BUCKET_*）")
+    if args.command == "backup":
+        print(back_up(database_path(), make_storage(), backup, datetime.now(TAIPEI).date()))
+    else:
+        print(restore(database_path(), make_storage(), backup, args.day))
+
+
+if __name__ == "__main__":
+    main()

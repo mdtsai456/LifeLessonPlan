@@ -12,16 +12,15 @@
 2. 貼上名單建立學生時，若會超過人數上限則整批拒絕，並顯示還能新增幾位。
 3. Unity 端的正式數值到位後，既有配置重新驗證，不符合者標示出來請老師修正。
 4. MarketShopping 的分類條件只能選用該配置已上架商品所屬的 Tag。
-5. 素材備份採增量複製，因為素材建立後不可變。
-6. Student Code 由系統指派下一個流水號，只增不減。發到 999 後拒絕新增。
-7. 圖片含透明像素時存為 PNG，其餘存為 JPEG。這一項列在 `asset-spec.md` 請 Unity 端確認。
+5. Student Code 由系統指派下一個流水號，只增不減。發到 999 後拒絕新增。
+6. 圖片含透明像素時存為 PNG，其餘存為 JPEG。這一項列在 `asset-spec.md` 請 Unity 端確認。
 
 以下是撰寫這份設計時新做的選擇，設計文件沒有規定。
 
-8. 所有主鍵都是自動遞增的整數，刪除後不重用。Material ID 與 Configuration ID 就是主鍵。
-9. 標頭與 Cookie 的名稱：Cookie `session`、防 CSRF 的 `X-CSRF-Protection: 1`、防重複的 `Idempotency-Key`。
-10. 老師端 API 的錯誤在 `{code, message}` 之外，可以多帶一個 `details` 陣列，用來指出有問題的欄位或 Game Flow 節點。Unity API 的錯誤仍然只有 `{code, message}`。
-11. 設定檔中三個設計文件沒有給值的數字：JPEG 品質 90、超市每個插槽最多 10 件、貼上名單一次最多 40 行。
+7. 所有主鍵都是自動遞增的整數，刪除後不重用。Material ID 與 Configuration ID 就是主鍵。
+8. 標頭與 Cookie 的名稱：Cookie `session`、防 CSRF 的 `X-CSRF-Protection: 1`、防重複的 `Idempotency-Key`。
+9. 老師端 API 的錯誤在 `{code, message}` 之外，可以多帶一個 `details` 陣列，用來指出有問題的欄位或 Game Flow 節點。Unity API 的錯誤仍然只有 `{code, message}`。
+10. 設定檔中三個設計文件沒有給值的數字：JPEG 品質 90、超市每個插槽最多 10 件、貼上名單一次最多 40 行。
 
 ## 2. 資料表
 
@@ -48,12 +47,10 @@
 
 ## 4. 防止重複提交
 
-所有會建立資料的 POST 都使用 `app/idempotency.py` 的共用機制。operations 列保存 7 天後由清理任務刪除。
+所有會建立資料的 POST 都使用 `app/idempotency.py` 的共用機制。
 
 ## 5. SQLite 與 Bucket 的一致性
 
 兩者不共用交易。原則是：資料庫的資料列絕不指向不存在的檔案；反過來，Bucket 裡可以短暫存在沒有資料列的檔案，由清理任務收掉。
 
 上傳與刪除素材的順序已實作於 `app/materials.py`。
-
-孤兒的清理：每小時的清理任務列出 Bucket 中的檔案，刪除建立超過 1 小時且沒有任何 materials 列引用的檔案。1 小時的緩衝是為了不誤刪上傳中、資料列還沒寫入的檔案。

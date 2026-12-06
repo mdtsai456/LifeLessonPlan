@@ -316,7 +316,8 @@ function GameFlowEditor() {
     return node ? `${TYPE_NAMES[node.type!]}節點：` : ''
   }
 
-  if (!loaded) return <main>{error ? <p role="alert">{error}</p> : <p>載入中…</p>}</main>
+  if (!loaded)
+    return <main>{error ? <p role="alert">{error}</p> : <p className="loading">載入中…</p>}</main>
 
   return (
     <main className="flow-page">

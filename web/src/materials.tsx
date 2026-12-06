@@ -500,9 +500,12 @@ export function MaterialsPage() {
       </form>
 
       {!page ? (
-        <p>載入中…</p>
+        <p className="loading">載入中…</p>
       ) : page.total === 0 ? (
-        <p>沒有符合的素材。</p>
+        <div className="empty">
+          <p>沒有符合的素材。</p>
+          <small>可以在上方上傳圖片，或用文字生成 3D 模型。</small>
+        </div>
       ) : (
         <>
           <ul className="grid">

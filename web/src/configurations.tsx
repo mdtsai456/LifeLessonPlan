@@ -98,9 +98,9 @@ export function ConfigurationsPage() {
         <Link to={`/students/${studentId}/configurations/new`}>新增 MemoryMatch 配置</Link>
       </p>
       {!items ? (
-        !error && <p>載入中…</p>
+        !error && <p className="loading">載入中…</p>
       ) : items.length === 0 ? (
-        <p>還沒有配置。</p>
+        <p className="empty">還沒有配置。</p>
       ) : (
         <ul className="students">
           {items.map((item) => (
@@ -271,9 +271,9 @@ function MaterialPicker(props: {
         </div>
         {error && <p role="alert">{error}</p>}
         {!page ? (
-          <p>載入中…</p>
+          <p className="loading">載入中…</p>
         ) : page.total === 0 ? (
-          <p>沒有符合的圖片。請先到素材庫上傳。</p>
+          <p className="empty">沒有符合的圖片。請先到素材庫上傳。</p>
         ) : (
           <ul className="grid">
             {page.items.map((material) => (
@@ -458,7 +458,8 @@ export function ConfigurationEditor() {
     setPicking(null)
   }
 
-  if (!loaded) return <main>{error ? <p role="alert">{error}</p> : <p>載入中…</p>}</main>
+  if (!loaded)
+    return <main>{error ? <p role="alert">{error}</p> : <p className="loading">載入中…</p>}</main>
 
   const taken = [...pairs, ...distractors].filter((id) => id !== null)
 

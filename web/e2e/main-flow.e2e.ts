@@ -50,7 +50,7 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   const name = `測試學生${Date.now()}`
   await page.getByLabel('新學生的顯示名稱').fill(name)
   await page.getByRole('button', { name: '新增學生' }).click()
-  const row = page.getByRole('listitem').filter({ hasText: name })
+  const row = page.getByRole('listitem').filter({ has: page.getByText(name, { exact: true }) })
   const code = await row.locator('code').innerText()
 
   // Six images
@@ -123,6 +123,28 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
     expect(material.url).toBeTruthy()
     expect(material.size_bytes).toBeGreaterThan(0)
   }
+
+  // Paste a class list, then give the whole set to those students
+  await page.getByRole('link', { name: '← 學生列表' }).click()
+  await page.getByText('貼上名單').click()
+  await page.getByLabel('名單，一行一個顯示名稱').fill(`${name}甲\n${name}乙`)
+  await page.getByRole('button', { name: '建立 2 位學生' }).click()
+  const classmate = page.getByRole('listitem').filter({ hasText: `${name}乙` })
+  const classmateCode = await classmate.locator('code').innerText()
+  await row.getByRole('link', { name: '遊戲流程' }).click()
+  await page.getByRole('button', { name: '整套複製給其他學生' }).click()
+  const panel = page.getByRole('region')
+  await panel.getByLabel(`${name}甲`).check()
+  await panel.getByLabel(`${name}乙`).check()
+  await panel.getByRole('button', { name: '複製給 2 位學生' }).click()
+  await expect(panel.getByRole('status')).toHaveText('成功 2 位、失敗 0 位')
+
+  const copied = await (
+    await request.get(`/api/unity/students/${classmateCode}/game-flow`, { headers: UNITY })
+  ).json()
+  expect(copied.edges).toEqual(flow.edges)
+  expect(copied.configurations).toHaveLength(1)
+  expect(copied.configurations[0].configuration_id).not.toBe(configuration_id)
 
   const refused = await request.get(`/api/unity/students/${code}/game-flow`)
   expect(refused.status()).toBe(401)

@@ -55,11 +55,22 @@ const FLOW = {
     { source: 'g2', target: 'end2' },
   ],
 }
+const STUDENTS = {
+  status: 200,
+  body: {
+    items: [
+      { id: 1, code: '001', display_name: '小明' },
+      { id: 2, code: '002', display_name: '小華' },
+      { id: 3, code: '003', display_name: '小美' },
+    ],
+  },
+}
 const CONFLICT = { status: 409, body: { code: 'revision_conflict', message: '已被更新' } }
 
 function start(flow: { status: number; body?: unknown } = NO_FLOW) {
   const routes: Parameters<typeof fakeServer>[0] = {
     'GET /api/students/1/configurations': CONFIGURATIONS,
+    'GET /api/students': STUDENTS,
     [`GET ${PATH}`]: flow,
   }
   const calls = fakeServer(routes)
@@ -246,6 +257,48 @@ test('deletes the flow after confirmation', async () => {
   expect((await screen.findByRole('status')).textContent).toBe('已刪除流程')
   expect(screen.queryByText('接下來呢？')).toBeNull()
   expect(screen.queryByRole('button', { name: '刪除流程' })).toBeNull()
+})
+
+test('copies the whole set to chosen students, then replaces existing flows on request', async () => {
+  const { routes, calls } = start({ status: 200, body: FLOW })
+  await screen.findByText('接下來呢？')
+  click('整套複製給其他學生')
+  const panel = within(screen.getByRole('region'))
+  // The student whose flow this is cannot be a target.
+  expect(panel.queryByLabelText(/小明/)).toBeNull()
+
+  fireEvent.click(panel.getByLabelText('全選'))
+  routes[`POST ${PATH}/copy`] = {
+    status: 200,
+    body: {
+      results: [
+        { student_id: 2, ok: true },
+        {
+          student_id: 3,
+          ok: false,
+          error: { code: 'game_flow_exists', message: '這位學生已有遊戲流程' },
+        },
+      ],
+    },
+  }
+  fireEvent.click(panel.getByRole('button', { name: '複製給 2 位學生' }))
+
+  expect((await panel.findByRole('status')).textContent).toBe('成功 1 位、失敗 1 位')
+  expect(panel.getByText('小美：這位學生已有遊戲流程')).toBeInTheDocument()
+  const posts = () => calls.filter((call) => call.method === 'POST')
+  expect(posts()[0].body).toEqual({ target_student_ids: [2, 3] })
+
+  routes[`POST ${PATH}/copy`] = {
+    status: 200,
+    body: { results: [{ student_id: 3, ok: true }] },
+  }
+  fireEvent.click(panel.getByRole('button', { name: '取代這 1 位的既有流程' }))
+  await waitFor(() => expect(panel.getByRole('status').textContent).toBe('成功 1 位、失敗 0 位'))
+  expect(posts()[1].body).toEqual({ target_student_ids: [3], replace_existing: true })
+  expect(posts()[1].headers['Idempotency-Key']).not.toBe(posts()[0].headers['Idempotency-Key'])
+
+  fireEvent.click(panel.getByRole('button', { name: '關閉' }))
+  expect(screen.queryByRole('region')).toBeNull()
 })
 
 test('shows errors from loading and saving', async () => {

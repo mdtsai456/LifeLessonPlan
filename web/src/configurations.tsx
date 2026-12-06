@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, ApiError } from './api.ts'
+import { CopyPanel } from './copy.tsx'
 
 type Student = { id: number; code: string; display_name: string }
 type Summary = {
@@ -47,7 +48,7 @@ export function ConfigurationsPage() {
   const studentId = Number(useParams().studentId)
   const [students, setStudents] = useState<Student[]>([])
   const [items, setItems] = useState<Summary[] | null>(null)
-  const [targets, setTargets] = useState<Record<number, string>>({})
+  const [copying, setCopying] = useState<Summary | null>(null)
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -77,17 +78,6 @@ export function ConfigurationsPage() {
     } finally {
       setBusy(false)
     }
-  }
-
-  function copy(item: Summary) {
-    const target = Number(targets[item.id] ?? studentId)
-    run(() =>
-      api(`/api/configurations/${item.id}/copy`, {
-        method: 'POST',
-        body: { target_student_ids: [target] },
-        idempotencyKey: crypto.randomUUID(),
-      }),
-    )
   }
 
   function remove(item: Summary) {
@@ -121,18 +111,7 @@ export function ConfigurationsPage() {
                 <small>{GAME_NAMES[item.game_type] ?? item.game_type}</small>
               </span>
               <Link to={`/configurations/${item.id}`}>編輯</Link>
-              <select
-                aria-label={`把「${item.name}」複製給`}
-                value={targets[item.id] ?? String(studentId)}
-                onChange={(event) => setTargets({ ...targets, [item.id]: event.target.value })}
-              >
-                {students.map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>
-                    {candidate.display_name}
-                  </option>
-                ))}
-              </select>
-              <button type="button" disabled={busy} onClick={() => copy(item)}>
+              <button type="button" onClick={() => setCopying(item)}>
                 複製
               </button>
               <button type="button" disabled={busy} onClick={() => remove(item)}>
@@ -141,6 +120,18 @@ export function ConfigurationsPage() {
             </li>
           ))}
         </ul>
+      )}
+      {copying && (
+        <CopyPanel
+          key={copying.id}
+          title={`把「${copying.name}」複製給`}
+          path={`/api/configurations/${copying.id}/copy`}
+          students={students}
+          onClose={() => {
+            setCopying(null)
+            setVersion((current) => current + 1)
+          }}
+        />
       )}
     </main>
   )

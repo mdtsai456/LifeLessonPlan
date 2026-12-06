@@ -15,6 +15,8 @@ import '@xyflow/react/dist/style.css'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError } from './api.ts'
+import { CopyPanel } from './copy.tsx'
+import type { CopyTarget } from './copy.tsx'
 
 type Option = { id: string; label: string }
 type NodeData = { configuration_id?: number | null; prompt?: string; options?: Option[] }
@@ -156,6 +158,8 @@ function GameFlowEditor() {
   const studentId = Number(useParams().studentId)
   const path = `/api/students/${studentId}/game-flow`
   const [configurations, setConfigurations] = useState<Summary[]>([])
+  const [students, setStudents] = useState<CopyTarget[]>([])
+  const [copying, setCopying] = useState(false)
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
   const [revision, setRevision] = useState<number | null>(null)
@@ -188,9 +192,11 @@ function GameFlowEditor() {
     Promise.all([
       api<{ items: Summary[] }>(`/api/students/${studentId}/configurations`),
       latest(),
+      api<{ items: CopyTarget[] }>('/api/students'),
     ]).then(
-      ([list, flow]) => {
+      ([list, flow, studentList]) => {
         setConfigurations(list.items)
+        setStudents(studentList.items)
         show(flow)
         setLoaded(true)
       },
@@ -336,7 +342,20 @@ function GameFlowEditor() {
             刪除流程
           </button>
         )}
+        {revision !== null && (
+          <button type="button" onClick={() => setCopying(true)}>
+            整套複製給其他學生
+          </button>
+        )}
       </div>
+      {copying && (
+        <CopyPanel
+          title="把已儲存的流程連同用到的配置複製給"
+          path={`${path}/copy`}
+          students={students.filter((student) => student.id !== studentId)}
+          onClose={() => setCopying(false)}
+        />
+      )}
       <p>
         <small>
           拖曳節點下緣的圓點到另一個節點即可連線，也可以先點一個圓點再點另一個。選取節點或連線後按

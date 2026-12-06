@@ -438,16 +438,53 @@ def test_copy_to_another_student_of_the_same_teacher(
     assert len(teacher.get(f"/api/students/{student}/configurations").json()["items"]) == 1
 
 
-def test_copy_targets_must_be_one_of_my_students(
+def test_copy_to_several_students_gives_each_an_independent_copy(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    original = create(teacher, student, ids).json()
+    targets = [add_student(teacher, name).json()["id"] for name in ("小華", "小美")]
+
+    response = copy(teacher, original["id"], targets)
+
+    assert response.json() == {
+        "results": [{"student_id": target, "ok": True} for target in targets]
+    }
+    copies = [
+        teacher.get(f"/api/students/{target}/configurations").json()["items"][0]
+        for target in targets
+    ]
+    assert len({item["id"] for item in copies} | {original["id"]}) == 3
+    first = teacher.get(f"/api/configurations/{copies[0]['id']}").json()
+    save(teacher, first, name="只改這一份")
+    second = teacher.get(f"/api/configurations/{copies[1]['id']}").json()
+    assert second["name"] == "第一關（副本）"
+    assert teacher.get(f"/api/configurations/{original['id']}").json() == original
+
+
+def test_a_target_that_is_not_my_student_fails_alone(
     teacher: TestClient, other: TestClient, student: int, ids: list[int]
 ) -> None:
     original = create(teacher, student, ids).json()
     their_student = add_student(other).json()["id"]
-    second = add_student(teacher, "小華").json()["id"]
+    mine = add_student(teacher, "小華").json()["id"]
 
-    assert copy(teacher, original["id"], [their_student]).status_code == 404
-    assert copy(teacher, original["id"], [student, second]).status_code == 422
+    response = copy(teacher, original["id"], [their_student, mine])
+
+    assert response.status_code == 200
+    failed, done = response.json()["results"]
+    assert failed["ok"] is False and failed["error"]["code"] == "not_found"
+    assert done == {"student_id": mine, "ok": True}
+    assert other.get(f"/api/students/{their_student}/configurations").json()["items"] == []
+    assert len(teacher.get(f"/api/students/{mine}/configurations").json()["items"]) == 1
+
+
+def test_copy_targets_cannot_be_empty_or_repeated(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    original = create(teacher, student, ids).json()
+
     assert copy(teacher, original["id"], []).status_code == 422
+    assert copy(teacher, original["id"], [student, student]).status_code == 422
     assert len(teacher.get(f"/api/students/{student}/configurations").json()["items"]) == 1
 
 

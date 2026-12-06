@@ -181,3 +181,50 @@ test('a failure to load the list is shown', async () => {
   render(<StudentsPage />, { wrapper: MemoryRouter })
   expect(await screen.findByRole('alert')).toHaveTextContent('連線失敗，請再試一次')
 })
+
+test('a pasted list is sent as one request without blank lines', async () => {
+  const calls = fakeServer({
+    'GET /api/students': list(1),
+    'POST /api/students/batch': {
+      status: 201,
+      body: { items: [student(2, '小華'), student(3, '小美')] },
+    },
+  })
+  render(<StudentsPage />, { wrapper: MemoryRouter })
+  await screen.findByRole('heading')
+  const box = screen.getByLabelText('名單，一行一個顯示名稱')
+  expect(screen.getByRole('button', { name: '建立 0 位學生' })).toBeDisabled()
+
+  fireEvent.change(box, { target: { value: ' 小華 \n\n小美\n' } })
+  fireEvent.click(screen.getByRole('button', { name: '建立 2 位學生' }))
+
+  expect(await screen.findByText('Teacher001Student003')).toBeInTheDocument()
+  expect(screen.getByRole('heading')).toHaveTextContent('學生（3 / 40）')
+  expect(box).toHaveValue('')
+  const post = calls.find((call) => call.method === 'POST')
+  expect(post?.body).toEqual({ display_names: ['小華', '小美'] })
+  expect(post?.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+})
+
+test('a refused list keeps the text and shows how many still fit', async () => {
+  const routes: Parameters<typeof fakeServer>[0] = { 'GET /api/students': list(39) }
+  const calls = fakeServer(routes)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
+  await screen.findByRole('heading')
+  const box = screen.getByLabelText('名單，一行一個顯示名稱')
+  fireEvent.change(box, { target: { value: '甲\n乙' } })
+  const send = () => fireEvent.click(screen.getByRole('button', { name: '建立 2 位學生' }))
+
+  send()
+  expect(await screen.findByRole('alert')).toHaveTextContent('連線失敗，請再試一次')
+  routes['POST /api/students/batch'] = {
+    status: 409,
+    body: { code: 'student_limit_reached', message: '每位老師最多 40 位學生，還能新增 1 位' },
+  }
+  send()
+
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('還能新增 1 位'))
+  expect(box).toHaveValue('甲\n乙')
+  const posts = calls.filter((call) => call.method === 'POST')
+  expect(posts[1].headers['Idempotency-Key']).toBe(posts[0].headers['Idempotency-Key'])
+})

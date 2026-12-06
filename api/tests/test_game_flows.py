@@ -1,5 +1,6 @@
 import copy
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -288,3 +289,130 @@ def test_deleting_a_student_removes_the_flow_and_its_configurations(
 
     assert teacher.delete(f"/api/students/{student}").status_code == 204
     assert teacher.get(f"/api/students/{student}/game-flow").status_code == 404
+
+
+# Copy the whole set
+
+
+def copy_flow(
+    client: TestClient, student_id: int, targets: list[int], key: str | None = None, **extra: Any
+) -> Response:
+    response: Response = client.post(
+        f"/api/students/{student_id}/game-flow/copy",
+        json={"target_student_ids": targets, **extra},
+        headers={"Idempotency-Key": key or str(uuid4())},
+    )
+    return response
+
+
+def listed(client: TestClient, student_id: int) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = client.get(f"/api/students/{student_id}/configurations").json()[
+        "items"
+    ]
+    return items
+
+
+def game_ids(flow: Flow) -> list[int]:
+    return [item["configuration_id"] for item in flow["nodes"] if item["type"] == "game"]
+
+
+@pytest.fixture
+def source(teacher: TestClient, student: int) -> Flow:
+    """A saved flow whose two game nodes use the same configuration, plus one unused."""
+    ids = images(teacher)
+    used = create(teacher, student, ids, name="用到的").json()["id"]
+    create(teacher, student, ids, name="沒用到的")
+    saved: Flow = put(teacher, student, tree(used, used)).json()
+    return saved
+
+
+def test_the_whole_set_goes_to_every_target_with_its_own_configurations(
+    teacher: TestClient, student: int, source: Flow
+) -> None:
+    targets = [add_student(teacher, name).json()["id"] for name in ("小華", "小美")]
+
+    response = copy_flow(teacher, student, targets)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "results": [{"student_id": target, "ok": True} for target in targets]
+    }
+    for target in targets:
+        own = listed(teacher, target)
+        assert [(item["name"], item["in_game_flow"]) for item in own] == [("用到的", True)]
+        copied = teacher.get(f"/api/students/{target}/game-flow").json()
+        assert copied["revision"] == 1
+        assert game_ids(copied) == [own[0]["id"]] * 2
+        assert copied["edges"] == source["edges"]
+        # The copy is a flow of its own: it can be saved again as it is.
+        assert put(teacher, target, copied).status_code == 200
+    assert teacher.get(f"/api/students/{student}/game-flow").json() == source
+    assert len(listed(teacher, student)) == 2
+
+
+def test_an_existing_flow_is_kept_unless_replacing_is_confirmed(
+    teacher: TestClient, student: int, source: Flow
+) -> None:
+    target = add_student(teacher, "小華").json()["id"]
+    old = create(teacher, target, images(teacher), name="舊配置").json()["id"]
+    before = put(teacher, target, tree(old, old)).json()
+    fresh = add_student(teacher, "小美").json()["id"]
+
+    response = copy_flow(teacher, student, [target, fresh])
+
+    refused, done = response.json()["results"]
+    assert refused["ok"] is False and refused["error"]["code"] == "game_flow_exists"
+    assert done == {"student_id": fresh, "ok": True}
+    assert teacher.get(f"/api/students/{target}/game-flow").json() == before
+    assert [item["name"] for item in listed(teacher, target)] == ["舊配置"]
+
+    response = copy_flow(teacher, student, [target], replace_existing=True)
+
+    assert response.json() == {"results": [{"student_id": target, "ok": True}]}
+    own = listed(teacher, target)
+    assert [(item["name"], item["in_game_flow"]) for item in own] == [
+        ("舊配置", False),
+        ("用到的", True),
+    ]
+    replaced = teacher.get(f"/api/students/{target}/game-flow").json()
+    assert replaced["revision"] == before["revision"] + 1
+    assert game_ids(replaced) == [own[1]["id"]] * 2
+    # The old configuration is free again, so it can now be deleted.
+    assert teacher.delete(f"/api/configurations/{old}").status_code == 204
+
+
+def test_resending_a_set_copy_with_the_same_key_copies_once(
+    teacher: TestClient, student: int, source: Flow
+) -> None:
+    target = add_student(teacher, "小華").json()["id"]
+    key = str(uuid4())
+
+    first = copy_flow(teacher, student, [target], key, replace_existing=True)
+    second = copy_flow(teacher, student, [target], key, replace_existing=True)
+
+    assert second.json() == first.json()
+    assert len(listed(teacher, target)) == 1
+    assert teacher.get(f"/api/students/{target}/game-flow").json()["revision"] == 1
+
+
+def test_a_set_copy_cannot_cross_teachers_or_target_its_own_student(
+    teacher: TestClient, other: TestClient, student: int, source: Flow
+) -> None:
+    theirs = add_student(other).json()["id"]
+
+    assert copy_flow(other, student, [theirs]).status_code == 404
+    results = copy_flow(teacher, student, [theirs, student]).json()["results"]
+    assert [item["error"]["code"] for item in results] == ["not_found", "same_student"]
+    assert listed(other, theirs) == []
+    assert other.get(f"/api/students/{theirs}/game-flow").status_code == 404
+    assert len(listed(teacher, student)) == 2
+
+
+def test_a_set_copy_needs_a_flow_and_valid_targets(teacher: TestClient, student: int) -> None:
+    target = add_student(teacher, "小華").json()["id"]
+
+    response = copy_flow(teacher, student, [target])
+    assert response.status_code == 404
+    assert response.json()["code"] == "game_flow_not_found"
+    assert copy_flow(teacher, student, []).status_code == 422
+    assert copy_flow(teacher, student, [target, target]).status_code == 422

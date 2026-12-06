@@ -19,6 +19,8 @@ export function StudentsPage() {
   // One key per submission: kept across retries after a network failure so the
   // server creates the student only once, and renewed once the server answers.
   const createKey = useRef<string | null>(null)
+  const [pasted, setPasted] = useState('')
+  const pasteKey = useRef<string | null>(null)
 
   useEffect(() => {
     api<Listing>('/api/students').then(setListing, (caught) => setError(messageOf(caught)))
@@ -66,6 +68,31 @@ export function StudentsPage() {
     })
   }
 
+  const pastedNames = pasted
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+
+  function createMany(event: FormEvent) {
+    event.preventDefault()
+    run(async () => {
+      pasteKey.current ??= crypto.randomUUID()
+      try {
+        const created = await api<{ items: Student[] }>('/api/students/batch', {
+          method: 'POST',
+          body: { display_names: pastedNames },
+          idempotencyKey: pasteKey.current,
+        })
+        pasteKey.current = null
+        setItems([...items, ...created.items])
+        setPasted('')
+      } catch (caught) {
+        if (caught instanceof ApiError) pasteKey.current = null
+        throw caught
+      }
+    })
+  }
+
   function rename(event: FormEvent) {
     event.preventDefault()
     if (!editing) return
@@ -108,6 +135,21 @@ export function StudentsPage() {
           新增學生
         </button>
       </form>
+      <details>
+        <summary>貼上名單</summary>
+        <form onSubmit={createMany}>
+          <textarea
+            aria-label="名單，一行一個顯示名稱"
+            placeholder="一行一個顯示名稱"
+            rows={6}
+            value={pasted}
+            onChange={(event) => setPasted(event.target.value)}
+          />
+          <button type="submit" disabled={busy || pastedNames.length === 0}>
+            建立 {pastedNames.length} 位學生
+          </button>
+        </form>
+      </details>
       {full && <p>已達人數上限，刪除學生後才能新增。</p>}
       {error && <p role="alert">{error}</p>}
       <ul className="students">

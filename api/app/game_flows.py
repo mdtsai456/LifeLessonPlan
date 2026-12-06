@@ -3,6 +3,7 @@ from collections import Counter
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -10,7 +11,9 @@ from sqlalchemy.orm import Session
 from app import db
 from app.auth import current_teacher
 from app.config import CONFIG
+from app.configurations import CopyTargets, copy_results, copy_to
 from app.errors import ApiError
+from app.idempotency import IdempotencyKey, run_once
 from app.students import own_student
 
 LIMITS = CONFIG["limits"]
@@ -84,6 +87,10 @@ class SavedFlow(Strict):
     revision: Annotated[int, Field(ge=1)] | None
     nodes: list[Node]
     edges: list[Edge]
+
+
+class FlowCopyTargets(CopyTargets):
+    replace_existing: bool = False
 
 
 def problems(flow: SavedFlow, own_configuration_ids: set[int]) -> list[dict[str, str]]:
@@ -214,14 +221,8 @@ def save_game_flow(
             raise conflict
         session.refresh(flow)
 
-    session.execute(
-        delete(db.GameFlowConfiguration).where(db.GameFlowConfiguration.game_flow_id == flow.id)
-    )
     used = {node.configuration_id for node in body.nodes if isinstance(node, GameNode)}
-    session.add_all(
-        db.GameFlowConfiguration(game_flow_id=flow.id, configuration_id=configuration_id)
-        for configuration_id in used
-    )
+    link_configurations(session, flow.id, used)
     result = to_json(flow)
     session.commit()
     return result
@@ -232,6 +233,69 @@ def delete_game_flow(student_id: int, teacher: Teacher, session: WriteDb) -> Non
     own_student(session, teacher, student_id)
     delete_flow_of(session, existing_flow(session, student_id))
     session.commit()
+
+
+def link_configurations(session: Session, flow_id: int, configuration_ids: set[int]) -> None:
+    session.execute(
+        delete(db.GameFlowConfiguration).where(db.GameFlowConfiguration.game_flow_id == flow_id)
+    )
+    session.add_all(
+        db.GameFlowConfiguration(game_flow_id=flow_id, configuration_id=configuration_id)
+        for configuration_id in configuration_ids
+    )
+
+
+@router.post("/students/{student_id}/game-flow/copy")
+def copy_game_flow(
+    student_id: int,
+    body: FlowCopyTargets,
+    teacher: Teacher,
+    session: WriteDb,
+    key: IdempotencyKey,
+) -> JSONResponse:
+    def create() -> dict[str, Any]:
+        own_student(session, teacher, student_id)
+        source = existing_flow(session, student_id)
+
+        def copy(target_id: int) -> None:
+            if target_id == student_id:
+                raise ApiError(422, "same_student", "不能把流程複製給同一位學生")
+            flow = flow_of(session, target_id)
+            if flow is not None and not body.replace_existing:
+                raise ApiError(409, "game_flow_exists", "這位學生已有遊戲流程")
+
+            # The target gets its own copy of every configuration the flow uses.
+            content = json.loads(source.content)
+            copies: dict[int, int] = {}
+            for node in content["nodes"]:
+                if node["type"] == "game":
+                    original = node["configuration_id"]
+                    if original not in copies:
+                        configuration = session.get_one(db.GameConfiguration, original)
+                        copies[original] = copy_to(
+                            session, configuration, target_id, configuration.name
+                        ).id
+                    node["configuration_id"] = copies[original]
+
+            now = db.now()
+            stored = json.dumps(content, ensure_ascii=False)
+            if flow is None:
+                flow = db.GameFlow(
+                    student_id=target_id, revision=1, content=stored, created_at=now, updated_at=now
+                )
+                session.add(flow)
+                session.flush()
+            else:
+                # The configurations the replaced flow used stay with the student.
+                flow.content = stored
+                flow.revision += 1
+                flow.updated_at = now
+            link_configurations(session, flow.id, set(copies.values()))
+
+        return copy_results(session, teacher, body.target_student_ids, copy)
+
+    endpoint = f"POST /api/students/{student_id}/game-flow/copy"
+    return run_once(session, teacher.id, key, endpoint, body.model_dump(), 200, create)
 
 
 def delete_flow_of(session: Session, flow: db.GameFlow) -> None:

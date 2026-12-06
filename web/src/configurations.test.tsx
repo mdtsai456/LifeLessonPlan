@@ -108,29 +108,56 @@ test('does not delete when the teacher cancels, and shows why a delete failed', 
   expect((await screen.findByRole('alert')).textContent).toBe('這份配置正被遊戲流程使用')
 })
 
-test('copies to the same student by default, or to the chosen one', async () => {
-  const { calls } = start('/students/1/configurations', {
+test('copies to the ticked students and reloads the list on closing', async () => {
+  const { routes, calls } = start('/students/1/configurations', {
     'GET /api/students': STUDENTS,
     'GET /api/students/1/configurations': listOf(SUMMARY),
-    'POST /api/configurations/7/copy': { status: 200, body: { results: [] } },
   })
   await screen.findByText('水果翻牌')
   fireEvent.click(screen.getByRole('button', { name: '複製' }))
-  await waitFor(() => expect(sent(calls, 'POST')).toHaveLength(1))
-  expect(sent(calls, 'POST')[0].body).toEqual({ target_student_ids: [1] })
-  expect(sent(calls, 'POST')[0].headers['Idempotency-Key']).toBeTruthy()
+  const panel = within(screen.getByRole('region', { name: '把「水果翻牌」複製給' }))
+  const send = () => panel.getByRole('button', { name: /^複製給/ }) as HTMLButtonElement
+  expect(send().disabled).toBe(true)
 
-  await waitFor(() =>
-    expect((screen.getByRole('button', { name: '複製' }) as HTMLButtonElement).disabled).toBe(
-      false,
-    ),
-  )
-  fireEvent.change(screen.getByLabelText('把「水果翻牌」複製給'), {
-    target: { value: '2' },
+  fireEvent.click(panel.getByLabelText('全選'))
+  fireEvent.click(panel.getByLabelText(/小明/))
+  fireEvent.click(send())
+  // The network fails first: the retry must carry the same key.
+  expect((await panel.findByRole('alert')).textContent).toBe('連線失敗，請再試一次')
+  routes['POST /api/configurations/7/copy'] = {
+    status: 200,
+    body: { results: [{ student_id: 2, ok: true }] },
+  }
+  fireEvent.click(send())
+
+  expect((await panel.findByRole('status')).textContent).toBe('成功 1 位、失敗 0 位')
+  const posts = sent(calls, 'POST')
+  expect(posts.map((call) => call.body)).toEqual([
+    { target_student_ids: [2] },
+    { target_student_ids: [2] },
+  ])
+  expect(posts[1].headers['Idempotency-Key']).toBe(posts[0].headers['Idempotency-Key'])
+
+  const loads = sent(calls, 'GET').length
+  fireEvent.click(panel.getByRole('button', { name: '關閉' }))
+  expect(screen.queryByRole('region')).toBeNull()
+  await waitFor(() => expect(sent(calls, 'GET').length).toBeGreaterThan(loads))
+})
+
+test('a refused copy shows the server message', async () => {
+  start('/students/1/configurations', {
+    'GET /api/students': STUDENTS,
+    'GET /api/students/1/configurations': listOf(SUMMARY),
+    'POST /api/configurations/7/copy': {
+      status: 404,
+      body: { code: 'not_found', message: '找不到這份配置' },
+    },
   })
+  await screen.findByText('水果翻牌')
   fireEvent.click(screen.getByRole('button', { name: '複製' }))
-  await waitFor(() => expect(sent(calls, 'POST')).toHaveLength(2))
-  expect(sent(calls, 'POST')[1].body).toEqual({ target_student_ids: [2] })
+  fireEvent.click(screen.getByLabelText(/小華/))
+  fireEvent.click(screen.getByRole('button', { name: '複製給 1 位學生' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('找不到這份配置')
 })
 
 test('shows an error when the list cannot be loaded', async () => {

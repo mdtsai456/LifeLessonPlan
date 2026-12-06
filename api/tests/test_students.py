@@ -200,3 +200,90 @@ def test_concurrent_resends_of_one_request_create_one_student(
         results = set(pool.map(create, range(8)))
 
     assert results == {(201, "Teacher001Student001")}
+
+
+# Paste a list
+
+
+def add_many(client: TestClient, names: list[str], key: str | None = None) -> Response:
+    response: Response = client.post(
+        "/api/students/batch",
+        json={"display_names": names},
+        headers={"Idempotency-Key": key or str(uuid4())},
+    )
+    return response
+
+
+def count(client: TestClient) -> int:
+    return len(client.get("/api/students").json()["items"])
+
+
+def test_a_pasted_list_creates_every_student_in_order(teacher: TestClient) -> None:
+    add(teacher, "小明")
+
+    response = add_many(teacher, ["小華", " 小美 "])
+
+    assert response.status_code == 201
+    created = response.json()["items"]
+    assert [(item["code"], item["display_name"]) for item in created] == [
+        ("Teacher001Student002", "小華"),
+        ("Teacher001Student003", "小美"),
+    ]
+    assert teacher.get("/api/students").json()["items"][1:] == created
+
+
+def test_a_list_that_reaches_the_limit_exactly_is_accepted(teacher: TestClient) -> None:
+    add(teacher)
+    assert add_many(teacher, [f"學生{n}" for n in range(39)]).status_code == 201
+    assert count(teacher) == 40
+
+
+def test_a_list_that_passes_the_limit_creates_nobody_and_says_how_many_fit(
+    teacher: TestClient,
+) -> None:
+    add_many(teacher, [f"學生{n}" for n in range(38)])
+
+    response = add_many(teacher, ["甲", "乙", "丙"])
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "student_limit_reached"
+    assert "還能新增 2 位" in response.json()["message"]
+    assert count(teacher) == 38
+    assert add(teacher).json()["code"] == "Teacher001Student039"
+
+
+def test_a_list_that_passes_code_999_creates_nobody(teacher: TestClient, engine: Engine) -> None:
+    with Session(engine) as session:
+        session.execute(update(db.Teacher).values(last_student_sequence=998))
+        session.commit()
+
+    response = add_many(teacher, ["甲", "乙"])
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "student_code_exhausted"
+    assert count(teacher) == 0
+    assert add_many(teacher, ["甲"]).json()["items"][0]["code"] == "Teacher001Student999"
+
+
+def test_a_list_with_a_bad_line_or_too_many_lines_creates_nobody(teacher: TestClient) -> None:
+    for names in (["小明", " "], ["小明", "字" * 51], [], ["學生"] * 41):
+        assert add_many(teacher, names).status_code == 422
+    assert count(teacher) == 0
+    assert "最多 40 行" in add_many(teacher, ["學生"] * 41).json()["message"]
+
+
+def test_resending_a_list_with_the_same_key_creates_it_once(teacher: TestClient) -> None:
+    key = str(uuid4())
+    first = add_many(teacher, ["小明", "小華"], key)
+    second = add_many(teacher, ["小明", "小華"], key)
+
+    assert second.status_code == 201
+    assert second.json() == first.json()
+    assert count(teacher) == 2
+
+
+def test_lists_are_separate_for_each_teacher(teacher: TestClient, other: TestClient) -> None:
+    add_many(teacher, ["小明", "小華"])
+
+    assert count(other) == 0
+    assert add_many(other, ["小美"]).json()["items"][0]["code"] == "Teacher002Student001"

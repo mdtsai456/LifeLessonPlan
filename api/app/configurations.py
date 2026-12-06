@@ -1,5 +1,6 @@
 import json
 import math
+from collections.abc import Callable
 from datetime import UTC
 from typing import Annotated, Any, Literal
 
@@ -97,6 +98,13 @@ class UpdatedConfiguration(Content):
 
 class CopyTargets(BaseModel):
     target_student_ids: Annotated[list[int], Field(min_length=1)]
+
+    @field_validator("target_student_ids")
+    @classmethod
+    def no_repeats(cls, value: list[int]) -> list[int]:
+        if len(set(value)) != len(value):
+            raise ValueError("目標學生不能重複")
+        return value
 
 
 def summary(configuration: db.GameConfiguration, in_game_flow: bool) -> dict[str, Any]:
@@ -307,6 +315,52 @@ def delete_configuration(configuration_id: int, teacher: Teacher, session: Write
     session.commit()
 
 
+def copy_to(
+    session: Session, source: db.GameConfiguration, student_id: int, name: str
+) -> db.GameConfiguration:
+    """An independent copy of the configuration for the student."""
+    now = db.now()
+    copy = db.GameConfiguration(
+        student_id=student_id,
+        game_type=source.game_type,
+        name=name,
+        schema_version=source.schema_version,
+        revision=1,
+        content=source.content,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(copy)
+    session.flush()
+    material_ids = session.scalars(
+        select(db.ConfigurationMaterial.material_id).where(
+            db.ConfigurationMaterial.configuration_id == source.id
+        )
+    )
+    link_materials(session, copy.id, list(material_ids))
+    return copy
+
+
+def copy_results(
+    session: Session, teacher: db.Teacher, target_ids: list[int], copy: Callable[[int], object]
+) -> dict[str, Any]:
+    """Run `copy` for each target student of this teacher.
+
+    Each target is all or nothing and does not affect the others.
+    """
+    results: list[dict[str, Any]] = []
+    for target_id in target_ids:
+        try:
+            with session.begin_nested():
+                own_student(session, teacher, target_id)
+                copy(target_id)
+            results.append({"student_id": target_id, "ok": True})
+        except ApiError as error:
+            failure = {"code": error.code, "message": error.message}
+            results.append({"student_id": target_id, "ok": False, "error": failure})
+    return {"results": results}
+
+
 @router.post("/configurations/{configuration_id}/copy")
 def copy_configuration(
     configuration_id: int,
@@ -315,35 +369,16 @@ def copy_configuration(
     session: WriteDb,
     key: IdempotencyKey,
 ) -> JSONResponse:
-    if len(body.target_student_ids) != 1:
-        # Copying to several students at once arrives with issue 12.
-        raise ApiError(422, "validation_error", "目前一次只能複製給一位學生")
-    target_id = body.target_student_ids[0]
-
     def create() -> dict[str, Any]:
         source = own_configuration(session, teacher, configuration_id)
-        own_student(session, teacher, target_id)
-        now = db.now()
         room = LIMITS["name_max_length"] - len(COPY_SUFFIX)
-        copy = db.GameConfiguration(
-            student_id=target_id,
-            game_type=source.game_type,
-            name=source.name[:room] + COPY_SUFFIX,
-            schema_version=source.schema_version,
-            revision=1,
-            content=source.content,
-            created_at=now,
-            updated_at=now,
+        name = source.name[:room] + COPY_SUFFIX
+        return copy_results(
+            session,
+            teacher,
+            body.target_student_ids,
+            lambda target_id: copy_to(session, source, target_id, name),
         )
-        session.add(copy)
-        session.flush()
-        material_ids = session.scalars(
-            select(db.ConfigurationMaterial.material_id).where(
-                db.ConfigurationMaterial.configuration_id == source.id
-            )
-        )
-        link_materials(session, copy.id, list(material_ids))
-        return {"results": [{"student_id": target_id, "ok": True}]}
 
     endpoint = f"POST /api/configurations/{configuration_id}/copy"
     return run_once(session, teacher.id, key, endpoint, body.model_dump(), 200, create)

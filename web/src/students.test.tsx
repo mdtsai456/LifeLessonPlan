@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { StudentsPage } from './students.tsx'
 import { fakeServer } from './test-server.ts'
@@ -25,7 +26,7 @@ function typeNewName(name: string) {
 
 test('lists students with their codes and the count against the limit', async () => {
   fakeServer({ 'GET /api/students': list(2) })
-  render(<StudentsPage />)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
 
   expect(screen.getByText('載入中…')).toBeInTheDocument()
   expect(await screen.findByText('學生1')).toBeInTheDocument()
@@ -38,7 +39,7 @@ test('adding a student sends an idempotency key and shows the new student', asyn
     'GET /api/students': list(0),
     'POST /api/students': { status: 201, body: student(1, '小明') },
   })
-  render(<StudentsPage />)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
   await screen.findByRole('heading')
 
   typeNewName('小明')
@@ -56,7 +57,7 @@ test('a second click while the request is running does not send it twice', async
     'GET /api/students': list(0),
     'POST /api/students': { status: 201, body: student(1, '小明') },
   })
-  render(<StudentsPage />)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
   await screen.findByRole('heading')
   typeNewName('小明')
   const form = screen.getByRole('button', { name: '新增學生' }).closest('form')!
@@ -71,7 +72,7 @@ test('a second click while the request is running does not send it twice', async
 test('a retry after a network failure reuses the key; a new submission gets a new one', async () => {
   const routes: Parameters<typeof fakeServer>[0] = { 'GET /api/students': list(0) }
   const calls = fakeServer(routes)
-  render(<StudentsPage />)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
   await screen.findByRole('heading')
   typeNewName('小明')
 
@@ -104,7 +105,7 @@ test('a refusal from the server is shown', async () => {
       body: { code: 'student_code_exhausted', message: '學生代碼已用完，請聯絡工程師' },
     },
   })
-  render(<StudentsPage />)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
   await screen.findByRole('heading')
 
   typeNewName('小明')
@@ -115,7 +116,7 @@ test('a refusal from the server is shown', async () => {
 
 test('at the limit all 40 are listed and adding is disabled', async () => {
   fakeServer({ 'GET /api/students': list(40) })
-  render(<StudentsPage />)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
 
   expect(await screen.findByText('學生40')).toBeInTheDocument()
   expect(screen.getAllByRole('listitem')).toHaveLength(40)
@@ -128,7 +129,7 @@ test('renaming saves the new name; cancelling leaves it alone', async () => {
     'GET /api/students': list(2),
     'PATCH /api/students/2': { status: 200, body: student(2, '新名字') },
   })
-  render(<StudentsPage />)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
   const rows = await screen.findAllByRole('listitem')
 
   fireEvent.click(within(rows[0]).getByRole('button', { name: '改名' }))
@@ -149,7 +150,7 @@ test('renaming saves the new name; cancelling leaves it alone', async () => {
 test('deleting asks first and does nothing when declined', async () => {
   const calls = fakeServer({ 'GET /api/students': list(1) })
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-  render(<StudentsPage />)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
 
   fireEvent.click(await screen.findByRole('button', { name: '刪除' }))
 
@@ -165,7 +166,7 @@ test('deleting after confirming removes the student from the list', async () => 
     'DELETE /api/students/1': { status: 204 },
   })
   vi.spyOn(window, 'confirm').mockReturnValue(true)
-  render(<StudentsPage />)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
 
   fireEvent.click((await screen.findAllByRole('button', { name: '刪除' }))[0])
 
@@ -177,6 +178,6 @@ test('deleting after confirming removes the student from the list', async () => 
 
 test('a failure to load the list is shown', async () => {
   fakeServer({})
-  render(<StudentsPage />)
+  render(<StudentsPage />, { wrapper: MemoryRouter })
   expect(await screen.findByRole('alert')).toHaveTextContent('連線失敗，請再試一次')
 })

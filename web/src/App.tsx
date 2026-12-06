@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router'
 import { AuthProvider, LoginForm, RequireAuth, useAuth } from './auth.tsx'
+import { ConfigurationEditor, ConfigurationsPage } from './configurations.tsx'
 import { MaterialsPage } from './materials.tsx'
 import { StudentsPage } from './students.tsx'
 
@@ -42,6 +43,36 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/students/:studentId/configurations"
+            element={
+              <RequireAuth>
+                <Layout>
+                  <ConfigurationsPage />
+                </Layout>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/students/:studentId/configurations/new"
+            element={
+              <RequireAuth>
+                <Layout>
+                  <ConfigurationEditor />
+                </Layout>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/configurations/:configurationId"
+            element={
+              <RequireAuth>
+                <Layout>
+                  <ConfigurationEditor />
+                </Layout>
+              </RequireAuth>
+            }
+          />
           <Route
             path="/materials"
             element={

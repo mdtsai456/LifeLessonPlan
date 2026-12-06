@@ -173,3 +173,54 @@ label.check input {
   padding: 0.25rem 0.5rem;
   font-size: 0.875rem;
 }
+
+.row.wrap {
+  flex-wrap: wrap;
+}
+
+.row select,
+.row textarea {
+  padding: 0.5rem;
+  font-size: 1rem;
+}
+
+.row textarea {
+  flex: 1;
+  min-width: 12rem;
+  font-family: inherit;
+}
+
+fieldset {
+  margin: 0;
+  border: 1px solid #8884;
+  border-radius: 0.5rem;
+}
+
+.slot {
+  width: 7rem;
+  height: 7rem;
+  padding: 0.25rem;
+}
+
+.slot img,
+.pick img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.pick {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.25rem;
+}
+
+.overlay {
+  overflow: auto;
+}
+
+.card.wide {
+  max-width: 44rem;
+  margin-top: 5vh;
+}

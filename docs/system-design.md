@@ -35,30 +35,6 @@
 - 每條連線都執行 `PRAGMA foreign_keys = ON`、`journal_mode = WAL`、`busy_timeout = 5000`。
 - 外鍵除了下面標示「連帶刪除」的以外，一律使用預設的 `NO ACTION`：被引用的資料列刪不掉。應用程式先自行檢查並回傳清楚的錯誤，外鍵是最後一道防線。
 
-### game_configurations
-
-| 欄位 | 型別 | 限制 |
-|---|---|---|
-| id | INTEGER | 主鍵。即 Configuration ID |
-| student_id | INTEGER | NOT NULL，外鍵 students，有索引 |
-| game_type | TEXT | NOT NULL |
-| name | TEXT | NOT NULL |
-| schema_version | INTEGER | NOT NULL |
-| revision | INTEGER | NOT NULL，預設 1 |
-| content | TEXT | NOT NULL。JSON：`opening_dialogue`、`ending_dialogue`、`settings` |
-| created_at、updated_at | DATETIME | NOT NULL |
-
-`game_type` 不設 CHECK，由 Pydantic 驗證，這樣之後加入其餘四款遊戲不需要 Migration。
-
-### configuration_materials
-
-| 欄位 | 型別 | 限制 |
-|---|---|---|
-| configuration_id | INTEGER | NOT NULL，外鍵 game_configurations，連帶刪除 |
-| material_id | INTEGER | NOT NULL，外鍵 materials，有索引 |
-
-主鍵 (`configuration_id`, `material_id`)。這張表是「素材被哪些配置引用」的唯一依據。每次儲存配置時，在同一個交易內依 `settings` 重建該配置的所有列。
-
 ### game_flows
 
 | 欄位 | 型別 | 限制 |
@@ -89,22 +65,18 @@
 | 操作 | 同一個交易內做的事 |
 |---|---|
 | 貼上名單 | 與新增學生相同，一次處理整批；任何一位不能建立就整批不建立 |
-| 刪除學生 | 依序刪除該學生的 game_flows、game_configurations、students |
-| 儲存配置 | 比對 `revision`、驗證每個素材存在且為共用或屬於該老師、更新內容、重建 configuration_materials |
+| 刪除學生 | 依序刪除該學生的 game_flows、game_configurations、students。目前尚未包含 game_flows |
 | 刪除配置 | 確認 game_flow_configurations 沒有引用、刪除 |
 | 儲存流程 | 比對 `revision`、驗證結構與配置歸屬、更新內容、重建 game_flow_configurations |
-| 刪除素材 | 確認 configuration_materials 沒有引用、刪除資料列 |
 | 複製給多位學生 | 每位目標學生一個交易，互不影響 |
 
 刪除學生時不依賴連帶刪除的順序，由應用程式照上表的順序明確刪除。
 
 ## 4. 樂觀並行控制
 
-配置與 Game Flow 帶 `revision`，從 1 開始。
+配置的做法已實作於 `app/configurations.py`，Game Flow 沿用同一做法。
 
-- 更新時，請求帶著讀取時拿到的 `revision`。伺服器執行 `UPDATE ... SET revision = revision + 1 WHERE id = ? AND revision = ?`。沒有任何列被更新就回 409 `revision_conflict`，不寫入。
 - Game Flow 第一次儲存時請求帶 `revision: null`。若該學生已有流程，回 409。
-- 前端收到 409 後，由老師選擇放棄並載入最新版，或以自己的版本覆蓋。覆蓋的做法是先讀取最新的 `revision`，再帶著它重送。伺服器沒有強制覆蓋的參數。
 
 ## 5. 防止重複提交
 
@@ -114,7 +86,7 @@
 
 兩者不共用交易。原則是：資料庫的資料列絕不指向不存在的檔案；反過來，Bucket 裡可以短暫存在沒有資料列的檔案，由清理任務收掉。
 
-上傳與刪除素材的順序已實作於 `app/materials.py`。刪除素材時「確認沒有配置引用」於第 8 號加入。
+上傳與刪除素材的順序已實作於 `app/materials.py`。
 
 孤兒的清理：每小時的清理任務列出 Bucket 中的檔案，刪除建立超過 1 小時且沒有任何 materials 列引用的檔案。1 小時的緩衝是為了不誤刪上傳中、資料列還沒寫入的檔案。
 
@@ -138,17 +110,7 @@
 
 文字長度依設定檔檢查：選項文字用名稱的上限，題目文字用單句對話的上限。超過時回 422 `validation_error`。
 
-## 8. MemoryMatch 的驗證規則
-
-`schemas/memory-match.schema.json` 檢查形狀。伺服器另外檢查：
-
-- 六個素材 ID 互不相同。
-- 每個素材都存在，`type` 為 `image`，而且是共用素材或由這位老師建立。
-- 配置名稱與對話的長度、對話的句數不超過設定檔的上限。
-
-`schema_version` 目前為 1。
-
-## 9. Unity API
+## 8. Unity API
 
 - 驗證順序：先比對 `X-Unity-Key` 與 `X-Probe`，任一不符就回 401 `invalid_credentials`，不透露是哪一個錯。再查 Student Code。比對使用固定時間的比較函式。
 - 速率限制在記憶體內計數，因為只有一個執行個體。服務重啟後計數歸零。超過時回 429 `rate_limited` 並帶 `Retry-After`。

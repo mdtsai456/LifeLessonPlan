@@ -117,6 +117,34 @@ class Material(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime)
 
 
+class GameConfiguration(Base):
+    __tablename__ = "game_configurations"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), index=True)
+    game_type: Mapped[str] = mapped_column(String)
+    name: Mapped[str] = mapped_column(String)
+    schema_version: Mapped[int]
+    revision: Mapped[int] = mapped_column(default=1, server_default="1")
+    content: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ConfigurationMaterial(Base):
+    """Which materials each configuration uses; rebuilt on every save."""
+
+    __tablename__ = "configuration_materials"
+
+    configuration_id: Mapped[int] = mapped_column(
+        ForeignKey("game_configurations.id", ondelete="CASCADE"), primary_key=True
+    )
+    material_id: Mapped[int] = mapped_column(
+        ForeignKey("materials.id"), primary_key=True, index=True
+    )
+
+
 def make_engine(path: str | None = None) -> Engine:
     engine = create_engine(f"sqlite:///{path or os.environ.get('DATABASE_PATH', 'app.db')}")
 

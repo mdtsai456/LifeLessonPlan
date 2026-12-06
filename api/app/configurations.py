@@ -1,0 +1,333 @@
+import json
+import math
+from datetime import UTC
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
+
+from app import db
+from app.auth import current_teacher
+from app.config import CONFIG
+from app.errors import ApiError, validation_details
+from app.idempotency import IdempotencyKey, run_once
+from app.materials import visible_to
+from app.students import own_student
+
+LIMITS = CONFIG["limits"]
+COPY_SUFFIX = "（副本）"
+
+router = APIRouter(prefix="/api", tags=["configurations"])
+
+Teacher = Annotated[db.Teacher, Depends(current_teacher)]
+ReadDb = Annotated[Session, Depends(db.read_db)]
+WriteDb = Annotated[Session, Depends(db.write_db)]
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=LIMITS["name_max_length"]),
+]
+Line = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=LIMITS["dialogue_line_max_length"]
+    ),
+]
+Dialogue = Annotated[list[Line], Field(max_length=LIMITS["dialogue_max_lines"])]
+ThreeMaterials = Annotated[list[Annotated[int, Field(ge=1)]], Field(min_length=3, max_length=3)]
+
+
+class MemoryMatchSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    memory_seconds: Annotated[float, Field(gt=0)]
+    pair_material_ids: ThreeMaterials
+    distractor_material_ids: ThreeMaterials
+
+    @field_validator("memory_seconds")
+    @classmethod
+    def finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("必須是有限的數字")
+        return value
+
+    @model_validator(mode="after")
+    def six_different_materials(self) -> "MemoryMatchSettings":
+        if len(set(self.material_ids())) != 6:
+            raise ValueError("六個素材不能重複")
+        return self
+
+    def material_ids(self) -> list[int]:
+        return self.pair_material_ids + self.distractor_material_ids
+
+    def material_type(self) -> str:
+        return "image"
+
+
+# One entry per game; the other four games are added here in their own stages.
+GAMES: dict[str, tuple[int, type[MemoryMatchSettings]]] = {"memory_match": (1, MemoryMatchSettings)}
+
+
+class Content(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+    opening_dialogue: Dialogue
+    ending_dialogue: Dialogue
+    settings: dict[str, Any]
+
+
+class NewConfiguration(Content):
+    game_type: Literal["memory_match"]
+
+
+class UpdatedConfiguration(Content):
+    revision: Annotated[int, Field(ge=1)]
+
+
+class CopyTargets(BaseModel):
+    target_student_ids: Annotated[list[int], Field(min_length=1)]
+
+
+def summary(configuration: db.GameConfiguration) -> dict[str, Any]:
+    return {
+        "id": configuration.id,
+        "game_type": configuration.game_type,
+        "name": configuration.name,
+        "revision": configuration.revision,
+        "in_game_flow": False,  # Game Flow arrives with issue 9.
+        "updated_at": configuration.updated_at.replace(tzinfo=UTC).isoformat(),
+    }
+
+
+def to_json(configuration: db.GameConfiguration) -> dict[str, Any]:
+    return {
+        "id": configuration.id,
+        "student_id": configuration.student_id,
+        "game_type": configuration.game_type,
+        "schema_version": configuration.schema_version,
+        "revision": configuration.revision,
+        "name": configuration.name,
+        **json.loads(configuration.content),
+        "created_at": configuration.created_at.replace(tzinfo=UTC).isoformat(),
+        "updated_at": configuration.updated_at.replace(tzinfo=UTC).isoformat(),
+    }
+
+
+def own_configuration(
+    session: Session, teacher: db.Teacher, configuration_id: int
+) -> db.GameConfiguration:
+    """The configuration, or 404 when it is missing or its student is another teacher's."""
+    configuration = session.scalar(
+        select(db.GameConfiguration)
+        .join(db.Student, db.Student.id == db.GameConfiguration.student_id)
+        .where(db.GameConfiguration.id == configuration_id, db.Student.teacher_id == teacher.id)
+    )
+    if configuration is None:
+        raise ApiError(404, "not_found", "找不到這份配置")
+    return configuration
+
+
+def checked_settings(
+    session: Session, teacher: db.Teacher, game_type: str, raw: dict[str, Any]
+) -> MemoryMatchSettings:
+    """Validate the game's settings and that every material may be used by this teacher."""
+    try:
+        settings = GAMES[game_type][1].model_validate(raw)
+    except ValidationError as error:
+        details = validation_details(error.errors())
+        for detail in details:
+            detail["field"] = f"settings.{detail['field']}".rstrip(".")
+        raise ApiError(422, "validation_error", "遊戲設定不合規則", details) from None
+
+    ids = settings.material_ids()
+    usable = set(
+        session.scalars(
+            select(db.Material.id).where(
+                db.Material.id.in_(ids),
+                db.Material.type == settings.material_type(),
+                visible_to(teacher),
+            )
+        )
+    )
+    unusable = [material_id for material_id in ids if material_id not in usable]
+    if unusable:
+        raise ApiError(
+            422,
+            "validation_error",
+            "有素材不存在、類型不符，或是其他老師的私有素材",
+            [
+                {"code": "material_unusable", "message": f"素材 {material_id} 無法使用"}
+                for material_id in unusable
+            ],
+        )
+    return settings
+
+
+def stored_content(body: Content, settings: MemoryMatchSettings) -> str:
+    return json.dumps(
+        {
+            "opening_dialogue": body.opening_dialogue,
+            "ending_dialogue": body.ending_dialogue,
+            "settings": settings.model_dump(),
+        },
+        ensure_ascii=False,
+    )
+
+
+def link_materials(session: Session, configuration_id: int, material_ids: list[int]) -> None:
+    session.execute(
+        delete(db.ConfigurationMaterial).where(
+            db.ConfigurationMaterial.configuration_id == configuration_id
+        )
+    )
+    session.add_all(
+        db.ConfigurationMaterial(configuration_id=configuration_id, material_id=material_id)
+        for material_id in material_ids
+    )
+
+
+def delete_configurations_of(session: Session, student_id: int) -> None:
+    """Used when a student is deleted."""
+    ids = select(db.GameConfiguration.id).where(db.GameConfiguration.student_id == student_id)
+    session.execute(
+        delete(db.ConfigurationMaterial).where(db.ConfigurationMaterial.configuration_id.in_(ids))
+    )
+    session.execute(
+        delete(db.GameConfiguration).where(db.GameConfiguration.student_id == student_id)
+    )
+
+
+@router.get("/students/{student_id}/configurations")
+def list_configurations(
+    student_id: int,
+    teacher: Teacher,
+    session: ReadDb,
+    game_type: Literal["memory_match"] | None = None,
+) -> dict[str, Any]:
+    own_student(session, teacher, student_id)
+    query = select(db.GameConfiguration).where(db.GameConfiguration.student_id == student_id)
+    if game_type is not None:
+        query = query.where(db.GameConfiguration.game_type == game_type)
+    rows = session.scalars(query.order_by(db.GameConfiguration.id))
+    return {"items": [summary(configuration) for configuration in rows]}
+
+
+@router.post("/students/{student_id}/configurations", status_code=201)
+def create_configuration(
+    student_id: int, body: NewConfiguration, teacher: Teacher, session: WriteDb, key: IdempotencyKey
+) -> JSONResponse:
+    def create() -> dict[str, Any]:
+        own_student(session, teacher, student_id)
+        settings = checked_settings(session, teacher, body.game_type, body.settings)
+        now = db.now()
+        configuration = db.GameConfiguration(
+            student_id=student_id,
+            game_type=body.game_type,
+            name=body.name,
+            schema_version=GAMES[body.game_type][0],
+            revision=1,
+            content=stored_content(body, settings),
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(configuration)
+        session.flush()
+        link_materials(session, configuration.id, settings.material_ids())
+        return to_json(configuration)
+
+    endpoint = f"POST /api/students/{student_id}/configurations"
+    return run_once(session, teacher.id, key, endpoint, body.model_dump(), 201, create)
+
+
+@router.get("/configurations/{configuration_id}")
+def get_configuration(configuration_id: int, teacher: Teacher, session: ReadDb) -> dict[str, Any]:
+    return to_json(own_configuration(session, teacher, configuration_id))
+
+
+@router.put("/configurations/{configuration_id}")
+def update_configuration(
+    configuration_id: int, body: UpdatedConfiguration, teacher: Teacher, session: WriteDb
+) -> dict[str, Any]:
+    configuration = own_configuration(session, teacher, configuration_id)
+    settings = checked_settings(session, teacher, configuration.game_type, body.settings)
+    updated = session.execute(
+        update(db.GameConfiguration)
+        .where(
+            db.GameConfiguration.id == configuration_id,
+            db.GameConfiguration.revision == body.revision,
+        )
+        .values(
+            name=body.name,
+            content=stored_content(body, settings),
+            revision=db.GameConfiguration.revision + 1,
+            updated_at=db.now(),
+        )
+    )
+    if updated.rowcount == 0:  # type: ignore[attr-defined]
+        raise ApiError(409, "revision_conflict", "這份配置已被更新，你看到的不是最新版")
+    link_materials(session, configuration_id, settings.material_ids())
+    session.refresh(configuration)
+    result = to_json(configuration)
+    session.commit()
+    return result
+
+
+@router.delete("/configurations/{configuration_id}", status_code=204)
+def delete_configuration(configuration_id: int, teacher: Teacher, session: WriteDb) -> None:
+    configuration = own_configuration(session, teacher, configuration_id)
+    link_materials(session, configuration.id, [])
+    session.delete(configuration)
+    session.commit()
+
+
+@router.post("/configurations/{configuration_id}/copy")
+def copy_configuration(
+    configuration_id: int,
+    body: CopyTargets,
+    teacher: Teacher,
+    session: WriteDb,
+    key: IdempotencyKey,
+) -> JSONResponse:
+    if len(body.target_student_ids) != 1:
+        # Copying to several students at once arrives with issue 12.
+        raise ApiError(422, "validation_error", "目前一次只能複製給一位學生")
+    target_id = body.target_student_ids[0]
+
+    def create() -> dict[str, Any]:
+        source = own_configuration(session, teacher, configuration_id)
+        own_student(session, teacher, target_id)
+        now = db.now()
+        room = LIMITS["name_max_length"] - len(COPY_SUFFIX)
+        copy = db.GameConfiguration(
+            student_id=target_id,
+            game_type=source.game_type,
+            name=source.name[:room] + COPY_SUFFIX,
+            schema_version=source.schema_version,
+            revision=1,
+            content=source.content,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(copy)
+        session.flush()
+        material_ids = session.scalars(
+            select(db.ConfigurationMaterial.material_id).where(
+                db.ConfigurationMaterial.configuration_id == source.id
+            )
+        )
+        link_materials(session, copy.id, list(material_ids))
+        return {"results": [{"student_id": target_id, "ok": True}]}
+
+    endpoint = f"POST /api/configurations/{configuration_id}/copy"
+    return run_once(session, teacher.id, key, endpoint, body.model_dump(), 200, create)

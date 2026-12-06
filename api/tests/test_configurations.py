@@ -1,0 +1,465 @@
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from httpx import Response
+from sqlalchemy import Engine, func, select
+from sqlalchemy.orm import Session
+
+from app import db
+from app.storage import FolderStorage
+from tests.test_materials import png, stored_files, upload
+from tests.test_students import add as add_student
+
+
+def key() -> dict[str, str]:
+    return {"Idempotency-Key": str(uuid4())}
+
+
+def images(client: TestClient, count: int = 6, **options: Any) -> list[int]:
+    return [upload(client, png(), name=f"圖{n}", **options).json()["id"] for n in range(count)]
+
+
+def body(ids: list[int], **changes: Any) -> dict[str, Any]:
+    content: dict[str, Any] = {
+        "game_type": "memory_match",
+        "name": "第一關",
+        "opening_dialogue": ["你好", "我們來玩翻牌"],
+        "ending_dialogue": [],
+        "settings": {
+            "memory_seconds": 5,
+            "pair_material_ids": ids[:3],
+            "distractor_material_ids": ids[3:6],
+        },
+    }
+    settings = changes.pop("settings", {})
+    content.update(changes)
+    content["settings"] = {**content["settings"], **settings}
+    return content
+
+
+def create(client: TestClient, student_id: int, ids: list[int], **changes: Any) -> Response:
+    response: Response = client.post(
+        f"/api/students/{student_id}/configurations", json=body(ids, **changes), headers=key()
+    )
+    return response
+
+
+def save(client: TestClient, configuration: dict[str, Any], **changes: Any) -> Response:
+    content = {
+        name: configuration[name]
+        for name in ("name", "opening_dialogue", "ending_dialogue", "settings", "revision")
+    }
+    response: Response = client.put(
+        f"/api/configurations/{configuration['id']}", json={**content, **changes}
+    )
+    return response
+
+
+@pytest.fixture
+def student(teacher: TestClient) -> int:
+    student_id: int = add_student(teacher).json()["id"]
+    return student_id
+
+
+@pytest.fixture
+def ids(teacher: TestClient) -> list[int]:
+    return images(teacher)
+
+
+def test_create_read_and_list(teacher: TestClient, student: int, ids: list[int]) -> None:
+    response = create(teacher, student, ids)
+
+    assert response.status_code == 201
+    created = response.json()
+    assert created["student_id"] == student
+    assert (created["game_type"], created["schema_version"], created["revision"]) == (
+        "memory_match",
+        1,
+        1,
+    )
+    assert created["opening_dialogue"] == ["你好", "我們來玩翻牌"]
+    assert created["settings"] == {
+        "memory_seconds": 5,
+        "pair_material_ids": ids[:3],
+        "distractor_material_ids": ids[3:],
+    }
+    assert teacher.get(f"/api/configurations/{created['id']}").json() == created
+    listing = teacher.get(f"/api/students/{student}/configurations").json()["items"]
+    assert listing == [
+        {
+            "id": created["id"],
+            "game_type": "memory_match",
+            "name": "第一關",
+            "revision": 1,
+            "in_game_flow": False,
+            "updated_at": created["updated_at"],
+        }
+    ]
+    assert teacher.get(f"/api/students/{student}/configurations?game_type=memory_match").json()[
+        "items"
+    ]
+    assert teacher.get(f"/api/students/{student}/configurations?game_type=chess").status_code == 422
+
+
+def test_a_student_can_have_several_configurations_of_one_game(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    first = create(teacher, student, ids).json()
+    second = create(teacher, student, ids, name="第二關").json()
+    assert first["id"] != second["id"]
+    assert len(teacher.get(f"/api/students/{student}/configurations").json()["items"]) == 2
+
+
+def test_resending_create_with_the_same_key_makes_one(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    headers = key()
+    path = f"/api/students/{student}/configurations"
+    first = teacher.post(path, json=body(ids), headers=headers)
+    again = teacher.post(path, json=body(ids), headers=headers)
+
+    assert again.json() == first.json()
+    assert len(teacher.get(path).json()["items"]) == 1
+
+
+# Rules
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"name": "  "}, "name"),
+        ({"name": "字" * 51}, "name"),
+        ({"game_type": "chess"}, "game_type"),
+        ({"opening_dialogue": ["字" * 201]}, "opening_dialogue.0"),
+        ({"opening_dialogue": ["好", " "]}, "opening_dialogue.1"),
+        ({"ending_dialogue": ["好"] * 21}, "ending_dialogue"),
+        ({"npc_name": "小幫手"}, "npc_name"),
+        ({"settings": {"memory_seconds": 0}}, "settings.memory_seconds"),
+        ({"settings": {"memory_seconds": -1}}, "settings.memory_seconds"),
+        ({"settings": {"memory_seconds": "很久"}}, "settings.memory_seconds"),
+        ({"settings": {"pair_material_ids": [1, 2]}}, "settings.pair_material_ids"),
+        (
+            {"settings": {"distractor_material_ids": [4, 5, 6, 7]}},
+            "settings.distractor_material_ids",
+        ),
+        ({"settings": {"pair_material_ids": [1, 2, 0]}}, "settings.pair_material_ids.2"),
+        ({"settings": {"difficulty": "hard"}}, "settings.difficulty"),
+    ],
+)
+def test_each_rule_is_enforced_and_names_the_field(
+    teacher: TestClient, student: int, ids: list[int], changes: dict[str, Any], field: str
+) -> None:
+    response = create(teacher, student, ids, **changes)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert field in [detail["field"] for detail in response.json()["details"]]
+    assert teacher.get(f"/api/students/{student}/configurations").json()["items"] == []
+
+
+def test_the_limits_themselves_are_accepted(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    response = create(
+        teacher,
+        student,
+        ids,
+        name="字" * 50,
+        opening_dialogue=["字" * 200] * 20,
+        settings={"memory_seconds": 0.5},
+    )
+    assert response.status_code == 201
+    assert response.json()["settings"]["memory_seconds"] == 0.5
+
+
+def test_the_six_materials_must_all_differ(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    within_pairs = create(teacher, student, ids, settings={"pair_material_ids": [ids[0]] * 3})
+    across = create(
+        teacher, student, ids, settings={"distractor_material_ids": [ids[0], ids[4], ids[5]]}
+    )
+    for response in (within_pairs, across):
+        assert response.status_code == 422
+        assert response.json()["code"] == "validation_error"
+
+
+def test_materials_must_exist(teacher: TestClient, student: int, ids: list[int]) -> None:
+    response = create(teacher, student, ids[:5] + [9999])
+
+    assert response.status_code == 422
+    assert response.json()["details"] == [
+        {"code": "material_unusable", "message": "素材 9999 無法使用"}
+    ]
+
+
+def test_materials_must_be_images(
+    teacher: TestClient, student: int, ids: list[int], engine: Engine
+) -> None:
+    with Session(engine) as session:
+        model = db.Material(
+            tag_id=1,
+            type="model",
+            name="椅子",
+            created_by=1,
+            object_key="chair.glb",
+            thumbnail_key="chair.png",
+            content_type="model/gltf-binary",
+            size_bytes=1,
+            created_at=db.now(),
+            updated_at=db.now(),
+        )
+        session.add(model)
+        session.commit()
+        model_id = model.id
+
+    response = create(teacher, student, ids[:5] + [model_id])
+
+    assert response.status_code == 422
+    assert f"素材 {model_id} 無法使用" in response.text
+
+
+def test_another_teachers_private_material_is_rejected_but_shared_and_own_private_are_fine(
+    teacher: TestClient, other: TestClient, student: int
+) -> None:
+    mine_private = images(teacher, 3, is_private=True)
+    theirs_shared = images(other, 3)
+    theirs_private = images(other, 1, is_private=True)
+
+    assert create(teacher, student, mine_private + theirs_shared).status_code == 201
+    response = create(teacher, student, mine_private + theirs_shared[:2] + theirs_private)
+    assert response.status_code == 422
+    assert f"素材 {theirs_private[0]} 無法使用" in response.text
+
+
+# Update and revision
+
+
+def test_update_replaces_content_and_raises_the_revision(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    created = create(teacher, student, ids).json()
+
+    response = save(teacher, created, name="改過了", ending_dialogue=["再見"])
+
+    assert response.status_code == 200
+    updated = response.json()
+    assert (updated["revision"], updated["name"], updated["ending_dialogue"]) == (
+        2,
+        "改過了",
+        ["再見"],
+    )
+    assert (updated["id"], updated["created_at"]) == (created["id"], created["created_at"])
+    assert teacher.get(f"/api/configurations/{created['id']}").json() == updated
+
+
+def test_an_update_with_an_old_revision_is_rejected_and_changes_nothing(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    created = create(teacher, student, ids).json()
+    newer = save(teacher, created, name="別的分頁先存了").json()
+
+    response = save(teacher, created, name="我比較晚")
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "revision_conflict"
+    assert teacher.get(f"/api/configurations/{created['id']}").json() == newer
+
+
+def test_overwriting_means_saving_again_with_the_latest_revision(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    created = create(teacher, student, ids).json()
+    save(teacher, created, name="別的分頁先存了")
+    assert save(teacher, created, name="我的版本").status_code == 409
+
+    latest = teacher.get(f"/api/configurations/{created['id']}").json()
+    response = save(teacher, created, name="我的版本", revision=latest["revision"])
+
+    assert response.status_code == 200
+    assert (response.json()["name"], response.json()["revision"]) == ("我的版本", 3)
+
+
+def test_update_applies_the_same_rules_and_cannot_change_the_game(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    created = create(teacher, student, ids).json()
+
+    bad_settings = save(teacher, created, settings={**created["settings"], "memory_seconds": 0})
+    extra = save(teacher, created, game_type="memory_match")
+
+    assert bad_settings.status_code == extra.status_code == 422
+    assert teacher.get(f"/api/configurations/{created['id']}").json() == created
+
+
+# Material references
+
+
+def references(engine: Engine) -> int:
+    with Session(engine) as session:
+        return session.scalar(select(func.count()).select_from(db.ConfigurationMaterial)) or 0
+
+
+def test_a_material_used_by_a_configuration_cannot_be_deleted_until_it_is_released(
+    teacher: TestClient, student: int, engine: Engine
+) -> None:
+    ids = images(teacher, 7)
+    created = create(teacher, student, ids).json()
+
+    blocked = teacher.delete(f"/api/materials/{ids[0]}")
+    assert blocked.status_code == 409
+    assert blocked.json()["code"] == "material_in_use"
+    assert teacher.get(f"/api/materials/{ids[0]}/file").status_code == 200
+    assert teacher.delete(f"/api/materials/{ids[6]}").status_code == 204
+
+    ids[6:] = images(teacher, 1)
+    swapped = {**created["settings"], "pair_material_ids": [ids[6], ids[1], ids[2]]}
+    assert save(teacher, created, settings=swapped).status_code == 200
+    assert references(engine) == 6
+    assert teacher.delete(f"/api/materials/{ids[0]}").status_code == 204
+    assert teacher.delete(f"/api/materials/{ids[6]}").status_code == 409
+
+
+def test_deleting_a_configuration_releases_its_materials(
+    teacher: TestClient, student: int, ids: list[int], engine: Engine
+) -> None:
+    created = create(teacher, student, ids).json()
+
+    assert teacher.delete(f"/api/configurations/{created['id']}").status_code == 204
+
+    assert teacher.get(f"/api/configurations/{created['id']}").status_code == 404
+    assert references(engine) == 0
+    assert teacher.delete(f"/api/materials/{ids[0]}").status_code == 204
+
+
+def test_deleting_a_student_deletes_their_configurations_but_not_the_materials(
+    teacher: TestClient, student: int, ids: list[int], engine: Engine
+) -> None:
+    created = create(teacher, student, ids).json()
+    other_student = add_student(teacher, "小華").json()["id"]
+    kept = create(teacher, other_student, ids).json()
+
+    assert teacher.delete(f"/api/students/{student}").status_code == 204
+
+    assert teacher.get(f"/api/configurations/{created['id']}").status_code == 404
+    assert teacher.get(f"/api/configurations/{kept['id']}").status_code == 200
+    assert references(engine) == 6
+    assert teacher.get("/api/materials").json()["total"] == 6
+
+
+# Isolation
+
+
+def test_another_teacher_cannot_reach_the_student_or_the_configuration(
+    teacher: TestClient, other: TestClient, student: int, ids: list[int]
+) -> None:
+    created = create(teacher, student, ids).json()
+    path = f"/api/configurations/{created['id']}"
+    their_student = add_student(other).json()["id"]
+
+    for response in (
+        other.get(f"/api/students/{student}/configurations"),
+        create(other, student, ids),
+        other.get(path),
+        save(other, created, name="改掉"),
+        other.delete(path),
+        other.post(f"{path}/copy", json={"target_student_ids": [their_student]}, headers=key()),
+    ):
+        assert response.status_code == 404
+        assert response.json()["code"] == "not_found"
+    assert teacher.get(path).json() == created
+    assert other.get(f"/api/students/{their_student}/configurations").json()["items"] == []
+
+
+def test_configurations_belong_to_one_student(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    create(teacher, student, ids)
+    second_student = add_student(teacher, "小華").json()["id"]
+    assert teacher.get(f"/api/students/{second_student}/configurations").json()["items"] == []
+
+
+def test_configurations_require_login(client: TestClient) -> None:
+    assert client.get("/api/configurations/1").status_code == 401
+    assert client.get("/api/students/1/configurations").status_code == 401
+
+
+# Copy
+
+
+def copy(client: TestClient, configuration_id: int, targets: list[int]) -> Response:
+    response: Response = client.post(
+        f"/api/configurations/{configuration_id}/copy",
+        json={"target_student_ids": targets},
+        headers=key(),
+    )
+    return response
+
+
+def test_a_copy_is_independent_and_shares_the_materials(
+    teacher: TestClient, student: int, ids: list[int], storage: FolderStorage
+) -> None:
+    original = create(teacher, student, ids).json()
+    files_before = stored_files(storage)
+
+    response = copy(teacher, original["id"], [student])
+
+    assert response.status_code == 200
+    assert response.json() == {"results": [{"student_id": student, "ok": True}]}
+    listing = teacher.get(f"/api/students/{student}/configurations").json()["items"]
+    assert [item["name"] for item in listing] == ["第一關", "第一關（副本）"]
+    duplicate = teacher.get(f"/api/configurations/{listing[1]['id']}").json()
+    assert duplicate["id"] != original["id"]
+    assert duplicate["revision"] == 1
+    for name in ("settings", "opening_dialogue", "ending_dialogue", "game_type", "schema_version"):
+        assert duplicate[name] == original[name]
+    assert stored_files(storage) == files_before
+
+    save(teacher, duplicate, name="副本改名", opening_dialogue=[])
+    assert teacher.get(f"/api/configurations/{original['id']}").json() == original
+    teacher.delete(f"/api/configurations/{original['id']}")
+    assert teacher.get(f"/api/configurations/{duplicate['id']}").status_code == 200
+    assert teacher.delete(f"/api/materials/{ids[0]}").status_code == 409
+
+
+def test_copy_to_another_student_of_the_same_teacher(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    original = create(teacher, student, ids, name="字" * 50).json()
+    target = add_student(teacher, "小華").json()["id"]
+
+    assert copy(teacher, original["id"], [target]).status_code == 200
+
+    copies = teacher.get(f"/api/students/{target}/configurations").json()["items"]
+    assert [item["name"] for item in copies] == ["字" * 46 + "（副本）"]
+    assert len(teacher.get(f"/api/students/{student}/configurations").json()["items"]) == 1
+
+
+def test_copy_targets_must_be_one_of_my_students(
+    teacher: TestClient, other: TestClient, student: int, ids: list[int]
+) -> None:
+    original = create(teacher, student, ids).json()
+    their_student = add_student(other).json()["id"]
+    second = add_student(teacher, "小華").json()["id"]
+
+    assert copy(teacher, original["id"], [their_student]).status_code == 404
+    assert copy(teacher, original["id"], [student, second]).status_code == 422
+    assert copy(teacher, original["id"], []).status_code == 422
+    assert len(teacher.get(f"/api/students/{student}/configurations").json()["items"]) == 1
+
+
+def test_resending_a_copy_with_the_same_key_makes_one(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    original = create(teacher, student, ids).json()
+    headers = key()
+    for _ in range(2):
+        teacher.post(
+            f"/api/configurations/{original['id']}/copy",
+            json={"target_student_ids": [student]},
+            headers=headers,
+        )
+    assert len(teacher.get(f"/api/students/{student}/configurations").json()["items"]) == 2

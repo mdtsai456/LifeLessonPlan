@@ -13,10 +13,15 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx",
+    "jsonschema>=4.26.0",
     "mypy",
+    "openapi-spec-validator>=0.9.0",
     "pytest",
     "pytest-cov>=7.1.0",
+    "pyyaml>=6.0.4",
     "ruff",
+    "types-jsonschema>=4.26.0.20261006",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [tool.ruff]

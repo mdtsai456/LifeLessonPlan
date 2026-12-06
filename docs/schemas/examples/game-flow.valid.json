@@ -1,0 +1,26 @@
+{
+  "revision": 3,
+  "nodes": [
+    { "id": "start", "type": "start" },
+    { "id": "g1", "type": "game", "configuration_id": 12 },
+    {
+      "id": "c1",
+      "type": "choice",
+      "prompt": "接下來想玩哪一個？",
+      "options": [
+        { "id": "a", "label": "再玩一次" },
+        { "id": "b", "label": "結束" }
+      ]
+    },
+    { "id": "g2", "type": "game", "configuration_id": 15 },
+    { "id": "end1", "type": "end" },
+    { "id": "end2", "type": "end" }
+  ],
+  "edges": [
+    { "source": "start", "target": "g1" },
+    { "source": "g1", "target": "c1" },
+    { "source": "c1", "option_id": "a", "target": "g2" },
+    { "source": "c1", "option_id": "b", "target": "end1" },
+    { "source": "g2", "target": "end2" }
+  ]
+}

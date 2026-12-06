@@ -1,0 +1,966 @@
+openapi: 3.1.0
+info:
+  title: LifeLessonPlan API
+  version: 0.1.0
+  description: |
+    老師端 API 與 Unity 兩支 API 的契約，涵蓋第一段交付。
+
+    通用規則：
+    - 時間一律為 UTC 的 ISO 8601 字串。
+    - 所有錯誤回應的本體都是 `Error`。
+    - 老師端 API 以 Cookie `session` 驗證。非 GET 的請求必須帶標頭 `X-CSRF-Protection: 1`。
+    - 會建立資料的 POST 必須帶標頭 `Idempotency-Key`。同一位老師以相同的值重送時，伺服器回傳第一次的結果，不重複建立。
+    - 可編輯的資源帶 `revision`。更新時送出讀到的 `revision`，與伺服器不符時回 409 `revision_conflict`。
+servers:
+  - url: /
+tags:
+  - name: auth
+  - name: students
+  - name: tags
+  - name: materials
+  - name: configurations
+  - name: game-flow
+  - name: unity
+
+security:
+  - session: []
+
+paths:
+  /api/health:
+    get:
+      summary: 健康檢查
+      security: []
+      responses:
+        "200":
+          description: 服務正常
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: ok }
+
+  /api/auth/login:
+    post:
+      tags: [auth]
+      summary: 登入
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              additionalProperties: false
+              properties:
+                username: { type: string }
+                password: { type: string }
+      responses:
+        "200":
+          description: 登入成功，並設定 Cookie `session`，24 小時後過期。
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Teacher" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      summary: 登出
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      responses:
+        "204": { description: 已登出 }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      summary: 目前登入的老師
+      responses:
+        "200":
+          description: 目前登入的老師
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Teacher" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /api/students:
+    get:
+      tags: [students]
+      summary: 列出自己的學生
+      responses:
+        "200":
+          description: 學生列表與人數上限
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, max_students]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Student" }
+                  max_students: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [students]
+      summary: 新增一位學生
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentInput" }
+      responses:
+        "201":
+          description: 已建立
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/students/batch:
+    post:
+      tags: [students]
+      summary: 貼上名單一次建立多位學生
+      description: 全部成功或全部不建立。會超過人數上限或流水號上限時整批拒絕，`message` 說明還能新增幾位。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_names]
+              additionalProperties: false
+              properties:
+                display_names:
+                  type: array
+                  minItems: 1
+                  items: { type: string, minLength: 1 }
+      responses:
+        "201":
+          description: 已建立
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Student" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/students/{student_id}:
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    patch:
+      tags: [students]
+      summary: 修改顯示名稱
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentInput" }
+      responses:
+        "200":
+          description: 已更新
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [students]
+      summary: 刪除學生，連同其配置與 Game Flow
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      responses:
+        "204": { description: 已刪除 }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/tags:
+    get:
+      tags: [tags]
+      summary: 列出所有 Tag
+      responses:
+        "200":
+          description: Tag 列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Tag" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [tags]
+      summary: 新增 Tag
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1 }
+      responses:
+        "201":
+          description: 已建立
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tag" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/tags/{tag_id}:
+    parameters:
+      - name: tag_id
+        in: path
+        required: true
+        schema: { type: integer }
+    delete:
+      tags: [tags]
+      summary: 刪除 Tag
+      description: 只有建立者能刪，且 Tag 底下不能有任何素材。系統 Tag 不能刪。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      responses:
+        "204": { description: 已刪除 }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/materials:
+    get:
+      tags: [materials]
+      summary: 搜尋素材
+      description: 回傳共用素材與自己的私有素材，不含其他老師的私有素材。
+      parameters:
+        - { name: tag_id, in: query, schema: { type: integer } }
+        - { name: type, in: query, schema: { $ref: "#/components/schemas/MaterialType" } }
+        - { name: q, in: query, description: 名稱包含的文字, schema: { type: string } }
+        - { name: mine, in: query, description: 只看我建立的, schema: { type: boolean, default: false } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: 一頁素材
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, page_size]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Material" }
+                  total: { type: integer }
+                  page: { type: integer }
+                  page_size: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [materials]
+      summary: 上傳圖片素材
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, tag_id, name]
+              properties:
+                file:
+                  description: PNG、JPEG 或 WebP，大小上限見設定檔。
+                  type: string
+                  format: binary
+                tag_id: { type: integer }
+                name: { type: string, minLength: 1 }
+                is_private: { type: boolean, default: false }
+      responses:
+        "201":
+          description: 已建立
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Material" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/materials/{material_id}:
+    parameters:
+      - $ref: "#/components/parameters/MaterialId"
+    get:
+      tags: [materials]
+      summary: 取得單一素材
+      responses:
+        "200":
+          description: 素材
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Material" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [materials]
+      summary: 改名，或把私有素材改為共用
+      description: 只有建立者可以。`is_private` 只接受 `false`；共用素材不能改回私有。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 1 }
+                is_private: { const: false }
+      responses:
+        "200":
+          description: 已更新
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Material" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [materials]
+      summary: 刪除素材
+      description: 只有建立者可以。仍被任何配置引用時回 409。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      responses:
+        "204": { description: 已刪除 }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/materials/{material_id}/file:
+    parameters:
+      - $ref: "#/components/parameters/MaterialId"
+    get:
+      tags: [materials]
+      summary: 素材檔案，供 Web 預覽
+      responses:
+        "200":
+          description: 檔案內容
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            model/gltf-binary: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/materials/{material_id}/thumbnail:
+    parameters:
+      - $ref: "#/components/parameters/MaterialId"
+    get:
+      tags: [materials]
+      summary: 素材縮圖
+      responses:
+        "200":
+          description: 縮圖內容
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/students/{student_id}/configurations:
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    get:
+      tags: [configurations]
+      summary: 列出學生的配置
+      parameters:
+        - { name: game_type, in: query, schema: { $ref: "#/components/schemas/GameType" } }
+      responses:
+        "200":
+          description: 配置摘要列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ConfigurationSummary" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [configurations]
+      summary: 新增配置
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ConfigurationContent"
+                - type: object
+                  required: [game_type]
+                  properties:
+                    game_type: { $ref: "#/components/schemas/GameType" }
+      responses:
+        "201":
+          description: 已建立
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Configuration" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/configurations/{configuration_id}:
+    parameters:
+      - $ref: "#/components/parameters/ConfigurationId"
+    get:
+      tags: [configurations]
+      summary: 取得配置
+      responses:
+        "200":
+          description: 配置
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Configuration" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [configurations]
+      summary: 更新配置
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ConfigurationContent"
+                - type: object
+                  required: [revision]
+                  properties:
+                    revision: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: 已更新，`revision` 加一
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Configuration" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [configurations]
+      summary: 刪除配置
+      description: 仍被 Game Flow 引用時回 409。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      responses:
+        "204": { description: 已刪除 }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/configurations/{configuration_id}/copy:
+    parameters:
+      - $ref: "#/components/parameters/ConfigurationId"
+    post:
+      tags: [configurations]
+      summary: 複製配置給一位或多位學生
+      description: 目標學生必須屬於同一位老師。每位目標學生各自成功或失敗，回應列出每位的結果。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CopyTargets" }
+      responses:
+        "200":
+          description: 每位目標學生的結果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CopyResults" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/students/{student_id}/game-flow:
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    get:
+      tags: [game-flow]
+      summary: 取得學生的 Game Flow
+      responses:
+        "200":
+          description: Game Flow，每個節點都有 `position`
+          content:
+            application/json:
+              schema: { $ref: "schemas/game-flow.schema.json" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [game-flow]
+      summary: 建立或取代 Game Flow
+      description: 只有通過所有結構規則的流程才能儲存。不合規則時回 422，`details` 列出每個問題與所在節點。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, nodes, edges]
+              additionalProperties: false
+              properties:
+                revision:
+                  description: 讀到的 `revision`。學生還沒有流程時送 `null`。
+                  type: [integer, "null"]
+                nodes:
+                  type: array
+                  items: { $ref: "schemas/game-flow.schema.json#/$defs/node" }
+                edges:
+                  type: array
+                  items: { $ref: "schemas/game-flow.schema.json#/$defs/edge" }
+      responses:
+        "200":
+          description: 已儲存，`revision` 加一；新建時為 1
+          content:
+            application/json:
+              schema: { $ref: "schemas/game-flow.schema.json" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [game-flow]
+      summary: 刪除 Game Flow
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      responses:
+        "204": { description: 已刪除 }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/students/{student_id}/game-flow/copy:
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    post:
+      tags: [game-flow]
+      summary: 整套複製 Game Flow 與其引用的配置給多位學生
+      description: 目標學生已有流程時，`replace_existing` 為 `true` 才會取代；被取代的流程原本引用的配置保留不刪。每位目標學生各自成功或失敗。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/CopyTargets"
+                - type: object
+                  properties:
+                    replace_existing: { type: boolean, default: false }
+      responses:
+        "200":
+          description: 每位目標學生的結果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CopyResults" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/unity/students/{student_code}/game-flow:
+    parameters:
+      - $ref: "#/components/parameters/StudentCode"
+    get:
+      tags: [unity]
+      summary: Unity 取得學生的完整 Game Flow
+      description: 節點不含 `position`。`configurations` 列出流程引用的每一份配置與其 `revision`，每份只列一次。回應不含學生姓名。
+      security:
+        - unityKey: []
+          unityProbe: []
+      responses:
+        "200":
+          description: Game Flow
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UnityGameFlow" }
+              example: { $ref: "examples/unity-game-flow.json" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /api/unity/students/{student_code}/game-configurations/{configuration_id}:
+    parameters:
+      - $ref: "#/components/parameters/StudentCode"
+      - $ref: "#/components/parameters/ConfigurationId"
+    get:
+      tags: [unity]
+      summary: Unity 取得一份遊戲配置與素材下載網址
+      description: 配置不存在或不屬於該學生時都回 404 `configuration_not_found`。
+      security:
+        - unityKey: []
+          unityProbe: []
+      responses:
+        "200":
+          description: 遊戲配置
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UnityGameConfiguration" }
+              example: { $ref: "examples/unity-game-configuration-memory-match.json" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
+    unityKey:
+      type: apiKey
+      in: header
+      name: X-Unity-Key
+    unityProbe:
+      type: apiKey
+      in: header
+      name: X-Probe
+
+  parameters:
+    Csrf:
+      name: X-CSRF-Protection
+      in: header
+      required: true
+      description: 固定為 `1`。缺少時回 403 `csrf_header_missing`。
+      schema: { const: "1" }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: 前端為每次送出產生的 UUID。
+      schema: { type: string, format: uuid }
+    StudentId:
+      name: student_id
+      in: path
+      required: true
+      schema: { type: integer }
+    StudentCode:
+      name: student_code
+      in: path
+      required: true
+      schema: { type: string, pattern: "^Teacher[0-9]{3}Student[0-9]{3}$" }
+    MaterialId:
+      name: material_id
+      in: path
+      required: true
+      schema: { type: integer }
+    ConfigurationId:
+      name: configuration_id
+      in: path
+      required: true
+      schema: { type: integer }
+
+  responses:
+    Error:
+      description: 錯誤。`code` 的可能值與對應的 HTTP 狀態見 `ErrorCode`。
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { $ref: "#/components/schemas/ErrorCode" }
+        message:
+          description: 給人看的繁體中文說明。程式依 `code` 判斷，不解析 `message`。
+          type: string
+        details:
+          description: 只有 `validation_error` 與 `invalid_game_flow` 會帶，列出每個問題。Unity API 不使用。
+          type: array
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: string }
+              message: { type: string }
+              field: { description: 有問題的欄位路徑, type: string }
+              node_id: { description: 有問題的 Game Flow 節點, type: string }
+
+    ErrorCode:
+      description: |
+        | code | HTTP | 意義 |
+        |---|---|---|
+        | `unauthenticated` | 401 | 沒有登入，或 Session 已過期 |
+        | `invalid_credentials` | 401 | 帳號或密碼錯誤；Unity API 的 Key 或 Probe 錯誤 |
+        | `account_locked` | 429 | 登入失敗次數過多，帳號暫時鎖定 |
+        | `csrf_header_missing` | 403 | 非 GET 請求缺少 `X-CSRF-Protection` |
+        | `forbidden` | 403 | 不是建立者，或對象是系統 Tag |
+        | `not_found` | 404 | 老師端的資源不存在，或不屬於這位老師 |
+        | `validation_error` | 422 | 請求內容不合規則 |
+        | `invalid_game_flow` | 422 | Game Flow 違反結構規則 |
+        | `idempotency_key_reused` | 422 | 同一個 `Idempotency-Key` 被用在不同的請求 |
+        | `file_too_large` | 413 | 上傳的檔案超過大小上限 |
+        | `unsupported_file` | 422 | 檔案不是可接受的格式，或內容損毀 |
+        | `revision_conflict` | 409 | 資料已被更新，送出的 `revision` 過期 |
+        | `student_limit_reached` | 409 | 會超過每位老師的學生人數上限 |
+        | `student_code_exhausted` | 409 | 這位老師的流水號已發到上限 |
+        | `tag_name_taken` | 409 | 已有同名的 Tag |
+        | `tag_not_empty` | 409 | Tag 底下還有素材 |
+        | `material_in_use` | 409 | 素材仍被配置引用 |
+        | `configuration_in_use` | 409 | 配置仍被 Game Flow 引用 |
+        | `student_not_found` | 404 | Unity API：沒有這個 Student Code |
+        | `game_flow_not_found` | 404 | 學生還沒有 Game Flow |
+        | `configuration_not_found` | 404 | Unity API：配置不存在或不屬於該學生 |
+        | `rate_limited` | 429 | Unity API：超過速率限制，回應帶 `Retry-After` |
+      type: string
+      enum:
+        - unauthenticated
+        - invalid_credentials
+        - account_locked
+        - csrf_header_missing
+        - forbidden
+        - not_found
+        - validation_error
+        - invalid_game_flow
+        - idempotency_key_reused
+        - file_too_large
+        - unsupported_file
+        - revision_conflict
+        - student_limit_reached
+        - student_code_exhausted
+        - tag_name_taken
+        - tag_not_empty
+        - material_in_use
+        - configuration_in_use
+        - student_not_found
+        - game_flow_not_found
+        - configuration_not_found
+        - rate_limited
+
+    Teacher:
+      type: object
+      required: [username]
+      properties:
+        username: { type: string, examples: [Teacher001] }
+
+    Student:
+      type: object
+      required: [id, code, display_name, created_at, updated_at]
+      properties:
+        id: { type: integer }
+        code: { type: string, examples: [Teacher001Student001] }
+        display_name: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    StudentInput:
+      type: object
+      required: [display_name]
+      additionalProperties: false
+      properties:
+        display_name: { type: string, minLength: 1 }
+
+    Tag:
+      type: object
+      required: [id, name, is_system, created_by, material_count]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        is_system: { type: boolean }
+        created_by:
+          description: 建立者的帳號。系統 Tag 為 `null`。
+          type: [string, "null"]
+        material_count:
+          description: 底下的素材總數，包含其他老師的私有素材。
+          type: integer
+
+    MaterialType:
+      type: string
+      enum: [image, model]
+
+    Material:
+      type: object
+      required: [id, tag_id, type, name, is_private, created_by, content_type, size_bytes, created_at]
+      properties:
+        id: { type: integer }
+        tag_id: { type: integer }
+        type: { $ref: "#/components/schemas/MaterialType" }
+        name: { type: string }
+        is_private: { type: boolean }
+        created_by: { description: 建立者的帳號, type: string }
+        content_type: { type: string, examples: [image/png] }
+        size_bytes: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    GameType:
+      description: 第一段只有 `memory_match`。其餘四款遊戲於各自的階段加入。
+      type: string
+      enum: [memory_match]
+
+    Dialogue:
+      description: 依序播放的句子。空陣列表示跳過。
+      type: array
+      items: { type: string, minLength: 1 }
+
+    ConfigurationContent:
+      type: object
+      required: [name, opening_dialogue, ending_dialogue, settings]
+      properties:
+        name: { type: string, minLength: 1 }
+        opening_dialogue: { $ref: "#/components/schemas/Dialogue" }
+        ending_dialogue: { $ref: "#/components/schemas/Dialogue" }
+        settings:
+          description: 遊戲專屬的設定，格式依 `game_type` 而定。
+          oneOf:
+            - $ref: "schemas/memory-match.schema.json"
+
+    ConfigurationSummary:
+      type: object
+      required: [id, game_type, name, revision, in_game_flow, updated_at]
+      properties:
+        id: { type: integer }
+        game_type: { $ref: "#/components/schemas/GameType" }
+        name: { type: string }
+        revision: { type: integer }
+        in_game_flow: { description: 是否被該學生的 Game Flow 引用, type: boolean }
+        updated_at: { type: string, format: date-time }
+
+    Configuration:
+      allOf:
+        - $ref: "#/components/schemas/ConfigurationContent"
+        - type: object
+          required: [id, student_id, game_type, schema_version, revision, created_at, updated_at]
+          properties:
+            id: { type: integer }
+            student_id: { type: integer }
+            game_type: { $ref: "#/components/schemas/GameType" }
+            schema_version: { type: integer }
+            revision: { type: integer }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+
+    CopyTargets:
+      type: object
+      required: [target_student_ids]
+      properties:
+        target_student_ids:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: integer }
+
+    CopyResults:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [student_id, ok]
+            properties:
+              student_id: { type: integer }
+              ok: { type: boolean }
+              error: { $ref: "#/components/schemas/Error" }
+
+    UnityGameFlow:
+      allOf:
+        - $ref: "schemas/game-flow.schema.json"
+        - type: object
+          required: [configurations]
+          properties:
+            configurations:
+              type: array
+              items:
+                type: object
+                required: [configuration_id, game_type, revision]
+                properties:
+                  configuration_id: { type: integer }
+                  game_type: { $ref: "#/components/schemas/GameType" }
+                  revision: { type: integer }
+
+    UnityMaterial:
+      type: object
+      required: [material_id, type, name, url, size_bytes]
+      properties:
+        material_id: { type: integer }
+        type: { $ref: "#/components/schemas/MaterialType" }
+        name: { type: string }
+        url:
+          description: Presigned URL，效期見設定檔。副檔名與下載時的 Content-Type 指出檔案格式。
+          type: string
+          format: uri
+        size_bytes: { type: integer }
+
+    UnityGameConfiguration:
+      type: object
+      required:
+        [configuration_id, game_type, schema_version, revision, opening_dialogue, ending_dialogue, settings, materials]
+      properties:
+        configuration_id: { type: integer }
+        game_type: { $ref: "#/components/schemas/GameType" }
+        schema_version: { type: integer }
+        revision: { type: integer }
+        opening_dialogue: { $ref: "#/components/schemas/Dialogue" }
+        ending_dialogue: { $ref: "#/components/schemas/Dialogue" }
+        settings:
+          oneOf:
+            - $ref: "schemas/memory-match.schema.json"
+        materials:
+          description: "`settings` 引用的每個素材，每個只列一次。"
+          type: array
+          items: { $ref: "#/components/schemas/UnityMaterial" }

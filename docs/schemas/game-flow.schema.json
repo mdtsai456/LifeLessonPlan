@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "game-flow.schema.json",
+  "title": "Game Flow",
+  "description": "節點與連線組成的樹。伺服器另外檢查樹的結構規則，見 system-design.md。",
+  "type": "object",
+  "required": ["revision", "nodes", "edges"],
+  "additionalProperties": false,
+  "properties": {
+    "revision": { "type": "integer", "minimum": 1 },
+    "nodes": {
+      "type": "array",
+      "minItems": 3,
+      "items": { "$ref": "#/$defs/node" }
+    },
+    "edges": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/$defs/edge" }
+    }
+  },
+  "$defs": {
+    "nodeId": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "position": {
+      "description": "編輯器畫布上的座標。老師端 API 一定有，Unity API 的回應不含。",
+      "type": "object",
+      "required": ["x", "y"],
+      "additionalProperties": false,
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+    },
+    "node": {
+      "oneOf": [
+        { "$ref": "#/$defs/startNode" },
+        { "$ref": "#/$defs/gameNode" },
+        { "$ref": "#/$defs/choiceNode" },
+        { "$ref": "#/$defs/endNode" }
+      ]
+    },
+    "startNode": {
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/nodeId" },
+        "type": { "const": "start" },
+        "position": { "$ref": "#/$defs/position" }
+      }
+    },
+    "gameNode": {
+      "type": "object",
+      "required": ["id", "type", "configuration_id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/nodeId" },
+        "type": { "const": "game" },
+        "configuration_id": { "type": "integer", "minimum": 1 },
+        "position": { "$ref": "#/$defs/position" }
+      }
+    },
+    "choiceNode": {
+      "type": "object",
+      "required": ["id", "type", "options"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/nodeId" },
+        "type": { "const": "choice" },
+        "prompt": { "description": "選填的題目文字。", "type": "string" },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["id", "label"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/nodeId" },
+              "label": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "position": { "$ref": "#/$defs/position" }
+      }
+    },
+    "endNode": {
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/nodeId" },
+        "type": { "const": "end" },
+        "position": { "$ref": "#/$defs/position" }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["source", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "$ref": "#/$defs/nodeId" },
+        "target": { "$ref": "#/$defs/nodeId" },
+        "option_id": {
+          "description": "來源是 choice 節點時必填，指出這條連線屬於哪個選項。",
+          "$ref": "#/$defs/nodeId"
+        }
+      }
+    }
+  }
+}

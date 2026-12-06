@@ -197,6 +197,16 @@ code {
   font-weight: 600;
 }
 
+/* A page's message stays in view while the page is scrolled, so it is seen from the form or
+   card that caused it. */
+main > [role='alert'],
+main > [role='status'] {
+  position: sticky;
+  top: 0.75rem;
+  z-index: 5;
+  box-shadow: var(--shadow-2);
+}
+
 /* Nothing here yet: says so, and what to do next. */
 .empty {
   margin: 0 0 1rem;

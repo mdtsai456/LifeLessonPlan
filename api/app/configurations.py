@@ -18,7 +18,7 @@ from pydantic import (
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app import db
+from app import db, shopping
 from app.auth import current_teacher
 from app.config import CONFIG
 from app.errors import ApiError, validation_details
@@ -30,6 +30,13 @@ LIMITS = CONFIG["limits"]
 PARKOUR = CONFIG["decision_parkour"]
 ARENA = CONFIG["sort_arena"]
 VACUUM = CONFIG["pair_vacuum"]
+MARKET = CONFIG["market_shopping"]
+# Every slot of the supermarket, with the name of the only tag its area takes, if any.
+MARKET_SLOTS: dict[str, str | None] = {
+    f"{area['id']}-{number}": area.get("tag")
+    for area in MARKET["areas"]
+    for number in range(1, area["slots"] + 1)
+}
 COPY_SUFFIX = "（副本）"
 
 router = APIRouter(prefix="/api", tags=["configurations"])
@@ -50,7 +57,9 @@ Line = Annotated[
 Dialogue = Annotated[list[Line], Field(max_length=LIMITS["dialogue_max_lines"])]
 MaterialId = Annotated[int, Field(ge=1)]
 ThreeMaterials = Annotated[list[MaterialId], Field(min_length=3, max_length=3)]
-GameType = Literal["memory_match", "decision_parkour", "sort_arena", "pair_vacuum"]
+GameType = Literal[
+    "memory_match", "decision_parkour", "sort_arena", "pair_vacuum", "market_shopping"
+]
 
 
 class Settings(BaseModel):
@@ -64,6 +73,9 @@ class Settings(BaseModel):
 
     def material_type(self) -> str:
         raise NotImplementedError
+
+    def check(self, session: Session, tag_of: dict[int, int]) -> None:
+        """Rules that need the database. `tag_of` gives the tag of each material used."""
 
 
 class MemoryMatchSettings(Settings):
@@ -186,13 +198,143 @@ class PairVacuumSettings(Settings):
         return "model"
 
 
-# One entry per game: its schema version and its settings. MarketShopping is added here in
-# its own stage.
+class MarketSlot(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    slot_id: str
+    material_id: MaterialId
+    stock: Annotated[int, Field(ge=1, le=MARKET["max_stock_per_slot"])]
+
+
+class MarketPrice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    material_id: MaterialId
+    price: Annotated[int, Field(ge=0, le=MARKET["max_price"])]
+
+
+class MarketCondition(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: shopping.Subject
+    operator: shopping.Operator
+    value: Annotated[int, Field(ge=0, le=MARKET["max_condition_value"])]
+    material_id: MaterialId | None = None
+    tag_id: Annotated[int, Field(ge=1)] | None = None
+
+    @model_validator(mode="after")
+    def names_what_its_type_needs(self) -> "MarketCondition":
+        needs_product = self.type == "product_quantity"
+        needs_category = self.type.startswith("category")
+        if needs_product != (self.material_id is not None):
+            raise ValueError("只有商品數量條件要指定商品，而且一定要指定")
+        if needs_category != (self.tag_id is not None):
+            raise ValueError("只有分類條件要指定分類，而且一定要指定")
+        return self
+
+
+class MarketShoppingSettings(Settings):
+    """Only the slots that hold something are listed; the rest of the supermarket is empty."""
+
+    mode: Literal["order_list", "budget", "order_list_budget"]
+    slots: Annotated[list[MarketSlot], Field(min_length=1, max_length=len(MARKET_SLOTS))]
+    prices: list[MarketPrice]
+    order_list: list[MaterialId]
+    conditions: Annotated[list[MarketCondition], Field(max_length=MARKET["max_conditions"])]
+
+    def stock(self) -> dict[int, int]:
+        """How many of each product the whole supermarket holds."""
+        totals: dict[int, int] = {}
+        for slot in self.slots:
+            totals[slot.material_id] = totals.get(slot.material_id, 0) + slot.stock
+        return totals
+
+    @model_validator(mode="after")
+    def rules_across_the_parts(self) -> "MarketShoppingSettings":
+        slot_ids = [slot.slot_id for slot in self.slots]
+        unknown = [slot_id for slot_id in slot_ids if slot_id not in MARKET_SLOTS]
+        if unknown:
+            raise ValueError(f"沒有 {unknown[0]} 這個插槽")
+        if len(set(slot_ids)) != len(slot_ids):
+            raise ValueError("同一個插槽不能設定兩次")
+
+        stock = self.stock()
+        priced = [price.material_id for price in self.prices]
+        if len(set(priced)) != len(priced):
+            raise ValueError("同一個商品只能有一個價格")
+        mentioned = [
+            *priced,
+            *self.order_list,
+            *(c.material_id for c in self.conditions if c.material_id is not None),
+        ]
+        missing = [material_id for material_id in mentioned if material_id not in stock]
+        if missing:
+            raise ValueError(f"素材 {missing[0]} 沒有放在任何插槽")
+
+        ordered = self.mode != "budget"
+        budgeted = self.mode != "order_list"
+        if ordered != bool(self.order_list):
+            raise ValueError("購物清單在有清單的模式至少一項，在 BudgetMode 必須是空的")
+        if budgeted != bool(self.conditions):
+            raise ValueError("條件在有預算的模式至少一個，在 OrderList 模式必須是空的")
+        if budgeted and set(priced) != set(stock):
+            raise ValueError("有預算的模式中，每個商品都要設定價格")
+        for material_id in stock:
+            if self.order_list.count(material_id) > stock[material_id]:
+                raise ValueError(f"購物清單要買的素材 {material_id} 比庫存還多")
+        return self
+
+    def material_ids(self) -> list[int]:
+        return list(self.stock())
+
+    def material_type(self) -> str:
+        return "model"
+
+    def check(self, session: Session, tag_of: dict[int, int]) -> None:
+        tag_names = dict(session.execute(select(db.Tag.id, db.Tag.name)).all())
+        for slot in self.slots:
+            only = MARKET_SLOTS[slot.slot_id]
+            if only is not None and tag_names[tag_of[slot.material_id]] != only:
+                raise ApiError(
+                    422, "validation_error", f"插槽 {slot.slot_id} 只能放「{only}」的商品"
+                )
+        for condition in self.conditions:
+            if condition.tag_id is not None and condition.tag_id not in tag_names:
+                raise ApiError(422, "validation_error", f"沒有 Tag {condition.tag_id}")
+
+        prices = {price.material_id: price.price for price in self.prices}
+        products = [
+            shopping.Product(
+                material_id=material_id,
+                tag_id=tag_of[material_id],
+                stock=stock,
+                price=prices.get(material_id, 0),
+                at_least=self.order_list.count(material_id),
+            )
+            for material_id, stock in self.stock().items()
+        ]
+        conditions = [shopping.Condition(**c.model_dump()) for c in self.conditions]
+        try:
+            possible = shopping.can_be_completed(
+                products, conditions, MARKET["max_feasibility_work"]
+            )
+        except shopping.TooComplex:
+            raise ApiError(
+                422,
+                "validation_error",
+                "條件太複雜，無法確認這份配置能過關。請減少分類條件或降低金額",
+            ) from None
+        if not possible:
+            raise ApiError(422, "validation_error", "沒有任何一種買法能滿足全部條件，學生無法過關")
+
+
+# One entry per game: its schema version and its settings.
 GAMES: dict[str, tuple[int, type[Settings]]] = {
     "memory_match": (1, MemoryMatchSettings),
     "decision_parkour": (1, DecisionParkourSettings),
     "sort_arena": (1, SortArenaSettings),
     "pair_vacuum": (1, PairVacuumSettings),
+    "market_shopping": (1, MarketShoppingSettings),
 }
 
 
@@ -276,14 +418,14 @@ def checked_settings(
         raise ApiError(422, "validation_error", "遊戲設定不合規則", details) from None
 
     ids = settings.material_ids()
-    usable = set(
-        session.scalars(
-            select(db.Material.id).where(
+    usable = dict(
+        session.execute(
+            select(db.Material.id, db.Material.tag_id).where(
                 db.Material.id.in_(ids),
                 db.Material.type == settings.material_type(),
                 visible_to(teacher),
             )
-        )
+        ).all()
     )
     unusable = [material_id for material_id in ids if material_id not in usable]
     if unusable:
@@ -296,6 +438,7 @@ def checked_settings(
                 for material_id in unusable
             ],
         )
+    settings.check(session, usable)
     return settings
 
 

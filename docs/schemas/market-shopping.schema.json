@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "market-shopping.schema.json",
+  "title": "MarketShopping settings",
+  "description": "schema_version 1。伺服器另外檢查：插槽存在且不重複、有分類限制的陳列區只放該分類的商品、價格與清單與條件提到的商品都已上架、清單不超過庫存、依模式該有或不該有清單與條件與價格、至少有一組買法能過關，以及素材皆為 model 類型、共用或屬於該老師。",
+  "type": "object",
+  "required": [
+    "mode",
+    "slots",
+    "prices",
+    "order_list",
+    "conditions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "mode": {
+      "description": "order_list：依序買完清單。budget：自由購買，結帳時滿足全部條件。order_list_budget：先依序買完清單，再自由購買以滿足條件。",
+      "enum": [
+        "order_list",
+        "budget",
+        "order_list_budget"
+      ]
+    },
+    "slots": {
+      "description": "有放商品的插槽；沒列出的插槽是空的。",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 39,
+      "items": {
+        "$ref": "#/$defs/slot"
+      }
+    },
+    "prices": {
+      "description": "每個商品在這份配置中的價格，新臺幣。有預算的模式中每個商品都有。",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/price"
+      }
+    },
+    "order_list": {
+      "description": "依序要買的商品，可重複。budget 模式為空陣列。",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "conditions": {
+      "description": "結帳時要全部滿足的條件。order_list 模式為空陣列。",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "#/$defs/condition"
+      }
+    }
+  },
+  "$defs": {
+    "slot": {
+      "type": "object",
+      "required": [
+        "slot_id",
+        "material_id",
+        "stock"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "slot_id": {
+          "description": "陳列區代號加流水號，例如 shelf-1、fruit_stand-8。代號與數量見設定檔，為暫定值。",
+          "type": "string"
+        },
+        "material_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stock": {
+          "description": "初始庫存。",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      }
+    },
+    "price": {
+      "type": "object",
+      "required": [
+        "material_id",
+        "price"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "material_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "price": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "required": [
+        "type",
+        "operator",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "product_quantity",
+            "category_quantity",
+            "category_subtotal",
+            "total_quantity",
+            "total_amount"
+          ]
+        },
+        "operator": {
+          "description": "eq 是等於，gte 是大於等於，lte 是小於等於。",
+          "enum": [
+            "eq",
+            "gte",
+            "lte"
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "material_id": {
+          "description": "只有 product_quantity 有。",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tag_id": {
+          "description": "只有 category_quantity 與 category_subtotal 有；分類就是素材的 Tag，見 materials 的 tag_id。",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

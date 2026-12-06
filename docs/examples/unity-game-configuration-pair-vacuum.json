@@ -27,42 +27,54 @@
       "type": "model",
       "name": "襪子",
       "url": "https://bucket.example/materials/191e9.glb?X-Amz-Signature=abc",
-      "size_bytes": 1701000
+      "size_bytes": 1701000,
+      "tag_id": 5,
+      "tag_name": "日常用品"
     },
     {
       "material_id": 402,
       "type": "model",
       "name": "手套",
       "url": "https://bucket.example/materials/192e9.glb?X-Amz-Signature=abc",
-      "size_bytes": 1702000
+      "size_bytes": 1702000,
+      "tag_id": 5,
+      "tag_name": "日常用品"
     },
     {
       "material_id": 403,
       "type": "model",
       "name": "鞋子",
       "url": "https://bucket.example/materials/193e9.glb?X-Amz-Signature=abc",
-      "size_bytes": 1703000
+      "size_bytes": 1703000,
+      "tag_id": 5,
+      "tag_name": "日常用品"
     },
     {
       "material_id": 404,
       "type": "model",
       "name": "杯子",
       "url": "https://bucket.example/materials/194e9.glb?X-Amz-Signature=abc",
-      "size_bytes": 1704000
+      "size_bytes": 1704000,
+      "tag_id": 5,
+      "tag_name": "日常用品"
     },
     {
       "material_id": 405,
       "type": "model",
       "name": "湯匙",
       "url": "https://bucket.example/materials/195e9.glb?X-Amz-Signature=abc",
-      "size_bytes": 1705000
+      "size_bytes": 1705000,
+      "tag_id": 5,
+      "tag_name": "日常用品"
     },
     {
       "material_id": 406,
       "type": "model",
       "name": "牙刷",
       "url": "https://bucket.example/materials/196e9.glb?X-Amz-Signature=abc",
-      "size_bytes": 1706000
+      "size_bytes": 1706000,
+      "tag_id": 5,
+      "tag_name": "日常用品"
     }
   ]
 }

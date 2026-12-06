@@ -1,0 +1,60 @@
+{
+  "mode": "order_list_budget",
+  "slots": [
+    {
+      "slot_id": "shelf-1",
+      "material_id": 501,
+      "stock": 5
+    },
+    {
+      "slot_id": "fruit_stand-1",
+      "material_id": 502,
+      "stock": 4
+    },
+    {
+      "slot_id": "fruit_stand-2",
+      "material_id": 502,
+      "stock": 2
+    },
+    {
+      "slot_id": "milk_fridge-1",
+      "material_id": 503,
+      "stock": 3
+    }
+  ],
+  "prices": [
+    {
+      "material_id": 501,
+      "price": 35
+    },
+    {
+      "material_id": 502,
+      "price": 20
+    },
+    {
+      "material_id": 503,
+      "price": 45
+    }
+  ],
+  "order_list": [
+    503,
+    502,
+    502
+  ],
+  "conditions": [
+    {
+      "type": "category_quantity",
+      "operator": "gte",
+      "value": 3,
+      "material_id": null,
+      "tag_id": 2
+    },
+    {
+      "type": "total_amount",
+      "operator": "lte",
+      "value": 200,
+      "material_id": null,
+      "tag_id": null
+    }
+  ]
+}

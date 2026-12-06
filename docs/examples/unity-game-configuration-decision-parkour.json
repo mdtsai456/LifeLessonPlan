@@ -43,42 +43,54 @@
       "type": "model",
       "name": "蘋果",
       "url": "https://bucket.example/materials/c9a7.glb?X-Amz-Signature=abc",
-      "size_bytes": 1301000
+      "size_bytes": 1301000,
+      "tag_id": 2,
+      "tag_name": "水果類"
     },
     {
       "material_id": 202,
       "type": "model",
       "name": "椅子",
       "url": "https://bucket.example/materials/caa7.glb?X-Amz-Signature=abc",
-      "size_bytes": 1302000
+      "size_bytes": 1302000,
+      "tag_id": 2,
+      "tag_name": "水果類"
     },
     {
       "material_id": 203,
       "type": "model",
       "name": "雨傘",
       "url": "https://bucket.example/materials/cba7.glb?X-Amz-Signature=abc",
-      "size_bytes": 1303000
+      "size_bytes": 1303000,
+      "tag_id": 2,
+      "tag_name": "水果類"
     },
     {
       "material_id": 204,
       "type": "model",
       "name": "香蕉",
       "url": "https://bucket.example/materials/cca7.glb?X-Amz-Signature=abc",
-      "size_bytes": 1304000
+      "size_bytes": 1304000,
+      "tag_id": 2,
+      "tag_name": "水果類"
     },
     {
       "material_id": 205,
       "type": "model",
       "name": "鉛筆",
       "url": "https://bucket.example/materials/cda7.glb?X-Amz-Signature=abc",
-      "size_bytes": 1305000
+      "size_bytes": 1305000,
+      "tag_id": 2,
+      "tag_name": "水果類"
     },
     {
       "material_id": 206,
       "type": "model",
       "name": "葡萄",
       "url": "https://bucket.example/materials/cea7.glb?X-Amz-Signature=abc",
-      "size_bytes": 1306000
+      "size_bytes": 1306000,
+      "tag_id": 2,
+      "tag_name": "水果類"
     }
   ]
 }

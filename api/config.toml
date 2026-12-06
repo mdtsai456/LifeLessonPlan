@@ -81,7 +81,11 @@ retention_days = 7            # Idempotency-Key 的紀錄保存多久
 
 # 超市的插槽與容量。全部暫定，等 Unity 端提供實際的 Slot ID 與容量。
 [market_shopping]
-max_stock_per_slot = 10
+max_stock_per_slot = 10       # 暫定，等 Unity 端提供每個插槽的最大陳列容量
+max_price = 10000             # 新臺幣，每個商品的價格上限
+max_conditions = 10           # BudgetMode 最多幾個條件
+max_condition_value = 100000  # 條件中的數量或金額上限
+max_feasibility_work = 2000000  # 檢查「至少有一組買法能過關」時願意做的運算量
 
 [[market_shopping.areas]]
 id = "shelf"

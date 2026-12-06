@@ -1,0 +1,84 @@
+{
+  "configuration_id": 15,
+  "game_type": "decision_parkour",
+  "schema_version": 1,
+  "revision": 2,
+  "opening_dialogue": [
+    "準備好了嗎？",
+    "跑向正確的答案。"
+  ],
+  "ending_dialogue": [
+    "你全部答對了。"
+  ],
+  "settings": {
+    "theme": "哪一個是水果？",
+    "speed": 3,
+    "questions": [
+      {
+        "correct_material_id": 201,
+        "distractor_material_ids": [
+          202,
+          203
+        ]
+      },
+      {
+        "correct_material_id": 204,
+        "distractor_material_ids": [
+          202,
+          205
+        ]
+      },
+      {
+        "correct_material_id": 206,
+        "distractor_material_ids": [
+          203,
+          205
+        ]
+      }
+    ]
+  },
+  "materials": [
+    {
+      "material_id": 201,
+      "type": "model",
+      "name": "蘋果",
+      "url": "https://bucket.example/materials/c9a7.glb?X-Amz-Signature=abc",
+      "size_bytes": 1301000
+    },
+    {
+      "material_id": 202,
+      "type": "model",
+      "name": "椅子",
+      "url": "https://bucket.example/materials/caa7.glb?X-Amz-Signature=abc",
+      "size_bytes": 1302000
+    },
+    {
+      "material_id": 203,
+      "type": "model",
+      "name": "雨傘",
+      "url": "https://bucket.example/materials/cba7.glb?X-Amz-Signature=abc",
+      "size_bytes": 1303000
+    },
+    {
+      "material_id": 204,
+      "type": "model",
+      "name": "香蕉",
+      "url": "https://bucket.example/materials/cca7.glb?X-Amz-Signature=abc",
+      "size_bytes": 1304000
+    },
+    {
+      "material_id": 205,
+      "type": "model",
+      "name": "鉛筆",
+      "url": "https://bucket.example/materials/cda7.glb?X-Amz-Signature=abc",
+      "size_bytes": 1305000
+    },
+    {
+      "material_id": 206,
+      "type": "model",
+      "name": "葡萄",
+      "url": "https://bucket.example/materials/cea7.glb?X-Amz-Signature=abc",
+      "size_bytes": 1306000
+    }
+  ]
+}

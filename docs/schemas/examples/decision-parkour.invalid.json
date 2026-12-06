@@ -1,0 +1,20 @@
+{
+  "theme": "哪一個是水果？",
+  "speed": 3,
+  "questions": [
+    {
+      "correct_material_id": 201,
+      "distractor_material_ids": [
+        202,
+        203
+      ]
+    },
+    {
+      "correct_material_id": 204,
+      "distractor_material_ids": [
+        202,
+        205
+      ]
+    }
+  ]
+}

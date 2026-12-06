@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "decision-parkour.schema.json",
+  "title": "DecisionParkour settings",
+  "description": "schema_version 1。伺服器另外檢查：同一題的三個素材互不相同、皆為 model 類型、皆為共用或屬於該老師。不同題目可以重複使用素材。",
+  "type": "object",
+  "required": [
+    "theme",
+    "speed",
+    "questions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "theme": {
+      "description": "主題，訓練期間持續顯示。",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "speed": {
+      "description": "前進速度。單位、範圍與預設值由 Unity 端提供，在此之前只要求為正數。",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "questions": {
+      "description": "依老師設定的順序出題。每題三個物件的跑道位置由 Unity 隨機分配。",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 9,
+      "items": {
+        "$ref": "#/$defs/question"
+      }
+    }
+  },
+  "$defs": {
+    "materialId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "question": {
+      "type": "object",
+      "required": [
+        "correct_material_id",
+        "distractor_material_ids"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "correct_material_id": {
+          "description": "正確物件。",
+          "$ref": "#/$defs/materialId"
+        },
+        "distractor_material_ids": {
+          "description": "兩個干擾物件。",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/materialId"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

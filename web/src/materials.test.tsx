@@ -4,6 +4,9 @@ import { AuthProvider } from './auth.tsx'
 import { MaterialsPage } from './materials.tsx'
 import { fakeServer, fakeUploads } from './test-server.ts'
 
+// The real viewer needs WebGL, which the test environment does not have.
+vi.mock('@google/model-viewer', () => ({}))
+
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -305,10 +308,15 @@ test('generates a model from a picture, follows it, and confirms it with a name'
   )
   await act(() => vi.advanceTimersByTimeAsync(5000))
   expect(await pending.findByText('1234 個三角面・2.5 MB')).toBeInTheDocument()
-  expect(pending.getByRole('link', { name: '下載預覽' })).toHaveAttribute(
+  expect(pending.getByRole('link', { name: '下載模型' })).toHaveAttribute(
     'href',
     '/api/generations/9/file',
   )
+  // The model can be looked at in the page before it is confirmed.
+  fireEvent.click(pending.getByRole('button', { name: '預覽模型' }))
+  expect(document.querySelector('model-viewer')).toHaveAttribute('src', '/api/generations/9/file')
+  fireEvent.click(pending.getByRole('button', { name: '收起預覽' }))
+  expect(document.querySelector('model-viewer')).toBeNull()
 
   routes['POST /api/generations/9/confirm'] = { status: 201, body: material(3, '蘋果模型') }
   routes['GET /api/generations'] = generationsOf()

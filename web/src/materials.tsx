@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError, upload } from './api.ts'
 import { useAuth } from './auth.tsx'
+import { ModelPreview } from './model-preview.tsx'
 
 type Tag = {
   id: number
@@ -82,6 +83,7 @@ export function MaterialsPage() {
   const promptInput = useRef<HTMLInputElement>(null)
   const [modelNames, setModelNames] = useState<Record<number, string>>({})
   const [tick, setTick] = useState(0)
+  const [previewing, setPreviewing] = useState<number | null>(null)
 
   // `version` goes up after every change, which reloads both lists.
   useEffect(() => {
@@ -385,9 +387,23 @@ export function MaterialsPage() {
                       {generation.triangles} 個三角面・
                       {(generation.size_bytes / 1024 / 1024).toFixed(1)} MB
                     </small>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewing(previewing === generation.id ? null : generation.id)
+                      }
+                    >
+                      {previewing === generation.id ? '收起預覽' : '預覽模型'}
+                    </button>
                     <a href={`/api/generations/${generation.id}/file`} download="model.glb">
-                      下載預覽
+                      下載模型
                     </a>
+                    {previewing === generation.id && (
+                      <ModelPreview
+                        src={`/api/generations/${generation.id}/file`}
+                        alt={`${generation.prompt}的 3D 模型`}
+                      />
+                    )}
                     <input
                       aria-label="模型名稱"
                       placeholder="模型名稱"

@@ -91,7 +91,6 @@ Unity 每次開始新訓練時必須重新取得資料；仍設定已刪除代�
 - 任何正式遊戲配置仍引用素材時，禁止刪除該素材。
 - 圖片「含透明像素存 PNG，其餘存 JPEG」的格式規則為暫定，待 Unity 端確認兩種格式皆可載入。
 - 3D 模型只接受 GLB，貼圖內嵌，面數上限 20,000，貼圖上限 1024 像素，檔案上限 15 MB。這些數值為暫定，待 Unity 端確認。超出規格的生成結果不能存為正式素材。後端只拒絕，不做縮貼圖或減面等後處理。
-- 老師確認素材時，瀏覽器從預覽畫面擷取模型縮圖並上傳。後端不做 3D 算圖。
 - 不從舊平台遷移任何資料。
 
 ## 5. AI 素材生成
@@ -288,7 +287,6 @@ Probe 是公司識別資訊，不是秘密憑證。共用 API Key 在 Unity 客�
 - 桌上型電腦、筆記型電腦及平板均須支援完整功能，平板包含直向與橫向。不要求相同版面。手機暫不列入強制支援範圍。
 - 支援滑鼠、鍵盤及觸控。Drag and Drop 提供觸控支援及適當替代操作；必要功能不得只依賴 Hover、右鍵或快捷鍵。
 - Game Flow Editor 支援節點新增、移動、刪除、連線、縮放、畫布移動及屬性編輯。
-- 3D Model Preview 支援滑鼠與觸控旋轉及縮放，使用 `<model-viewer>` 元件。
 - 介面只提供繁體中文，不引入多語系框架。
 - 使用單一 React Codebase，採用 CSS Flexbox、Grid、Media Queries 及共用 UI Components。
 
@@ -321,7 +319,6 @@ SQLite 與 Storage Bucket 不共用 Database Transaction，必須處理部分失
 | Layer | Technology |
 |---|---|
 | Game Flow Editor | React Flow |
-| 3D Preview | `<model-viewer>` |
 | State Management | React 原生狀態管理 |
 | HTTP Client | Native Fetch |
 | Responsive Layout | CSS Flexbox、Grid、Media Queries |

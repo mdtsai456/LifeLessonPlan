@@ -675,3 +675,108 @@ test('edits a SortArena configuration and saves it', async () => {
     },
   })
 })
+
+// PairVacuum
+
+const SIX_MODELS = {
+  status: 200,
+  body: {
+    items: [1, 2, 3, 4, 5, 6].map((id) => ({ id, name: `模型${id}`, created_by: 'Teacher001' })),
+    total: 6,
+    page: 1,
+    page_size: 50,
+  },
+}
+const vacuum = (extra: object = {}) => ({
+  id: 10,
+  student_id: 1,
+  game_type: 'pair_vacuum',
+  name: '配對吸塵',
+  revision: 1,
+  opening_dialogue: [],
+  ending_dialogue: [],
+  settings: { pair_material_ids: [1, 2, 3], distractor_material_ids: [4, 5, 6] },
+  ...extra,
+})
+
+async function addTo(group: string, model: string) {
+  fireEvent.click(screen.getByRole('button', { name: `加入${group}模型` }))
+  const dialog = await screen.findByRole('dialog', { name: '選擇模型素材' })
+  fireEvent.click(await within(dialog).findByRole('button', { name: model }))
+}
+
+test('creates a PairVacuum configuration from pair and distractor models', async () => {
+  const { routes, calls } = start('/students/1/configurations/new?game=pair_vacuum', {
+    'GET /api/tags': TAGS,
+    'GET /api/materials?page=1&type=model': SIX_MODELS,
+    'GET /api/students': STUDENTS,
+    'GET /api/students/1/configurations': listOf(),
+  })
+  expect(screen.getByRole('heading', { name: '新增 PairVacuum 配置' })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '配對吸塵' } })
+
+  for (const id of [1, 2]) await addTo('配對', `模型${id}`)
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(screen.getByRole('alert').textContent).toBe('配對至少要 3 組')
+  await addTo('配對', '模型3')
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(screen.getByRole('alert').textContent).toBe('干擾物至少要 3 個')
+
+  // A pair model cannot also be a distractor.
+  fireEvent.click(screen.getByRole('button', { name: '加入干擾模型' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(
+    ((await within(dialog).findByRole('button', { name: '模型1（已選用）' })) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true)
+  fireEvent.click(within(dialog).getByRole('button', { name: '模型4' }))
+  for (const id of [5, 6]) await addTo('干擾', `模型${id}`)
+  expect(screen.getByText(/遊戲中會有 9 個物件/)).toBeTruthy()
+
+  routes['POST /api/students/1/configurations'] = { status: 201, body: vacuum() }
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(await screen.findByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
+  expect(sent(calls, 'POST')[0].body).toEqual({
+    game_type: 'pair_vacuum',
+    name: '配對吸塵',
+    opening_dialogue: [],
+    ending_dialogue: [],
+    settings: vacuum().settings,
+  })
+})
+
+test('edits a PairVacuum configuration: no more than nine of each', async () => {
+  const { routes, calls } = start('/configurations/10', {
+    'GET /api/configurations/10': {
+      status: 200,
+      body: vacuum({
+        settings: {
+          pair_material_ids: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          distractor_material_ids: [10, 11, 12, 13],
+        },
+      }),
+    },
+  })
+  expect(await screen.findByRole('heading', { name: '編輯 PairVacuum 配置' })).toBeTruthy()
+  expect((screen.getByRole('button', { name: '加入配對模型' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  )
+  expect(screen.getByText(/遊戲中會有 22 個物件/)).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '移除配對素材 9' }))
+  fireEvent.click(screen.getByRole('button', { name: '移除干擾素材 13' }))
+
+  routes['PUT /api/configurations/10'] = { status: 200, body: vacuum({ revision: 2 }) }
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect((await screen.findByRole('status')).textContent).toBe('已儲存')
+  expect(sent(calls, 'PUT')[0].body).toEqual({
+    name: '配對吸塵',
+    opening_dialogue: [],
+    ending_dialogue: [],
+    revision: 1,
+    settings: {
+      pair_material_ids: [1, 2, 3, 4, 5, 6, 7, 8],
+      distractor_material_ids: [10, 11, 12],
+    },
+  })
+})

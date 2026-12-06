@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pair-vacuum.schema.json",
+  "title": "PairVacuum settings",
+  "description": "schema_version 1。物件總數等於配對組數 × 2 加干擾物數量。伺服器另外檢查：配對與干擾的模型互不相同、皆為 model 類型、皆為共用或屬於該老師。",
+  "type": "object",
+  "required": [
+    "pair_material_ids",
+    "distractor_material_ids"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pair_material_ids": {
+      "description": "每組正確配對使用的模型，遊戲中各出現兩個。",
+      "$ref": "#/$defs/models"
+    },
+    "distractor_material_ids": {
+      "description": "干擾物使用的模型，遊戲中各出現一個。",
+      "$ref": "#/$defs/models"
+    }
+  },
+  "$defs": {
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "minItems": 3,
+      "maxItems": 9,
+      "uniqueItems": true
+    }
+  }
+}

@@ -7,6 +7,7 @@ import { newQuestion, ParkourFields } from './decision-parkour.tsx'
 import type { Question, Slot } from './decision-parkour.tsx'
 import { ArenaFields, newCategory } from './sort-arena.tsx'
 import type { Category } from './sort-arena.tsx'
+import { VacuumFields, vacuumProblem } from './pair-vacuum.tsx'
 
 type Student = { id: number; code: string; display_name: string }
 type Summary = {
@@ -16,7 +17,7 @@ type Summary = {
   revision: number
 }
 type MemoryMatch = {
-  memory_seconds: number
+  memory_seconds?: number
   pair_material_ids: number[]
   distractor_material_ids: number[]
 }
@@ -49,6 +50,7 @@ const GAME_NAMES: Record<string, string> = {
   memory_match: 'MemoryMatch 記憶翻牌',
   decision_parkour: 'DecisionParkour 決策跑酷',
   sort_arena: 'SortArena 分類競技場',
+  pair_vacuum: 'PairVacuum 配對吸塵',
 }
 const MAX_LINES = 20
 const MAX_LINE_LENGTH = 200
@@ -114,6 +116,9 @@ export function ConfigurationsPage() {
         </Link>
         <Link to={`/students/${studentId}/configurations/new?game=sort_arena`}>
           新增 SortArena 配置
+        </Link>
+        <Link to={`/students/${studentId}/configurations/new?game=pair_vacuum`}>
+          新增 PairVacuum 配置
         </Link>
       </p>
       {!items ? (
@@ -383,6 +388,9 @@ export function ConfigurationEditor() {
   const [gameType, setGameType] = useState(asked in GAME_NAMES ? asked : 'memory_match')
   const parkour = gameType === 'decision_parkour'
   const arena = gameType === 'sort_arena'
+  const vacuum = gameType === 'pair_vacuum'
+  const [vacuumPairs, setVacuumPairs] = useState<number[]>([])
+  const [vacuumDistractors, setVacuumDistractors] = useState<number[]>([])
   const [categories, setCategories] = useState<Category[]>(() => [
     newCategory(),
     newCategory(),
@@ -431,6 +439,11 @@ export function ConfigurationEditor() {
           newQuestion([question.correct_material_id, ...question.distractor_material_ids]),
         ),
       )
+    } else if (configuration.game_type === 'pair_vacuum') {
+      // Told apart by the game's name because its settings have MemoryMatch's two lists.
+      setGameType('pair_vacuum')
+      setVacuumPairs(settings.pair_material_ids)
+      setVacuumDistractors(settings.distractor_material_ids)
     } else {
       setSeconds(String(settings.memory_seconds))
       setPairs(settings.pair_material_ids)
@@ -453,27 +466,29 @@ export function ConfigurationEditor() {
     name,
     opening_dialogue: opening,
     ending_dialogue: ending,
-    settings: arena
-      ? {
-          categories: categories.map((category) => ({
-            name: category.name,
-            material_ids: category.materials,
-          })),
-        }
-      : parkour
+    settings: vacuum
+      ? { pair_material_ids: vacuumPairs, distractor_material_ids: vacuumDistractors }
+      : arena
         ? {
-            theme,
-            speed: Number(speed),
-            questions: questions.map(({ materials }) => ({
-              correct_material_id: materials[0],
-              distractor_material_ids: materials.slice(1),
+            categories: categories.map((category) => ({
+              name: category.name,
+              material_ids: category.materials,
             })),
           }
-        : {
-            memory_seconds: Number(seconds),
-            pair_material_ids: pairs,
-            distractor_material_ids: distractors,
-          },
+        : parkour
+          ? {
+              theme,
+              speed: Number(speed),
+              questions: questions.map(({ materials }) => ({
+                correct_material_id: materials[0],
+                distractor_material_ids: materials.slice(1),
+              })),
+            }
+          : {
+              memory_seconds: Number(seconds),
+              pair_material_ids: pairs,
+              distractor_material_ids: distractors,
+            },
   })
 
   async function run(action: () => Promise<void>) {
@@ -503,6 +518,10 @@ export function ConfigurationEditor() {
 
   function save(event: FormEvent) {
     event.preventDefault()
+    if (vacuum && vacuumProblem(vacuumPairs, vacuumDistractors)) {
+      setError(vacuumProblem(vacuumPairs, vacuumDistractors))
+      return
+    }
     if (arena && categories.some((category) => category.materials.length === 0)) {
       setError('每個分類至少要有一個模型')
       return
@@ -511,7 +530,7 @@ export function ConfigurationEditor() {
       setError('每一題的三個模型都要選好才能儲存')
       return
     }
-    if (!parkour && !arena && [...pairs, ...distractors].includes(null)) {
+    if (!parkour && !arena && !vacuum && [...pairs, ...distractors].includes(null)) {
       setError('六張圖片都要選好才能儲存')
       return
     }
@@ -541,6 +560,11 @@ export function ConfigurationEditor() {
     if (!picking) return
     const { group, index: slot } = picking
     setPicking(null)
+    if (vacuum) {
+      if (group === 'pairs') setVacuumPairs([...vacuumPairs, id])
+      else setVacuumDistractors([...vacuumDistractors, id])
+      return
+    }
     if (arena) {
       setCategories(
         categories.map((category, at) =>
@@ -572,13 +596,15 @@ export function ConfigurationEditor() {
   // What the open picker may not offer: the other materials that must differ from this one.
   const pickingFrom = !picking
     ? []
-    : arena
-      ? categories.flatMap((category) => category.materials)
-      : typeof picking.group === 'number'
-        ? questions[picking.group].materials
-        : [...pairs, ...distractors]
+    : vacuum
+      ? [...vacuumPairs, ...vacuumDistractors]
+      : arena
+        ? categories.flatMap((category) => category.materials)
+        : typeof picking.group === 'number'
+          ? questions[picking.group].materials
+          : [...pairs, ...distractors]
   const current =
-    !picking || arena
+    !picking || arena || vacuum
       ? null
       : typeof picking.group === 'number'
         ? questions[picking.group].materials[picking.index]
@@ -603,7 +629,15 @@ export function ConfigurationEditor() {
             required
           />
         </label>
-        {arena ? (
+        {vacuum ? (
+          <VacuumFields
+            pairs={vacuumPairs}
+            distractors={vacuumDistractors}
+            onPairs={setVacuumPairs}
+            onDistractors={setVacuumDistractors}
+            onAdd={(group) => setPicking({ group, index: 0 })}
+          />
+        ) : arena ? (
           <ArenaFields
             categories={categories}
             onChange={setCategories}
@@ -657,7 +691,7 @@ export function ConfigurationEditor() {
 
       {picking && (
         <MaterialPicker
-          type={parkour || arena ? 'model' : 'image'}
+          type={gameType === 'memory_match' ? 'image' : 'model'}
           taken={taken}
           onPick={pick}
           onClose={() => setPicking(null)}

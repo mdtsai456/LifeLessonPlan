@@ -1024,9 +1024,9 @@ components:
         created_at: { type: string, format: date-time }
 
     GameType:
-      description: 其餘兩款遊戲於各自的階段加入。
+      description: MarketShopping 於它自己的階段加入。
       type: string
-      enum: [memory_match, decision_parkour, sort_arena]
+      enum: [memory_match, decision_parkour, sort_arena, pair_vacuum]
 
     Dialogue:
       description: 依序播放的句子。空陣列表示跳過。
@@ -1046,6 +1046,7 @@ components:
             - $ref: "schemas/memory-match.schema.json"
             - $ref: "schemas/decision-parkour.schema.json"
             - $ref: "schemas/sort-arena.schema.json"
+            - $ref: "schemas/pair-vacuum.schema.json"
 
     ConfigurationSummary:
       type: object
@@ -1141,6 +1142,7 @@ components:
             - $ref: "schemas/memory-match.schema.json"
             - $ref: "schemas/decision-parkour.schema.json"
             - $ref: "schemas/sort-arena.schema.json"
+            - $ref: "schemas/pair-vacuum.schema.json"
         materials:
           description: "`settings` 引用的每個素材，每個只列一次。"
           type: array

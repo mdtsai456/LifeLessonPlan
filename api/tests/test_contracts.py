@@ -30,7 +30,9 @@ def test_openapi_file_is_valid() -> None:
     validate(spec, base_uri=base_uri)
 
 
-@pytest.mark.parametrize("name", ["memory-match", "decision-parkour", "sort-arena", "game-flow"])
+@pytest.mark.parametrize(
+    "name", ["memory-match", "decision-parkour", "sort-arena", "pair-vacuum", "game-flow"]
+)
 def test_schema_accepts_valid_example_and_rejects_invalid_one(name: str) -> None:
     schema = validator(name)
     schema.validate(load(SCHEMAS / "examples" / f"{name}.valid.json"))
@@ -73,6 +75,15 @@ def test_unity_sort_arena_example_matches_the_schema() -> None:
     settings = example["settings"]
     validator("sort-arena").validate(settings)
     used = {m for category in settings["categories"] for m in category["material_ids"]}
+    assert {m["material_id"] for m in example["materials"]} == used
+    assert {m["type"] for m in example["materials"]} == {"model"}
+
+
+def test_unity_pair_vacuum_example_matches_the_schema() -> None:
+    example = load(DOCS / "examples" / "unity-game-configuration-pair-vacuum.json")
+    settings = example["settings"]
+    validator("pair-vacuum").validate(settings)
+    used = set(settings["pair_material_ids"]) | set(settings["distractor_material_ids"])
     assert {m["material_id"] for m in example["materials"]} == used
     assert {m["type"] for m in example["materials"]} == {"model"}
 

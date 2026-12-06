@@ -28,6 +28,12 @@ min_goals = 3
 max_goals = 5
 max_models_per_goal = 3       # 模型總數不得超過球門數量乘以這個數
 
+[pair_vacuum]
+min_pairs = 3
+max_pairs = 9
+min_distractors = 3
+max_distractors = 9
+
 [images]
 max_upload_bytes = 10485760   # 10 MB
 max_long_edge = 2048          # 像素，超過時縮小

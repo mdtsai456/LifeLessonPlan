@@ -6,8 +6,8 @@ on:
     branches: [main]
 
 env:
-  # 前後端 Line Coverage 的最低百分比。0 表示只回報不強制；第 5 號 Issue 改為 80。
-  COVERAGE_MIN: 0
+  # 前後端 Line Coverage 的最低百分比。
+  COVERAGE_MIN: 80
 
 jobs:
   web:

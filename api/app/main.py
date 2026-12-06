@@ -1,13 +1,38 @@
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
+from sqlalchemy import Engine
+
+from app import auth, db
+from app.errors import ApiError, error_response, handle_api_error, handle_validation_error
 
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 
 
-def create_app(web_dist: Path = WEB_DIST) -> FastAPI:
+def create_app(web_dist: Path = WEB_DIST, engine: Engine | None = None) -> FastAPI:
     app = FastAPI(title="LifeLessonPlan")
+    app.state.engine = engine or db.make_engine()
+    app.add_exception_handler(ApiError, handle_api_error)
+    app.add_exception_handler(RequestValidationError, handle_validation_error)
+
+    @app.middleware("http")
+    async def require_csrf_header(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # A cross-site form cannot set a custom header, so its presence shows
+        # the request came from our own frontend.
+        if (
+            request.url.path.startswith("/api/")
+            and request.method not in ("GET", "HEAD", "OPTIONS")
+            and request.headers.get("X-CSRF-Protection") != "1"
+        ):
+            return error_response(403, "csrf_header_missing", "缺少 X-CSRF-Protection 標頭")
+        return await call_next(request)
+
+    app.include_router(auth.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

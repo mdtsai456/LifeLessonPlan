@@ -28,6 +28,17 @@ uv run pytest                     # 測試
 
 健康檢查端點是 `GET /api/health`。
 
+## 老師帳號
+
+在 `api/` 執行。資料庫位置由環境變數 `DATABASE_PATH` 決定。
+
+```bash
+uv run alembic upgrade head                                          # 建立或更新資料表
+uv run python -m app.accounts create --mode same                     # Teacher001–100，密碼等於帳號（僅限上線前）
+uv run python -m app.accounts create --mode random --out teachers.csv  # 隨機密碼，只輸出這一次
+uv run python -m app.accounts reset Teacher005                       # 重設密碼、解除鎖定並登出該帳號
+```
+
 ## 部署
 
 Railway 依 `railway.json` 用 `Dockerfile` 建置：先建置前端，再啟動 FastAPI；啟動前執行 `alembic upgrade head`。健康檢查為 `GET /api/health`。環境變數名稱見 `.env.example`。

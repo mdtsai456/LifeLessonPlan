@@ -517,6 +517,7 @@ export function MaterialsPage() {
                   loading="lazy"
                 />
                 <strong>{material.name}</strong>
+                {material.type === 'model' && <span className="badge">3D 模型</span>}
                 <small>
                   {tagName(material.tag_id)}・{material.created_by}
                   {material.is_private && '・只有我能用'}

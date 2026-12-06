@@ -267,7 +267,9 @@ test('a refusal from the server is shown', async () => {
 
 const generation = (id: number, status: string, extra: object = {}) => ({
   id,
+  prompt: '紅蘋果',
   source_material_id: 1,
+  has_image: false,
   status,
   error: '',
   size_bytes: 0,
@@ -283,16 +285,19 @@ test('generates a model from a picture, follows it, and confirms it with a name'
   )
   await screen.findByText('蘋果')
   // Only pictures can be turned into models.
-  expect(screen.getAllByRole('button', { name: '生成 3D 模型' })).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: '用這張圖生成模型' })).toHaveLength(1)
   expect(screen.queryByRole('region', { name: '待確認的生成結果' })).toBeNull()
 
   routes['POST /api/generations'] = { status: 201, body: generation(9, 'running') }
   routes['GET /api/generations'] = generationsOf(generation(9, 'running'))
-  fireEvent.click(screen.getByRole('button', { name: '生成 3D 模型' }))
+  fireEvent.click(screen.getByRole('button', { name: '用這張圖生成模型' }))
+  expect(screen.getByText('用圖片「蘋果」生成模型。')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('描述要生成的物品'), { target: { value: '紅蘋果' } })
+  fireEvent.click(screen.getByRole('button', { name: '開始生成' }))
   const pending = within(await screen.findByRole('region', { name: '待確認的生成結果' }))
   expect(pending.getByText('生成中…')).toBeInTheDocument()
   const post = calls.find((call) => call.method === 'POST')
-  expect(post?.body).toEqual({ source_material_id: 1, tag_id: 2 })
+  expect(post?.body).toEqual({ prompt: '紅蘋果', source_material_id: 1, tag_id: 2 })
   expect(post?.headers['Idempotency-Key']).toBeTruthy()
 
   routes['GET /api/generations'] = generationsOf(
@@ -307,6 +312,8 @@ test('generates a model from a picture, follows it, and confirms it with a name'
 
   routes['POST /api/generations/9/confirm'] = { status: 201, body: material(3, '蘋果模型') }
   routes['GET /api/generations'] = generationsOf()
+  // The description is offered as the name.
+  expect(pending.getByLabelText('模型名稱')).toHaveValue('紅蘋果')
   fireEvent.change(pending.getByLabelText('模型名稱'), { target: { value: '蘋果模型' } })
   fireEvent.click(pending.getByRole('button', { name: '確認加入素材庫' }))
   await waitFor(() => expect(screen.queryByRole('region', { name: '待確認的生成結果' })).toBeNull())
@@ -328,4 +335,32 @@ test('a failed generation shows why and can be removed', async () => {
   fireEvent.click(pending.getByRole('button', { name: '取消' }))
   await waitFor(() => expect(screen.queryByRole('region', { name: '待確認的生成結果' })).toBeNull())
   expect(paths(calls)).toContain('DELETE /api/generations/4')
+})
+
+test('generates from a description alone: the picture is reviewed before the model', async () => {
+  const { routes, calls } = start()
+  await screen.findByText('文具（0 個素材）')
+  routes['POST /api/generations'] = { status: 201, body: generation(7, 'running') }
+  const fromText = { source_material_id: null }
+  routes['GET /api/generations'] = generationsOf(
+    generation(7, 'review', { ...fromText, has_image: true }),
+  )
+
+  fireEvent.change(screen.getByLabelText('描述要生成的物品'), { target: { value: '紅蘋果' } })
+  fireEvent.change(screen.getByLabelText('模型的 Tag'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: '開始生成' }))
+  const pending = within(await screen.findByRole('region', { name: '待確認的生成結果' }))
+  expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+    prompt: '紅蘋果',
+    source_material_id: null,
+    tag_id: 2,
+  })
+  expect(pending.getByAltText('生成的圖片')).toHaveAttribute('src', '/api/generations/7/image')
+  expect(screen.getByLabelText('描述要生成的物品')).toHaveValue('')
+
+  routes['POST /api/generations/7/model'] = { status: 204 }
+  routes['GET /api/generations'] = generationsOf(generation(7, 'running', fromText))
+  fireEvent.click(pending.getByRole('button', { name: '用這張圖生成模型' }))
+  expect(await pending.findByText('生成中…')).toBeInTheDocument()
+  expect(paths(calls)).toContain('POST /api/generations/7/model')
 })

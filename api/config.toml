@@ -35,6 +35,12 @@ max_texture_long_edge = 1024  # 像素，暫定
 # 各級可用環境變數 IMAGE_TO_MODEL_CHEAPEST_MODEL、_CHEAPER_MODEL、_CHEAP_MODEL 覆蓋。
 image_to_model_models = ["fal-ai/trellis", "fal-ai/trellis-2", ""]
 texture_size = 1024           # 送給生成服務的貼圖尺寸
+# 沒有選圖片時，先用這個模型由文字生成一張圖片。可用環境變數 TEXT_TO_IMAGE_CHEAPEST_MODEL 覆蓋。
+text_to_image_model = "fal-ai/z-image/turbo"
+image_size = "square_hd"      # 生成圖片的尺寸，1024 × 1024
+# 老師輸入的文字放進 {prompt}。其餘是為了讓圖片適合轉成模型。
+image_prompt = "{prompt}，單一物品，完整入鏡，置中，純白背景，沒有文字"
+prompt_max_length = 200       # 老師輸入的描述文字
 poll_seconds = 5              # 多久向生成服務查一次進度
 unsent_minutes = 2            # 請求送出後這麼久還沒有回條，就算失敗；不會重送
 timeout_minutes = 20          # 超過這麼久沒有結果就算失敗；不會重送

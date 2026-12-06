@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import Engine
 
 from app import generations, glb
-from app.fal import GenerationFailed, Submitted, model_url
+from app.fal import IMAGE_KEY, MODEL_KEY, GenerationFailed, Submitted, image_url, model_url
 from app.storage import FolderStorage
 from tests.conftest import API, Clock
 from tests.test_materials import png, stored_files, upload
@@ -39,6 +39,8 @@ class FakeGenerator:
 
     def __init__(self) -> None:
         self.available = ["cheapest", "cheaper"]
+        self.for_pictures = "painter"
+        self.keys: list[str] = []
         self.submitted: list[tuple[str, dict[str, Any]]] = []
         self.files: dict[str, bytes] = {}
         self.refuse = False
@@ -46,9 +48,13 @@ class FakeGenerator:
     def models(self) -> list[str]:
         return self.available
 
-    def submit(self, model: str, arguments: dict[str, Any]) -> Submitted:
+    def image_model(self) -> str:
+        return self.for_pictures
+
+    def submit(self, key: str, model: str, arguments: dict[str, Any]) -> Submitted:
         if self.refuse:
             raise GenerationFailed("provider answered 500")
+        self.keys.append(key)
         self.submitted.append((model, arguments))
         number = len(self.submitted)
         return Submitted(f"status/{number}", f"result/{number}")
@@ -57,14 +63,16 @@ class FakeGenerator:
         """The latest request now has this file as its result."""
         self.files[f"result/{len(self.submitted)}"] = data
 
-    def finished(self, status_url: str) -> bool:
+    def finished(self, key: str, status_url: str) -> bool:
         return status_url.replace("status", "result") in self.files
 
-    def result(self, response_url: str) -> dict[str, Any]:
+    def result(self, key: str, response_url: str) -> dict[str, Any]:
+        if key == IMAGE_KEY:
+            return {"images": [{"url": f"{response_url}.png"}], "seed": 1}
         return {"model_mesh": {"url": f"{response_url}.glb"}, "timings": {}}
 
     def download(self, url: str, max_bytes: int) -> bytes:
-        return self.files[url.removesuffix(".glb")]
+        return self.files[url.rsplit(".", 1)[0]]
 
 
 @pytest.fixture
@@ -111,10 +119,16 @@ def picture(teacher: TestClient) -> int:
     return material_id
 
 
-def start(client: TestClient, source: int, key: str | None = None, tag_id: int = 1) -> Response:
+def start(
+    client: TestClient,
+    source: int | None,
+    key: str | None = None,
+    tag_id: int = 1,
+    prompt: str = "紅蘋果",
+) -> Response:
     response: Response = client.post(
         "/api/generations",
-        json={"source_material_id": source, "tag_id": tag_id},
+        json={"prompt": prompt, "source_material_id": source, "tag_id": tag_id},
         headers={"Idempotency-Key": key or str(uuid4())},
     )
     return response
@@ -141,7 +155,8 @@ def test_a_model_is_generated_previewed_and_confirmed_into_the_library(
     generation = response.json()
     assert generation["status"] == "running"
     model, arguments = generator.submitted[0]
-    assert model == "cheapest"
+    assert model == "cheapest" and generator.keys == [MODEL_KEY]
+    assert (generation["prompt"], generation["has_image"]) == ("紅蘋果", False)
     assert arguments["image_url"].startswith("file://") and arguments["texture_size"] == 1024
 
     poll(engine, storage, generator)
@@ -418,6 +433,14 @@ def test_the_real_client_reads_its_settings_from_the_environment(
     monkeypatch.setenv("IMAGE_TO_MODEL_CHEAP_MODEL", "third/model")
     assert Fal().models() == ["another/model", "fal-ai/trellis-2", "third/model"]
 
+    monkeypatch.delenv("FAL_IMAGE_API_KEY", raising=False)
+    monkeypatch.delenv("TEXT_TO_IMAGE_CHEAPEST_MODEL", raising=False)
+    assert Fal().image_model() == ""
+    monkeypatch.setenv("FAL_IMAGE_API_KEY", "not-a-real-key")
+    assert Fal().image_model() == "fal-ai/z-image/turbo"
+    monkeypatch.setenv("TEXT_TO_IMAGE_CHEAPEST_MODEL", "another/painter")
+    assert Fal().image_model() == "another/painter"
+
 
 def test_the_model_file_is_found_under_any_field_name() -> None:
     assert model_url({"model_glb": {"url": "https://x/a.glb?token=1"}, "seed": 3}) == (
@@ -425,3 +448,96 @@ def test_the_model_file_is_found_under_any_field_name() -> None:
     )
     with pytest.raises(GenerationFailed):
         model_url({"image": {"url": "https://x/a.png"}})
+    assert image_url({"images": [{"url": "https://x/a.png"}]}) == "https://x/a.png"
+    with pytest.raises(GenerationFailed):
+        image_url({"images": []})
+
+
+def test_from_text_alone_a_picture_is_generated_reviewed_and_turned_into_a_model(
+    teacher: TestClient, engine: Engine, storage: FolderStorage, generator: FakeGenerator
+) -> None:
+    response = start(teacher, None, tag_id=2, prompt=" 紅蘋果 ")
+    assert response.status_code == 201
+    generation = response.json()
+    assert (generation["prompt"], generation["source_material_id"]) == ("紅蘋果", None)
+    model, arguments = generator.submitted[0]
+    assert (model, generator.keys) == ("painter", [IMAGE_KEY])
+    assert arguments["prompt"].startswith("紅蘋果，") and "純白背景" in arguments["prompt"]
+    path = f"/api/generations/{generation['id']}"
+    assert teacher.get(f"{path}/image").status_code == 404
+    assert teacher.post(f"{path}/model").status_code == 409
+
+    generator.finish(png())
+    poll(engine, storage, generator)
+    waiting = pending(teacher)[0]
+    assert (waiting["status"], waiting["has_image"]) == ("review", True)
+    picture = teacher.get(f"{path}/image")
+    assert picture.status_code == 200 and picture.headers["content-type"].startswith("image/")
+    assert teacher.post(f"{path}/confirm", json={"name": "蘋果"}).status_code == 409
+    # Nothing more is asked of the provider until the teacher has looked at the picture.
+    poll(engine, storage, generator)
+    assert len(generator.submitted) == 1
+
+    assert teacher.post(f"{path}/model").status_code == 204
+    assert teacher.post(f"{path}/model").status_code == 409
+    model, arguments = generator.submitted[1]
+    assert (model, generator.keys[1], len(generator.submitted)) == ("cheapest", MODEL_KEY, 2)
+    assert arguments["image_url"].startswith("file://") and "generated/" in arguments["image_url"]
+    assert pending(teacher)[0]["status"] == "running"
+
+    data = glb_file()
+    generator.finish(data)
+    poll(engine, storage, generator)
+    assert pending(teacher)[0]["status"] == "ready"
+    confirmed = teacher.post(f"{path}/confirm", json={"name": "蘋果模型"})
+    assert confirmed.status_code == 201
+    material = confirmed.json()
+    assert (material["type"], material["tag_id"]) == ("model", 2)
+    thumbnail = teacher.get(f"/api/materials/{material['id']}/thumbnail")
+    assert thumbnail.status_code == 200
+    assert max(Image.open(io.BytesIO(thumbnail.content)).size) <= 256
+    # The picture was only for this generation: it is not in the library and not left behind.
+    assert teacher.get("/api/materials?type=image").json()["total"] == 0
+    assert sorted(path.parent.name for path in stored_files(storage)) == ["materials", "thumbnails"]
+
+
+def test_a_description_is_always_required(teacher: TestClient, picture: int) -> None:
+    assert start(teacher, picture, prompt="  ").status_code == 422
+    assert start(teacher, None, prompt="字" * 201).status_code == 422
+    missing = teacher.post(
+        "/api/generations",
+        json={"source_material_id": picture, "tag_id": 1},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert missing.status_code == 422
+    assert pending(teacher) == []
+
+
+def test_without_a_key_for_pictures_only_text_alone_is_unavailable(
+    teacher: TestClient, picture: int, generator: FakeGenerator
+) -> None:
+    generator.for_pictures = ""
+    assert start(teacher, None).json()["code"] == "generation_unavailable"
+    assert start(teacher, picture).status_code == 201
+
+
+def test_a_result_that_is_not_a_picture_fails_the_generation(
+    teacher: TestClient, engine: Engine, storage: FolderStorage, generator: FakeGenerator
+) -> None:
+    start(teacher, None)
+    generator.finish(b"not a picture")
+    poll(engine, storage, generator)
+    assert pending(teacher)[0]["status"] == "failed"
+    assert stored_files(storage) == []
+
+
+def test_discarding_a_generated_picture_removes_its_file(
+    teacher: TestClient, engine: Engine, storage: FolderStorage, generator: FakeGenerator
+) -> None:
+    generation = start(teacher, None).json()
+    generator.finish(png())
+    poll(engine, storage, generator)
+    assert len(stored_files(storage)) == 1
+    assert teacher.delete(f"/api/generations/{generation['id']}").status_code == 204
+    assert stored_files(storage) == []
+    assert len(generator.submitted) == 1

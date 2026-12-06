@@ -122,14 +122,20 @@ class Generation(Base):
 
     __tablename__ = "generations"
     __table_args__ = (
-        CheckConstraint("status IN ('running', 'ready', 'failed')", name="generation_status"),
+        CheckConstraint(
+            "status IN ('running', 'review', 'ready', 'failed')", name="generation_status"
+        ),
         {"sqlite_autoincrement": True},
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     teacher_id: Mapped[int] = mapped_column(ForeignKey("teachers.id"), index=True)
     tag_id: Mapped[int] = mapped_column(ForeignKey("tags.id"))
-    source_material_id: Mapped[int] = mapped_column(ForeignKey("materials.id"))
+    prompt: Mapped[str] = mapped_column(String)
+    # The picture the model is made from: one from the library, or else one generated from
+    # the prompt and kept under image_key once it exists.
+    source_material_id: Mapped[int | None] = mapped_column(ForeignKey("materials.id"))
+    image_key: Mapped[str] = mapped_column(String, default="", server_default="")
     status: Mapped[str] = mapped_column(String)
     tier: Mapped[int] = mapped_column(default=0, server_default="0")
     # Empty until the provider has accepted the request.

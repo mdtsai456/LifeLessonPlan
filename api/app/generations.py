@@ -134,6 +134,7 @@ def send(engine: Engine, storage: Storage, generator: Generator, generation_id: 
             arguments = {
                 "image_url": storage.url(picture, SETTINGS["source_url_seconds"]),
                 "texture_size": SETTINGS["texture_size"],
+                "mesh_simplify": SETTINGS["mesh_simplify"],
             }
     try:
         submitted = generator.submit(key, model, arguments)

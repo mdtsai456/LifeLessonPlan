@@ -33,8 +33,10 @@ max_texture_long_edge = 1024  # 像素，暫定
 [generation]
 # 圖片轉模型用的模型，由便宜到貴；結果不合素材規格時改用下一個。空字串表示沒有這一級。
 # 各級可用環境變數 IMAGE_TO_MODEL_CHEAPEST_MODEL、_CHEAPER_MODEL、_CHEAP_MODEL 覆蓋。
-image_to_model_models = ["fal-ai/trellis", "fal-ai/trellis-2", ""]
+# 實測：fal-ai/trellis 預設減面時一顆蘋果是 23,602 個三角面；fal-ai/trellis-2 是 460,232 個，不能用。
+image_to_model_models = ["fal-ai/trellis", "", ""]
 texture_size = 1024           # 送給生成服務的貼圖尺寸
+mesh_simplify = 0.98          # 請生成服務減掉多少比例的面，0.9 到 0.98；服務的預設是 0.95
 # 沒有選圖片時，先用這個模型由文字生成一張圖片。可用環境變數 TEXT_TO_IMAGE_CHEAPEST_MODEL 覆蓋。
 text_to_image_model = "fal-ai/z-image/turbo"
 image_size = "square_hd"      # 生成圖片的尺寸，1024 × 1024

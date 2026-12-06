@@ -158,6 +158,7 @@ def test_a_model_is_generated_previewed_and_confirmed_into_the_library(
     assert model == "cheapest" and generator.keys == [MODEL_KEY]
     assert (generation["prompt"], generation["has_image"]) == ("紅蘋果", False)
     assert arguments["image_url"].startswith("file://") and arguments["texture_size"] == 1024
+    assert arguments["mesh_simplify"] == 0.98
 
     poll(engine, storage, generator)
     assert pending(teacher)[0]["status"] == "running"
@@ -428,10 +429,10 @@ def test_the_real_client_reads_its_settings_from_the_environment(
         monkeypatch.delenv(name, raising=False)
     assert Fal().models() == []
     monkeypatch.setenv("FAL_MODEL_API_KEY", "not-a-real-key")
-    assert Fal().models() == ["fal-ai/trellis", "fal-ai/trellis-2"]
+    assert Fal().models() == ["fal-ai/trellis"]
     monkeypatch.setenv("IMAGE_TO_MODEL_CHEAPEST_MODEL", "another/model")
     monkeypatch.setenv("IMAGE_TO_MODEL_CHEAP_MODEL", "third/model")
-    assert Fal().models() == ["another/model", "fal-ai/trellis-2", "third/model"]
+    assert Fal().models() == ["another/model", "third/model"]
 
     monkeypatch.delenv("FAL_IMAGE_API_KEY", raising=False)
     monkeypatch.delenv("TEXT_TO_IMAGE_CHEAPEST_MODEL", raising=False)

@@ -8,6 +8,15 @@ import type { Question, Slot } from './decision-parkour.tsx'
 import { ArenaFields, newCategory } from './sort-arena.tsx'
 import type { Category } from './sort-arena.tsx'
 import { VacuumFields, vacuumProblem } from './pair-vacuum.tsx'
+import {
+  MarketFields,
+  marketFrom,
+  marketProblem,
+  marketSettings,
+  newMarket,
+  placed,
+} from './market-shopping.tsx'
+import type { MarketSettings } from './market-shopping.tsx'
 
 type Student = { id: number; code: string; display_name: string }
 type Summary = {
@@ -35,7 +44,7 @@ type Configuration = {
   revision: number
   opening_dialogue: string[]
   ending_dialogue: string[]
-  settings: MemoryMatch | DecisionParkour | SortArena
+  settings: MemoryMatch | DecisionParkour | SortArena | MarketSettings
 }
 type Material = { id: number; name: string; created_by: string }
 type MaterialPage = {
@@ -51,6 +60,7 @@ const GAME_NAMES: Record<string, string> = {
   decision_parkour: 'DecisionParkour 決策跑酷',
   sort_arena: 'SortArena 分類競技場',
   pair_vacuum: 'PairVacuum 配對吸塵',
+  market_shopping: 'MarketShopping 超市購物',
 }
 const MAX_LINES = 20
 const MAX_LINE_LENGTH = 200
@@ -119,6 +129,9 @@ export function ConfigurationsPage() {
         </Link>
         <Link to={`/students/${studentId}/configurations/new?game=pair_vacuum`}>
           新增 PairVacuum 配置
+        </Link>
+        <Link to={`/students/${studentId}/configurations/new?game=market_shopping`}>
+          新增 MarketShopping 配置
         </Link>
       </p>
       {!items ? (
@@ -223,6 +236,8 @@ function DialogueEditor(props: {
 
 function MaterialPicker(props: {
   type: 'image' | 'model'
+  /** When given, only materials with this Tag are offered. */
+  tag?: string
   taken: number[]
   onPick: (id: number) => void
   onClose: () => void
@@ -247,12 +262,14 @@ function MaterialPicker(props: {
       page: String(pageNumber),
       type: props.type,
     })
-    if (tagId) query.set('tag_id', tagId)
+    const only = props.tag ? tags.find((tag) => tag.name === props.tag)?.id : tagId
+    if (props.tag && !only) return // wait for the Tags to learn the id
+    if (only) query.set('tag_id', String(only))
     if (q) query.set('q', q)
     api<MaterialPage>(`/api/materials?${query}`).then(setPage, (caught) =>
       setError(messageOf(caught)),
     )
-  }, [pageNumber, tagId, q, props.type])
+  }, [pageNumber, tagId, q, props.type, props.tag, tags])
 
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
 
@@ -265,21 +282,25 @@ function MaterialPicker(props: {
     >
       <div className="card wide">
         <div className="row wrap">
-          <select
-            aria-label="依 Tag 篩選"
-            value={tagId}
-            onChange={(event) => {
-              setTagId(event.target.value)
-              setPageNumber(1)
-            }}
-          >
-            <option value="">全部 Tag</option>
-            {tags.map((tag) => (
-              <option key={tag.id} value={tag.id}>
-                {tag.name}
-              </option>
-            ))}
-          </select>
+          {props.tag ? (
+            <span>只顯示「{props.tag}」</span>
+          ) : (
+            <select
+              aria-label="依 Tag 篩選"
+              value={tagId}
+              onChange={(event) => {
+                setTagId(event.target.value)
+                setPageNumber(1)
+              }}
+            >
+              <option value="">全部 Tag</option>
+              {tags.map((tag) => (
+                <option key={tag.id} value={tag.id}>
+                  {tag.name}
+                </option>
+              ))}
+            </select>
+          )}
           <input
             aria-label="搜尋名稱"
             placeholder="搜尋名稱"
@@ -389,6 +410,8 @@ export function ConfigurationEditor() {
   const parkour = gameType === 'decision_parkour'
   const arena = gameType === 'sort_arena'
   const vacuum = gameType === 'pair_vacuum'
+  const shopping = gameType === 'market_shopping'
+  const [market, setMarket] = useState(newMarket)
   const [vacuumPairs, setVacuumPairs] = useState<number[]>([])
   const [vacuumDistractors, setVacuumDistractors] = useState<number[]>([])
   const [categories, setCategories] = useState<Category[]>(() => [
@@ -411,9 +434,12 @@ export function ConfigurationEditor() {
   const [ending, setEnding] = useState<string[]>([])
   const [revision, setRevision] = useState(0)
   // `group` is a question's position in DecisionParkour and a category's in SortArena.
+  // MarketShopping names the slot being filled, and the Tag it is limited to, instead.
   const [picking, setPicking] = useState<{
     group: 'pairs' | 'distractors' | number
     index: number
+    slot?: string
+    tag?: string
   } | null>(null)
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
@@ -425,7 +451,10 @@ export function ConfigurationEditor() {
     setStudentId(configuration.student_id)
     setName(configuration.name)
     const settings = configuration.settings
-    if ('categories' in settings) {
+    if ('slots' in settings) {
+      setGameType('market_shopping')
+      setMarket(marketFrom(settings))
+    } else if ('categories' in settings) {
       setGameType('sort_arena')
       setCategories(
         settings.categories.map((category) => newCategory(category.name, category.material_ids)),
@@ -466,29 +495,31 @@ export function ConfigurationEditor() {
     name,
     opening_dialogue: opening,
     ending_dialogue: ending,
-    settings: vacuum
-      ? { pair_material_ids: vacuumPairs, distractor_material_ids: vacuumDistractors }
-      : arena
-        ? {
-            categories: categories.map((category) => ({
-              name: category.name,
-              material_ids: category.materials,
-            })),
-          }
-        : parkour
+    settings: shopping
+      ? marketSettings(market)
+      : vacuum
+        ? { pair_material_ids: vacuumPairs, distractor_material_ids: vacuumDistractors }
+        : arena
           ? {
-              theme,
-              speed: Number(speed),
-              questions: questions.map(({ materials }) => ({
-                correct_material_id: materials[0],
-                distractor_material_ids: materials.slice(1),
+              categories: categories.map((category) => ({
+                name: category.name,
+                material_ids: category.materials,
               })),
             }
-          : {
-              memory_seconds: Number(seconds),
-              pair_material_ids: pairs,
-              distractor_material_ids: distractors,
-            },
+          : parkour
+            ? {
+                theme,
+                speed: Number(speed),
+                questions: questions.map(({ materials }) => ({
+                  correct_material_id: materials[0],
+                  distractor_material_ids: materials.slice(1),
+                })),
+              }
+            : {
+                memory_seconds: Number(seconds),
+                pair_material_ids: pairs,
+                distractor_material_ids: distractors,
+              },
   })
 
   async function run(action: () => Promise<void>) {
@@ -518,6 +549,10 @@ export function ConfigurationEditor() {
 
   function save(event: FormEvent) {
     event.preventDefault()
+    if (shopping && marketProblem(market)) {
+      setError(marketProblem(market))
+      return
+    }
     if (vacuum && vacuumProblem(vacuumPairs, vacuumDistractors)) {
       setError(vacuumProblem(vacuumPairs, vacuumDistractors))
       return
@@ -530,7 +565,7 @@ export function ConfigurationEditor() {
       setError('每一題的三個模型都要選好才能儲存')
       return
     }
-    if (!parkour && !arena && !vacuum && [...pairs, ...distractors].includes(null)) {
+    if (!parkour && !arena && !vacuum && !shopping && [...pairs, ...distractors].includes(null)) {
       setError('六張圖片都要選好才能儲存')
       return
     }
@@ -560,6 +595,10 @@ export function ConfigurationEditor() {
     if (!picking) return
     const { group, index: slot } = picking
     setPicking(null)
+    if (picking.slot) {
+      setMarket(placed(market, picking.slot, id))
+      return
+    }
     if (vacuum) {
       if (group === 'pairs') setVacuumPairs([...vacuumPairs, id])
       else setVacuumDistractors([...vacuumDistractors, id])
@@ -594,15 +633,16 @@ export function ConfigurationEditor() {
     return <main>{error ? <p role="alert">{error}</p> : <p className="loading">載入中…</p>}</main>
 
   // What the open picker may not offer: the other materials that must differ from this one.
-  const pickingFrom = !picking
-    ? []
-    : vacuum
-      ? [...vacuumPairs, ...vacuumDistractors]
-      : arena
-        ? categories.flatMap((category) => category.materials)
-        : typeof picking.group === 'number'
-          ? questions[picking.group].materials
-          : [...pairs, ...distractors]
+  const pickingFrom =
+    !picking || shopping // the same product may fill several slots
+      ? []
+      : vacuum
+        ? [...vacuumPairs, ...vacuumDistractors]
+        : arena
+          ? categories.flatMap((category) => category.materials)
+          : typeof picking.group === 'number'
+            ? questions[picking.group].materials
+            : [...pairs, ...distractors]
   const current =
     !picking || arena || vacuum
       ? null
@@ -629,7 +669,13 @@ export function ConfigurationEditor() {
             required
           />
         </label>
-        {vacuum ? (
+        {shopping ? (
+          <MarketFields
+            market={market}
+            onChange={setMarket}
+            onOpen={(slot, tag) => setPicking({ group: 0, index: 0, slot, tag })}
+          />
+        ) : vacuum ? (
           <VacuumFields
             pairs={vacuumPairs}
             distractors={vacuumDistractors}
@@ -692,6 +738,7 @@ export function ConfigurationEditor() {
       {picking && (
         <MaterialPicker
           type={gameType === 'memory_match' ? 'image' : 'model'}
+          tag={picking.tag}
           taken={taken}
           onPick={pick}
           onClose={() => setPicking(null)}

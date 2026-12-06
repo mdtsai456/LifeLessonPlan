@@ -298,9 +298,16 @@ class MarketShoppingSettings(Settings):
                 raise ApiError(
                     422, "validation_error", f"插槽 {slot.slot_id} 只能放「{only}」的商品"
                 )
+        on_display = {tag_of[slot.material_id] for slot in self.slots}
         for condition in self.conditions:
             if condition.tag_id is not None and condition.tag_id not in tag_names:
                 raise ApiError(422, "validation_error", f"沒有 Tag {condition.tag_id}")
+            if condition.tag_id is not None and condition.tag_id not in on_display:
+                raise ApiError(
+                    422,
+                    "validation_error",
+                    f"分類條件只能選用已上架商品的分類，沒有商品屬於「{tag_names[condition.tag_id]}」",
+                )
 
         prices = {price.material_id: price.price for price in self.prices}
         products = [

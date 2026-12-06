@@ -780,3 +780,160 @@ test('edits a PairVacuum configuration: no more than nine of each', async () => 
     },
   })
 })
+
+// MarketShopping
+
+const market = (settings: object = {}) => ({
+  id: 11,
+  student_id: 1,
+  game_type: 'market_shopping',
+  name: '買水果',
+  revision: 1,
+  opening_dialogue: [],
+  ending_dialogue: [],
+  settings: {
+    mode: 'order_list',
+    slots: [
+      { slot_id: 'shelf-1', material_id: 1, stock: 2 },
+      { slot_id: 'fruit_stand-1', material_id: 2, stock: 3 },
+    ],
+    prices: [],
+    order_list: [2, 1],
+    conditions: [],
+    ...settings,
+  },
+})
+
+async function put(slot: string, model: string) {
+  fireEvent.click(screen.getByRole('button', { name: `${slot}：空的` }))
+  const dialog = await screen.findByRole('dialog', { name: '選擇模型素材' })
+  fireEvent.click(await within(dialog).findByRole('button', { name: model }))
+}
+
+const save = () => fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+const alertText = () => screen.getByRole('alert').textContent
+
+test('creates a MarketShopping configuration with a list and conditions', async () => {
+  const { routes, calls } = start('/students/1/configurations/new?game=market_shopping', {
+    'GET /api/tags': TAGS,
+    'GET /api/materials?page=1&type=model': SIX_MODELS,
+    'GET /api/materials?page=1&type=model&tag_id=2': SIX_MODELS,
+    'GET /api/students': STUDENTS,
+    'GET /api/students/1/configurations': listOf(),
+  })
+  expect(screen.getByRole('heading', { name: '新增 MarketShopping 配置' })).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /：空的$/ })).toHaveLength(39)
+  fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '買水果' } })
+  save()
+  expect(alertText()).toBe('超市裡至少要放一個商品')
+
+  await put('普通貨架第 1 格', '模型1')
+  // The fruit stand only offers fruit, and the same product may fill a second slot.
+  fireEvent.click(screen.getByRole('button', { name: '水果陳列台第 1 格：空的' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText('只顯示「水果類」')).toBeTruthy()
+  fireEvent.click(await within(dialog).findByRole('button', { name: '模型2' }))
+  await waitFor(() => expect(calls.at(-1)!.path).toBe('/api/materials?page=1&type=model&tag_id=2'))
+  await put('普通貨架第 2 格', '模型1')
+  fireEvent.change(screen.getByLabelText('水果陳列台第 1 格的庫存'), { target: { value: '3' } })
+
+  save()
+  expect(alertText()).toBe('購物清單至少要有一項')
+  fireEvent.click(screen.getByRole('button', { name: '把素材 2 加入購物清單' }))
+  // Two of product 1 are on display, so it can be listed twice and no more.
+  const add = screen.getByRole('button', { name: '把素材 1 加入購物清單' }) as HTMLButtonElement
+  fireEvent.click(add)
+  fireEvent.click(add)
+  expect(add.disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: '從購物清單移除第 3 項（素材 1）' }))
+
+  fireEvent.change(screen.getByLabelText('遊戲模式'), { target: { value: 'order_list_budget' } })
+  fireEvent.change(screen.getByLabelText('素材 1 的價格'), { target: { value: '35' } })
+  fireEvent.change(screen.getByLabelText('素材 2 的價格'), { target: { value: '20' } })
+  save()
+  expect(alertText()).toBe('至少要有一個條件')
+
+  fireEvent.click(screen.getByRole('button', { name: '新增條件' }))
+  fireEvent.change(screen.getByLabelText('第 1 個條件的數值'), { target: { value: '200' } })
+  fireEvent.click(screen.getByRole('button', { name: '新增條件' }))
+  fireEvent.change(screen.getByLabelText('第 2 個條件的對象'), {
+    target: { value: 'category_quantity' },
+  })
+  fireEvent.change(screen.getByLabelText('第 2 個條件的分類'), { target: { value: '2' } })
+  fireEvent.change(screen.getByLabelText('第 2 個條件的比較'), { target: { value: 'gte' } })
+  fireEvent.change(screen.getByLabelText('第 2 個條件的數值'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: '新增條件' }))
+  fireEvent.change(screen.getByLabelText('第 3 個條件的對象'), {
+    target: { value: 'product_quantity' },
+  })
+  fireEvent.change(screen.getByLabelText('第 3 個條件的比較'), { target: { value: 'eq' } })
+  fireEvent.change(screen.getByLabelText('第 3 個條件的數值'), { target: { value: '1' } })
+  save()
+  expect(alertText()).toBe('商品數量條件要選一個商品')
+  fireEvent.click(screen.getByRole('button', { name: '第 3 個條件算素材 1' }))
+
+  routes['POST /api/students/1/configurations'] = { status: 201, body: market() }
+  save()
+  expect(await screen.findByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
+  expect(sent(calls, 'POST')[0].body).toEqual({
+    game_type: 'market_shopping',
+    name: '買水果',
+    opening_dialogue: [],
+    ending_dialogue: [],
+    settings: {
+      mode: 'order_list_budget',
+      slots: [
+        { slot_id: 'shelf-1', material_id: 1, stock: 1 },
+        { slot_id: 'shelf-2', material_id: 1, stock: 1 },
+        { slot_id: 'fruit_stand-1', material_id: 2, stock: 3 },
+      ],
+      prices: [
+        { material_id: 1, price: 35 },
+        { material_id: 2, price: 20 },
+      ],
+      order_list: [2, 1],
+      conditions: [
+        { type: 'total_amount', operator: 'lte', value: 200, material_id: null, tag_id: null },
+        { type: 'category_quantity', operator: 'gte', value: 2, material_id: null, tag_id: 2 },
+        { type: 'product_quantity', operator: 'eq', value: 1, material_id: 1, tag_id: null },
+      ],
+    },
+  })
+})
+
+test('edits a MarketShopping configuration: a product taken off display leaves the list', async () => {
+  const { routes, calls } = start('/configurations/11', {
+    'GET /api/tags': TAGS,
+    'GET /api/configurations/11': { status: 200, body: market() },
+  })
+  expect(await screen.findByRole('heading', { name: '編輯 MarketShopping 配置' })).toBeTruthy()
+  expect((screen.getByLabelText('遊戲模式') as HTMLSelectElement).value).toBe('order_list')
+  // OrderList has no prices and no conditions to fill in.
+  expect(screen.queryByText('商品價格（新臺幣）')).toBeNull()
+  expect(screen.queryByRole('button', { name: '新增條件' })).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '清空普通貨架第 1 格（素材 1）' }))
+  expect(screen.getByText('購物清單（1 項，學生要依序購買）')).toBeTruthy()
+
+  routes['PUT /api/configurations/11'] = {
+    status: 422,
+    body: { code: 'validation_error', message: '沒有任何一種買法能滿足全部條件，學生無法過關' },
+  }
+  save()
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    '沒有任何一種買法能滿足全部條件，學生無法過關',
+  )
+  expect(sent(calls, 'PUT')[0].body).toEqual({
+    name: '買水果',
+    opening_dialogue: [],
+    ending_dialogue: [],
+    revision: 1,
+    settings: {
+      mode: 'order_list',
+      slots: [{ slot_id: 'fruit_stand-1', material_id: 2, stock: 3 }],
+      prices: [],
+      order_list: [2],
+      conditions: [],
+    },
+  })
+})

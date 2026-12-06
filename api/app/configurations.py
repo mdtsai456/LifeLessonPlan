@@ -29,6 +29,7 @@ from app.students import own_student
 LIMITS = CONFIG["limits"]
 PARKOUR = CONFIG["decision_parkour"]
 ARENA = CONFIG["sort_arena"]
+VACUUM = CONFIG["pair_vacuum"]
 COPY_SUFFIX = "（副本）"
 
 router = APIRouter(prefix="/api", tags=["configurations"])
@@ -49,7 +50,7 @@ Line = Annotated[
 Dialogue = Annotated[list[Line], Field(max_length=LIMITS["dialogue_max_lines"])]
 MaterialId = Annotated[int, Field(ge=1)]
 ThreeMaterials = Annotated[list[MaterialId], Field(min_length=3, max_length=3)]
-GameType = Literal["memory_match", "decision_parkour", "sort_arena"]
+GameType = Literal["memory_match", "decision_parkour", "sort_arena", "pair_vacuum"]
 
 
 class Settings(BaseModel):
@@ -160,12 +161,38 @@ class SortArenaSettings(Settings):
         return "model"
 
 
-# One entry per game: its schema version and its settings. The other two games are added
-# here in their own stages.
+class PairVacuumSettings(Settings):
+    """Each pair model appears twice in the game and each distractor once."""
+
+    pair_material_ids: Annotated[
+        list[MaterialId], Field(min_length=VACUUM["min_pairs"], max_length=VACUUM["max_pairs"])
+    ]
+    distractor_material_ids: Annotated[
+        list[MaterialId],
+        Field(min_length=VACUUM["min_distractors"], max_length=VACUUM["max_distractors"]),
+    ]
+
+    @model_validator(mode="after")
+    def all_different_materials(self) -> "PairVacuumSettings":
+        ids = self.material_ids()
+        if len(set(ids)) != len(ids):
+            raise ValueError("配對與干擾的模型都不能重複")
+        return self
+
+    def material_ids(self) -> list[int]:
+        return self.pair_material_ids + self.distractor_material_ids
+
+    def material_type(self) -> str:
+        return "model"
+
+
+# One entry per game: its schema version and its settings. MarketShopping is added here in
+# its own stage.
 GAMES: dict[str, tuple[int, type[Settings]]] = {
     "memory_match": (1, MemoryMatchSettings),
     "decision_parkour": (1, DecisionParkourSettings),
     "sort_arena": (1, SortArenaSettings),
+    "pair_vacuum": (1, PairVacuumSettings),
 }
 
 

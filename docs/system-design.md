@@ -35,36 +35,6 @@
 - 每條連線都執行 `PRAGMA foreign_keys = ON`、`journal_mode = WAL`、`busy_timeout = 5000`。
 - 外鍵除了下面標示「連帶刪除」的以外，一律使用預設的 `NO ACTION`：被引用的資料列刪不掉。應用程式先自行檢查並回傳清楚的錯誤，外鍵是最後一道防線。
 
-### tags
-
-| 欄位 | 型別 | 限制 |
-|---|---|---|
-| id | INTEGER | 主鍵 |
-| name | TEXT | NOT NULL，UNIQUE |
-| is_system | INTEGER | NOT NULL，預設 0 |
-| created_by | INTEGER | 外鍵 teachers。系統 Tag 為 NULL |
-| created_at | DATETIME | NOT NULL |
-
-四個系統 Tag 由 Migration 建立。
-
-### materials
-
-| 欄位 | 型別 | 限制 |
-|---|---|---|
-| id | INTEGER | 主鍵。即 Material ID |
-| tag_id | INTEGER | NOT NULL，外鍵 tags，有索引 |
-| type | TEXT | NOT NULL，CHECK 為 `image` 或 `model` |
-| name | TEXT | NOT NULL |
-| is_private | INTEGER | NOT NULL，預設 0 |
-| created_by | INTEGER | NOT NULL，外鍵 teachers，有索引 |
-| object_key | TEXT | NOT NULL，UNIQUE。Bucket 中的檔案 |
-| thumbnail_key | TEXT | NOT NULL，UNIQUE。Bucket 中的縮圖 |
-| content_type | TEXT | NOT NULL |
-| size_bytes | INTEGER | NOT NULL |
-| created_at、updated_at | DATETIME | NOT NULL |
-
-建立後只有 `name` 可以改，`is_private` 只能從 1 改為 0。
-
 ### game_configurations
 
 | 欄位 | 型別 | 限制 |
@@ -124,7 +94,6 @@
 | 刪除配置 | 確認 game_flow_configurations 沒有引用、刪除 |
 | 儲存流程 | 比對 `revision`、驗證結構與配置歸屬、更新內容、重建 game_flow_configurations |
 | 刪除素材 | 確認 configuration_materials 沒有引用、刪除資料列 |
-| 刪除 Tag | 確認底下沒有任何素材、刪除 |
 | 複製給多位學生 | 每位目標學生一個交易，互不影響 |
 
 刪除學生時不依賴連帶刪除的順序，由應用程式照上表的順序明確刪除。
@@ -145,17 +114,7 @@
 
 兩者不共用交易。原則是：資料庫的資料列絕不指向不存在的檔案；反過來，Bucket 裡可以短暫存在沒有資料列的檔案，由清理任務收掉。
 
-上傳圖片：
-
-1. 驗證並處理圖片，產生檔案與縮圖。
-2. 以隨機產生的 key 把兩個檔案寫入 Bucket。
-3. 在一個交易內新增 materials 與 operations。
-4. 第 3 步失敗時刪除剛寫入的兩個檔案。刪除也失敗的話，檔案留在 Bucket 成為孤兒。
-
-刪除素材：
-
-1. 在一個交易內確認沒有引用並刪除資料列。
-2. 交易提交後刪除 Bucket 中的兩個檔案。刪除失敗的話，檔案成為孤兒。
+上傳與刪除素材的順序已實作於 `app/materials.py`。刪除素材時「確認沒有配置引用」於第 8 號加入。
 
 孤兒的清理：每小時的清理任務列出 Bucket 中的檔案，刪除建立超過 1 小時且沒有任何 materials 列引用的檔案。1 小時的緩衝是為了不誤刪上傳中、資料列還沒寫入的檔案。
 

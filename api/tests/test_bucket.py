@@ -5,14 +5,36 @@ import uuid
 import boto3
 import pytest
 from botocore.config import Config
+from botocore.exceptions import ClientError
+
+from app.storage import BucketStorage
 
 REQUIRED = ["BUCKET_ENDPOINT", "BUCKET_NAME", "BUCKET_ACCESS_KEY_ID", "BUCKET_SECRET_ACCESS_KEY"]
 
 
-@pytest.mark.skipif(
+needs_bucket = pytest.mark.skipif(
     any(not os.environ.get(name) for name in REQUIRED),
     reason="測試 Bucket 的環境變數未設定",
 )
+
+
+@needs_bucket
+def test_bucket_storage_puts_gets_and_deletes() -> None:
+    storage = BucketStorage()
+    key = f"ci/{uuid.uuid4()}.txt"
+
+    storage.put(key, b"hello", "text/plain")
+    try:
+        assert storage.get(key) == b"hello"
+    finally:
+        storage.delete(key)
+
+    with pytest.raises(ClientError):
+        storage.get(key)
+    storage.delete(key)  # deleting a missing file is not an error
+
+
+@needs_bucket
 def test_upload_presigned_download_and_delete() -> None:
     bucket = os.environ["BUCKET_NAME"]
     client = boto3.client(

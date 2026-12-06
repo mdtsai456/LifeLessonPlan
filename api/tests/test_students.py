@@ -1,7 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy import Engine, func, select, update
@@ -20,26 +19,6 @@ def add(client: TestClient, name: str = "小明", key: str | None = None) -> Res
         headers={"Idempotency-Key": key or str(uuid4())},
     )
     return response
-
-
-@pytest.fixture
-def teacher(client: TestClient) -> TestClient:
-    """A client logged in as Teacher001."""
-    client.post("/api/auth/login", json={"username": "Teacher001", "password": "correct-password"})
-    return client
-
-
-@pytest.fixture
-def other(engine: Engine, teacher: TestClient, teacher_hash: str) -> TestClient:
-    """A second client logged in as Teacher002."""
-    with Session(engine) as session:
-        session.add(db.Teacher(username="Teacher002", password_hash=teacher_hash))
-        session.commit()
-    client = TestClient(
-        teacher.app, base_url="https://testserver", headers={"X-CSRF-Protection": "1"}
-    )
-    client.post("/api/auth/login", json={"username": "Teacher002", "password": "correct-password"})
-    return client
 
 
 def test_students_api_requires_login(client: TestClient) -> None:

@@ -30,7 +30,7 @@ def test_openapi_file_is_valid() -> None:
     validate(spec, base_uri=base_uri)
 
 
-@pytest.mark.parametrize("name", ["memory-match", "decision-parkour", "game-flow"])
+@pytest.mark.parametrize("name", ["memory-match", "decision-parkour", "sort-arena", "game-flow"])
 def test_schema_accepts_valid_example_and_rejects_invalid_one(name: str) -> None:
     schema = validator(name)
     schema.validate(load(SCHEMAS / "examples" / f"{name}.valid.json"))
@@ -64,6 +64,15 @@ def test_unity_decision_parkour_example_matches_the_schema() -> None:
         for question in settings["questions"]
         for material_id in (question["correct_material_id"], *question["distractor_material_ids"])
     }
+    assert {m["material_id"] for m in example["materials"]} == used
+    assert {m["type"] for m in example["materials"]} == {"model"}
+
+
+def test_unity_sort_arena_example_matches_the_schema() -> None:
+    example = load(DOCS / "examples" / "unity-game-configuration-sort-arena.json")
+    settings = example["settings"]
+    validator("sort-arena").validate(settings)
+    used = {m for category in settings["categories"] for m in category["material_ids"]}
     assert {m["material_id"] for m in example["materials"]} == used
     assert {m["type"] for m in example["materials"]} == {"model"}
 

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sort-arena.schema.json",
+  "title": "SortArena settings",
+  "description": "schema_version 1。球門數量等於 categories 的長度。伺服器另外檢查：分類名稱互不相同、所有模型互不相同、模型總數不超過球門數量的三倍、皆為 model 類型、皆為共用或屬於該老師。",
+  "type": "object",
+  "required": [
+    "categories"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "categories": {
+      "description": "每個球門一個分類。模型的生成順序由 Unity 隨機排列。",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 5,
+      "items": {
+        "$ref": "#/$defs/category"
+      }
+    }
+  },
+  "$defs": {
+    "category": {
+      "type": "object",
+      "required": [
+        "name",
+        "material_ids"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "老師設定的分類名稱，顯示在球門上。",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "material_ids": {
+          "description": "屬於這個分類的模型，至少一個。",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

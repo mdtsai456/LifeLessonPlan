@@ -1,0 +1,20 @@
+{
+  "categories": [
+    {
+      "name": "水果",
+      "material_ids": [
+        301
+      ]
+    },
+    {
+      "name": "文具",
+      "material_ids": []
+    },
+    {
+      "name": "家具",
+      "material_ids": [
+        304
+      ]
+    }
+  ]
+}

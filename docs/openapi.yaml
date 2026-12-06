@@ -1024,9 +1024,9 @@ components:
         created_at: { type: string, format: date-time }
 
     GameType:
-      description: 其餘三款遊戲於各自的階段加入。
+      description: 其餘兩款遊戲於各自的階段加入。
       type: string
-      enum: [memory_match, decision_parkour]
+      enum: [memory_match, decision_parkour, sort_arena]
 
     Dialogue:
       description: 依序播放的句子。空陣列表示跳過。
@@ -1045,6 +1045,7 @@ components:
           oneOf:
             - $ref: "schemas/memory-match.schema.json"
             - $ref: "schemas/decision-parkour.schema.json"
+            - $ref: "schemas/sort-arena.schema.json"
 
     ConfigurationSummary:
       type: object
@@ -1139,6 +1140,7 @@ components:
           oneOf:
             - $ref: "schemas/memory-match.schema.json"
             - $ref: "schemas/decision-parkour.schema.json"
+            - $ref: "schemas/sort-arena.schema.json"
         materials:
           description: "`settings` 引用的每個素材，每個只列一次。"
           type: array

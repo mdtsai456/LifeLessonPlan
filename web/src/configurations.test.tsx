@@ -537,3 +537,141 @@ test('edits a DecisionParkour configuration: drag a question, then save', async 
     },
   })
 })
+
+// SortArena
+
+const arena = (extra: object = {}) => ({
+  id: 9,
+  student_id: 1,
+  game_type: 'sort_arena',
+  name: '分類競技',
+  revision: 1,
+  opening_dialogue: [],
+  ending_dialogue: [],
+  settings: {
+    categories: [
+      { name: '水果', material_ids: [1, 2] },
+      { name: '文具', material_ids: [3] },
+      { name: '家具', material_ids: [4] },
+    ],
+  },
+  ...extra,
+})
+
+async function addModel(category: number, model: string) {
+  fireEvent.click(screen.getByRole('button', { name: `在第 ${category} 個分類加入模型` }))
+  const dialog = await screen.findByRole('dialog', { name: '選擇模型素材' })
+  fireEvent.click(await within(dialog).findByRole('button', { name: model }))
+}
+
+test('creates a SortArena configuration: name the goals and put models in them', async () => {
+  const { routes, calls } = start('/students/1/configurations/new?game=sort_arena', {
+    'GET /api/tags': TAGS,
+    'GET /api/materials?page=1&type=model': MODELS,
+    'GET /api/students': STUDENTS,
+    'GET /api/students/1/configurations': listOf(),
+  })
+  expect(screen.getByRole('heading', { name: '新增 SortArena 配置' })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '分類競技' } })
+  for (const [number, name] of [
+    [1, '水果'],
+    [2, '文具'],
+    [3, '家具'],
+  ] as const)
+    fireEvent.change(screen.getByLabelText(`第 ${number} 個分類的名稱`), {
+      target: { value: name },
+    })
+
+  // Three goals to start with, and no fewer.
+  expect(
+    (screen.getByRole('button', { name: '刪除第 1 個分類' }) as HTMLButtonElement).disabled,
+  ).toBe(true)
+  await addModel(1, '模型1')
+  await addModel(2, '模型3')
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(screen.getByRole('alert').textContent).toBe('每個分類至少要有一個模型')
+
+  // A model already in any category cannot be picked again.
+  fireEvent.click(screen.getByRole('button', { name: '在第 3 個分類加入模型' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(
+    ((await within(dialog).findByRole('button', { name: '模型1（已選用）' })) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true)
+  fireEvent.click(within(dialog).getByRole('button', { name: '模型4' }))
+  await addModel(1, '模型2')
+
+  // Put one in the wrong goal, then take it out again.
+  fireEvent.click(screen.getByRole('button', { name: '從第 1 個分類移除素材 2' }))
+  await addModel(1, '模型2')
+
+  routes['POST /api/students/1/configurations'] = { status: 201, body: arena() }
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(await screen.findByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
+  expect(sent(calls, 'POST')[0].body).toEqual({
+    game_type: 'sort_arena',
+    name: '分類競技',
+    opening_dialogue: [],
+    ending_dialogue: [],
+    settings: arena().settings,
+  })
+})
+
+test('three to five goals, and no more models than three per goal', async () => {
+  start('/configurations/9', {
+    'GET /api/configurations/9': {
+      status: 200,
+      body: arena({
+        settings: {
+          categories: [
+            { name: '水果', material_ids: [1, 2, 3, 4, 5, 6, 7] },
+            { name: '文具', material_ids: [8] },
+            { name: '家具', material_ids: [9] },
+          ],
+        },
+      }),
+    },
+  })
+  expect(await screen.findByRole('heading', { name: '編輯 SortArena 配置' })).toBeTruthy()
+  const addToFirst = () =>
+    screen.getByRole('button', { name: '在第 1 個分類加入模型' }) as HTMLButtonElement
+  // Nine models fill three goals.
+  expect(addToFirst().disabled).toBe(true)
+
+  const addGoal = screen.getByRole('button', { name: '新增球門' }) as HTMLButtonElement
+  fireEvent.click(addGoal)
+  expect(addToFirst().disabled).toBe(false)
+  fireEvent.click(addGoal)
+  expect(screen.getAllByRole('listitem')).toHaveLength(5)
+  expect(addGoal.disabled).toBe(true)
+
+  fireEvent.click(screen.getByRole('button', { name: '刪除第 5 個分類' }))
+  expect(screen.getAllByRole('listitem')).toHaveLength(4)
+})
+
+test('edits a SortArena configuration and saves it', async () => {
+  const { routes, calls } = start('/configurations/9', {
+    'GET /api/configurations/9': { status: 200, body: arena() },
+  })
+  fireEvent.change(await screen.findByLabelText('第 2 個分類的名稱'), {
+    target: { value: '上學用品' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: '從第 1 個分類移除素材 2' }))
+
+  routes['PUT /api/configurations/9'] = { status: 200, body: arena({ revision: 2 }) }
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect((await screen.findByRole('status')).textContent).toBe('已儲存')
+  expect(sent(calls, 'PUT')[0].body).toEqual({
+    name: '分類競技',
+    opening_dialogue: [],
+    ending_dialogue: [],
+    revision: 1,
+    settings: {
+      categories: [
+        { name: '水果', material_ids: [1] },
+        { name: '上學用品', material_ids: [3] },
+        { name: '家具', material_ids: [4] },
+      ],
+    },
+  })
+})

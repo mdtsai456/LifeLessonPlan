@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 
 type Reply = { status: number; body?: unknown }
-type Call = { method: string; path: string; headers: Record<string, string>; body: unknown }
+export type Call = { method: string; path: string; headers: Record<string, string>; body: unknown }
 
 /**
  * Replaces fetch with a fake server. `routes` maps "METHOD /path" to a reply

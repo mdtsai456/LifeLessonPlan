@@ -107,5 +107,10 @@ def rename_student(
 
 @router.delete("/{student_id}", status_code=204)
 def delete_student(student_id: int, teacher: Teacher, session: WriteDb) -> None:
-    session.delete(own_student(session, teacher, student_id))
+    student = own_student(session, teacher, student_id)
+    # Imported here because configurations imports this module.
+    from app.configurations import delete_configurations_of
+
+    delete_configurations_of(session, student.id)
+    session.delete(student)
     session.commit()

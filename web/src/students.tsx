@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router'
 import { api, ApiError } from './api.ts'
 
 type Student = { id: number; code: string; display_name: string }
@@ -132,6 +133,7 @@ export function StudentsPage() {
               <div className="row">
                 <span className="name">{student.display_name}</span>
                 <code>{student.code}</code>
+                <Link to={`/students/${student.id}/configurations`}>遊戲配置</Link>
                 <button
                   type="button"
                   onClick={() => setEditing({ id: student.id, name: student.display_name })}

@@ -224,6 +224,13 @@ def update_material(
 @router.delete("/{material_id}", status_code=204)
 def delete_material(material_id: int, request: Request, teacher: Teacher, session: WriteDb) -> None:
     material = own_material(session, teacher, material_id)
+    in_use = session.scalar(
+        select(func.count())
+        .select_from(db.ConfigurationMaterial)
+        .where(db.ConfigurationMaterial.material_id == material.id)
+    )
+    if in_use:
+        raise ApiError(409, "material_in_use", f"還有 {in_use} 份配置使用這個素材，不能刪除")
     keys = (material.object_key, material.thumbnail_key)
     session.delete(material)
     session.commit()

@@ -767,3 +767,18 @@ details.panel:not([open]) {
     transform: none;
   }
 }
+
+model-viewer.preview {
+  flex-basis: 100%;
+  width: 100%;
+  height: min(60vh, 24rem);
+  background: var(--green-soft);
+  border-radius: 8px;
+}
+
+/* On a narrow screen the result's form gets a line of its own instead of a thin column. */
+@media (max-width: 48rem) {
+  .generation form.name {
+    flex-basis: 100%;
+  }
+}

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, delete, func, select
 from sqlalchemy.orm import Session
 
 from app import db
@@ -89,3 +89,31 @@ def test_reset_gives_a_new_password_unlocks_and_ends_sessions(
 def test_reset_of_an_unknown_account_fails(engine: Engine) -> None:
     with Session(engine) as session, pytest.raises(SystemExit):
         reset_password(session, "Teacher999")
+
+
+def test_seed_does_nothing_unless_asked(engine: Engine) -> None:
+    main(["seed"])
+    assert count(engine) == 0
+
+
+def test_seed_creates_the_accounts_once_and_never_touches_existing_ones(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SEED_TEACHERS", "same")
+    main(["seed"])
+    assert count(engine) == 100
+    with Session(engine) as session:
+        teacher = session.scalar(select(db.Teacher).where(db.Teacher.username == "Teacher001"))
+        assert teacher is not None
+        assert password_matches(teacher.password_hash, "Teacher001")
+        new_password = reset_password(session, "Teacher001")
+        session.execute(delete(db.Teacher).where(db.Teacher.username == "Teacher100"))
+        session.commit()
+
+    main(["seed"])  # a redeploy
+
+    assert count(engine) == 99
+    with Session(engine) as session:
+        teacher = session.scalar(select(db.Teacher).where(db.Teacher.username == "Teacher001"))
+        assert teacher is not None
+        assert password_matches(teacher.password_hash, new_password)

@@ -12,6 +12,9 @@ class Storage(Protocol):
     def put(self, key: str, data: bytes, content_type: str) -> None: ...
     def get(self, key: str) -> bytes: ...
     def delete(self, key: str) -> None: ...
+    def url(self, key: str, seconds: int) -> str:
+        """A link that downloads the file without credentials, valid for `seconds`."""
+        ...
 
 
 class BucketStorage:
@@ -36,6 +39,12 @@ class BucketStorage:
     def delete(self, key: str) -> None:
         self.client.delete_object(Bucket=self.bucket, Key=key)
 
+    def url(self, key: str, seconds: int) -> str:
+        url: str = self.client.generate_presigned_url(
+            "get_object", Params={"Bucket": self.bucket, "Key": key}, ExpiresIn=seconds
+        )
+        return url
+
 
 class FolderStorage:
     """For local development and tests."""
@@ -53,6 +62,9 @@ class FolderStorage:
 
     def delete(self, key: str) -> None:
         (self.root / key).unlink(missing_ok=True)
+
+    def url(self, key: str, seconds: int) -> str:
+        return (self.root / key).resolve().as_uri()
 
 
 def make_storage() -> Storage:

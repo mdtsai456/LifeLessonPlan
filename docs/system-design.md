@@ -21,9 +21,7 @@
 8. 所有主鍵都是自動遞增的整數，刪除後不重用。Material ID 與 Configuration ID 就是主鍵。
 9. 標頭與 Cookie 的名稱：Cookie `session`、防 CSRF 的 `X-CSRF-Protection: 1`、防重複的 `Idempotency-Key`。
 10. 老師端 API 的錯誤在 `{code, message}` 之外，可以多帶一個 `details` 陣列，用來指出有問題的欄位或 Game Flow 節點。Unity API 的錯誤仍然只有 `{code, message}`。
-11. Unity API 回傳的 Game Flow 不含節點的畫布座標。
-12. Unity API 對「配置不存在」與「配置不屬於該學生」回同一個錯誤 `configuration_not_found`，不讓呼叫端分辨。
-13. 設定檔中三個設計文件沒有給值的數字：JPEG 品質 90、超市每個插槽最多 10 件、貼上名單一次最多 40 行。
+11. 設定檔中三個設計文件沒有給值的數字：JPEG 品質 90、超市每個插槽最多 10 件、貼上名單一次最多 40 行。
 
 ## 2. 資料表
 
@@ -59,10 +57,3 @@
 上傳與刪除素材的順序已實作於 `app/materials.py`。
 
 孤兒的清理：每小時的清理任務列出 Bucket 中的檔案，刪除建立超過 1 小時且沒有任何 materials 列引用的檔案。1 小時的緩衝是為了不誤刪上傳中、資料列還沒寫入的檔案。
-
-## 6. Unity API
-
-- 驗證順序：先比對 `X-Unity-Key` 與 `X-Probe`，任一不符就回 401 `invalid_credentials`，不透露是哪一個錯。再查 Student Code。比對使用固定時間的比較函式。
-- 速率限制在記憶體內計數，因為只有一個執行個體。服務重啟後計數歸零。超過時回 429 `rate_limited` 並帶 `Retry-After`。
-- 兩支 API 都只讀資料庫，不寫入任何東西。
-- Presigned URL 在每次請求時產生，不快取。

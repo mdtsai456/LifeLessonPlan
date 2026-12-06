@@ -26,6 +26,8 @@ def test_bucket_storage_puts_gets_and_deletes() -> None:
     storage.put(key, b"hello", "text/plain")
     try:
         assert storage.get(key) == b"hello"
+        with urllib.request.urlopen(storage.url(key, 60)) as response:
+            assert response.read() == b"hello"
     finally:
         storage.delete(key)
 

@@ -26,6 +26,7 @@ thumbnail_size = 256          # 像素
 jpeg_quality = 90             # 暫定
 
 [unity]
+probe = "02750963"                    # 公司統一編號，不是機密；API Key 放環境變數 UNITY_API_KEY
 rate_per_student_per_minute = 120   # 以來源 IP 加 Student Code 為單位，暫定
 rate_per_ip_per_minute = 3000       # 暫定
 presigned_url_seconds = 3600        # 暫定

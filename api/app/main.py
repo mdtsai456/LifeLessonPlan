@@ -3,10 +3,10 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import Engine
 
-from app import auth, configurations, db, game_flows, materials, students, tags
+from app import auth, configurations, db, game_flows, materials, students, tags, unity
 from app.errors import ApiError, error_response, handle_api_error, handle_validation_error
 from app.storage import Storage, make_storage
 
@@ -19,7 +19,15 @@ def create_app(
     app = FastAPI(title="LifeLessonPlan")
     app.state.engine = engine or db.make_engine()
     app.state.storage = storage or make_storage()
+    app.state.unity_limiter = unity.RateLimiter()
     app.add_exception_handler(ApiError, handle_api_error)
+
+    @app.exception_handler(unity.RateLimited)
+    async def rate_limited(_: Request, error: unity.RateLimited) -> JSONResponse:
+        response = error_response(error.status, error.code, error.message)
+        response.headers["Retry-After"] = str(error.retry_after)
+        return response
+
     app.add_exception_handler(RequestValidationError, handle_validation_error)
 
     @app.middleware("http")
@@ -42,6 +50,7 @@ def create_app(
     app.include_router(materials.router)
     app.include_router(configurations.router)
     app.include_router(game_flows.router)
+    app.include_router(unity.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

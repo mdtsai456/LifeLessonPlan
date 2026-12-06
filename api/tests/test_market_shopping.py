@@ -298,6 +298,30 @@ def test_a_condition_names_a_product_or_a_category_only_when_its_type_needs_one(
     assert refused(create(teacher, student, budget(goods, conditions=unknown_tag)), "沒有 Tag 9999")
 
 
+def test_a_category_condition_needs_a_product_of_that_category_on_display(
+    teacher: TestClient, student: int, goods: dict[str, int]
+) -> None:
+    only_apples = {
+        "slots": [slot("shelf-1", goods["apple"])],
+        "prices": [{"material_id": goods["apple"], "price": 20}],
+    }
+    meat = [condition("category_quantity", "eq", 0, tag_id=MEAT)]
+    fruit = [condition("category_quantity", "gte", 1, tag_id=FRUIT)]
+
+    assert refused(
+        create(teacher, student, budget(goods, **only_apples, conditions=meat)),
+        "分類條件只能選用已上架商品的分類，沒有商品屬於「肉類」",
+    )
+    milk = [condition("category_quantity", "gte", 1, tag_id=MILK)]  # apples and pork on display
+    assert refused(
+        create(teacher, student, budget(goods, conditions=milk)),
+        "分類條件只能選用已上架商品的分類，沒有商品屬於「牛奶類」",
+    )
+    assert (
+        create(teacher, student, budget(goods, **only_apples, conditions=fruit)).status_code == 201
+    )
+
+
 def test_the_list_cannot_ask_for_more_than_the_stock_of_all_its_slots(
     teacher: TestClient, student: int, goods: dict[str, int]
 ) -> None:
@@ -320,7 +344,6 @@ def test_a_task_nobody_could_finish_cannot_be_saved(
     cases = [
         [condition("product_quantity", "gte", 4, material_id=apple)],
         [condition("category_quantity", "eq", 3, tag_id=MEAT)],
-        [condition("category_quantity", "gte", 1, tag_id=MILK)],
         [condition("total_amount", "lte", 19)],
         [condition("total_quantity", "gte", 6)],
         [

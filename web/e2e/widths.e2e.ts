@@ -27,6 +27,7 @@ test('no page is wider than the screen at any supported width', async ({ page })
       `${configurations}/new?game=decision_parkour`,
       `${configurations}/new?game=sort_arena`,
       `${configurations}/new?game=pair_vacuum`,
+      `${configurations}/new?game=market_shopping`,
       flow!,
     ]) {
       await page.goto(path)

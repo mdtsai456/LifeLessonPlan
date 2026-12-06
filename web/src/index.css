@@ -819,3 +819,34 @@ model-viewer.preview {
 .models {
   flex-basis: 100%;
 }
+
+/* MarketShopping: a filled slot with its number underneath, and smaller product buttons. */
+.shelf {
+  width: 7rem;
+}
+
+.shelf input,
+.shelf > img {
+  width: 100%;
+}
+
+.shelf > img {
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.slot.small {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.slot[aria-pressed='true'] {
+  border-color: var(--green);
+  border-style: solid;
+  border-width: 3px;
+}
+
+/* A condition's number stays readable when its row is squeezed on a phone. */
+.questions input[type='number'] {
+  min-width: 5rem;
+}

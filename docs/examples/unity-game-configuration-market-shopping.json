@@ -1,0 +1,101 @@
+{
+  "configuration_id": 18,
+  "game_type": "market_shopping",
+  "schema_version": 1,
+  "revision": 1,
+  "opening_dialogue": [
+    "先買清單上的東西，再看看還能買什麼。"
+  ],
+  "ending_dialogue": [
+    "結帳完成。"
+  ],
+  "settings": {
+    "mode": "order_list_budget",
+    "slots": [
+      {
+        "slot_id": "shelf-1",
+        "material_id": 501,
+        "stock": 5
+      },
+      {
+        "slot_id": "fruit_stand-1",
+        "material_id": 502,
+        "stock": 4
+      },
+      {
+        "slot_id": "fruit_stand-2",
+        "material_id": 502,
+        "stock": 2
+      },
+      {
+        "slot_id": "milk_fridge-1",
+        "material_id": 503,
+        "stock": 3
+      }
+    ],
+    "prices": [
+      {
+        "material_id": 501,
+        "price": 35
+      },
+      {
+        "material_id": 502,
+        "price": 20
+      },
+      {
+        "material_id": 503,
+        "price": 45
+      }
+    ],
+    "order_list": [
+      503,
+      502,
+      502
+    ],
+    "conditions": [
+      {
+        "type": "category_quantity",
+        "operator": "gte",
+        "value": 3,
+        "material_id": null,
+        "tag_id": 2
+      },
+      {
+        "type": "total_amount",
+        "operator": "lte",
+        "value": 200,
+        "material_id": null,
+        "tag_id": null
+      }
+    ]
+  },
+  "materials": [
+    {
+      "material_id": 501,
+      "type": "model",
+      "name": "餅乾",
+      "url": "https://bucket.example/materials/1f5b2.glb?X-Amz-Signature=abc",
+      "size_bytes": 1901000,
+      "tag_id": 5,
+      "tag_name": "零食"
+    },
+    {
+      "material_id": 502,
+      "type": "model",
+      "name": "蘋果",
+      "url": "https://bucket.example/materials/1f6b2.glb?X-Amz-Signature=abc",
+      "size_bytes": 1902000,
+      "tag_id": 2,
+      "tag_name": "水果類"
+    },
+    {
+      "material_id": 503,
+      "type": "model",
+      "name": "瓶裝牛奶",
+      "url": "https://bucket.example/materials/1f7b2.glb?X-Amz-Signature=abc",
+      "size_bytes": 1903000,
+      "tag_id": 4,
+      "tag_name": "牛奶類"
+    }
+  ]
+}

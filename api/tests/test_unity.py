@@ -116,7 +116,16 @@ def test_game_configuration_matches_the_contract(
     used = body["settings"]["pair_material_ids"] + body["settings"]["distractor_material_ids"]
     assert sorted(material["material_id"] for material in body["materials"]) == sorted(used)
     for material in body["materials"]:
-        assert set(material) == {"material_id", "type", "name", "url", "size_bytes"}
+        assert set(material) == {
+            "material_id",
+            "type",
+            "name",
+            "url",
+            "size_bytes",
+            "tag_id",
+            "tag_name",
+        }
+        assert isinstance(material["tag_name"], str)
         assert material["type"] == "image"
     assert "王小明" not in response.text
 

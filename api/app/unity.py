@@ -116,12 +116,13 @@ def get_game_configuration(
     )
     if configuration is None:
         raise ApiError(404, "configuration_not_found", "沒有這份配置")
-    materials = session.scalars(
-        select(db.Material)
+    materials = session.execute(
+        select(db.Material, db.Tag.name)
         .join(db.ConfigurationMaterial, db.ConfigurationMaterial.material_id == db.Material.id)
+        .join(db.Tag, db.Tag.id == db.Material.tag_id)
         .where(db.ConfigurationMaterial.configuration_id == configuration.id)
         .order_by(db.Material.id)
-    )
+    ).all()
     return {
         "configuration_id": configuration.id,
         "game_type": configuration.game_type,
@@ -137,7 +138,9 @@ def get_game_configuration(
                     material.object_key, UNITY["presigned_url_seconds"]
                 ),
                 "size_bytes": material.size_bytes,
+                "tag_id": material.tag_id,
+                "tag_name": tag_name,
             }
-            for material in materials
+            for material, tag_name in materials
         ],
     }

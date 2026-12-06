@@ -31,7 +31,15 @@ def test_openapi_file_is_valid() -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["memory-match", "decision-parkour", "sort-arena", "pair-vacuum", "game-flow"]
+    "name",
+    [
+        "memory-match",
+        "decision-parkour",
+        "sort-arena",
+        "pair-vacuum",
+        "market-shopping",
+        "game-flow",
+    ],
 )
 def test_schema_accepts_valid_example_and_rejects_invalid_one(name: str) -> None:
     schema = validator(name)
@@ -54,7 +62,15 @@ def test_unity_configuration_example_matches_the_schema() -> None:
     used = set(settings["pair_material_ids"]) | set(settings["distractor_material_ids"])
     assert {m["material_id"] for m in example["materials"]} == used
     for material in example["materials"]:
-        assert set(material) == {"material_id", "type", "name", "url", "size_bytes"}
+        assert set(material) == {
+            "material_id",
+            "type",
+            "name",
+            "url",
+            "size_bytes",
+            "tag_id",
+            "tag_name",
+        }
 
 
 def test_unity_decision_parkour_example_matches_the_schema() -> None:
@@ -86,6 +102,16 @@ def test_unity_pair_vacuum_example_matches_the_schema() -> None:
     used = set(settings["pair_material_ids"]) | set(settings["distractor_material_ids"])
     assert {m["material_id"] for m in example["materials"]} == used
     assert {m["type"] for m in example["materials"]} == {"model"}
+
+
+def test_unity_market_shopping_example_matches_the_schema() -> None:
+    example = load(DOCS / "examples" / "unity-game-configuration-market-shopping.json")
+    settings = example["settings"]
+    validator("market-shopping").validate(settings)
+    used = {slot["material_id"] for slot in settings["slots"]}
+    assert {m["material_id"] for m in example["materials"]} == used
+    tags = {m["tag_id"] for m in example["materials"]}
+    assert {c["tag_id"] for c in settings["conditions"] if c["tag_id"] is not None} <= tags
 
 
 def test_every_error_code_is_documented() -> None:

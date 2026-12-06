@@ -1,10 +1,12 @@
 import os
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import Request
 from sqlalchemy import (
+    CheckConstraint,
     DateTime,
     Engine,
     ForeignKey,
@@ -83,6 +85,38 @@ class Operation(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
 
+class Tag(Base):
+    __tablename__ = "tags"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String, unique=True)
+    is_system: Mapped[bool] = mapped_column(default=False, server_default="0")
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("teachers.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Material(Base):
+    __tablename__ = "materials"
+    __table_args__ = (
+        CheckConstraint("type IN ('image', 'model')", name="material_type"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tag_id: Mapped[int] = mapped_column(ForeignKey("tags.id"), index=True)
+    type: Mapped[str] = mapped_column(String)
+    name: Mapped[str] = mapped_column(String)
+    is_private: Mapped[bool] = mapped_column(default=False, server_default="0")
+    created_by: Mapped[int] = mapped_column(ForeignKey("teachers.id"), index=True)
+    object_key: Mapped[str] = mapped_column(String, unique=True)
+    thumbnail_key: Mapped[str] = mapped_column(String, unique=True)
+    content_type: Mapped[str] = mapped_column(String)
+    size_bytes: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 def make_engine(path: str | None = None) -> Engine:
     engine = create_engine(f"sqlite:///{path or os.environ.get('DATABASE_PATH', 'app.db')}")
 
@@ -103,8 +137,14 @@ def read_db(request: Request) -> Iterator[Session]:
         yield session
 
 
-def write_db(request: Request) -> Iterator[Session]:
-    """One BEGIN IMMEDIATE transaction per request; the route commits."""
-    with Session(request.app.state.engine) as session:
+@contextmanager
+def write_session(engine: Engine) -> Iterator[Session]:
+    """A session inside one BEGIN IMMEDIATE transaction; the caller commits."""
+    with Session(engine) as session:
         session.execute(text("BEGIN IMMEDIATE"))
+        yield session
+
+
+def write_db(request: Request) -> Iterator[Session]:
+    with write_session(request.app.state.engine) as session:
         yield session

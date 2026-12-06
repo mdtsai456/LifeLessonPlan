@@ -1,0 +1,265 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { AuthProvider } from './auth.tsx'
+import { MaterialsPage } from './materials.tsx'
+import { fakeServer, fakeUploads } from './test-server.ts'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const TAGS = [
+  { id: 1, name: '蔬菜類', is_system: true, created_by: null, material_count: 0 },
+  { id: 2, name: '水果類', is_system: true, created_by: null, material_count: 2 },
+  { id: 5, name: '文具', is_system: false, created_by: 'Teacher001', material_count: 0 },
+  { id: 6, name: '玩具', is_system: false, created_by: 'Teacher001', material_count: 1 },
+  { id: 7, name: '別人的', is_system: false, created_by: 'Teacher002', material_count: 0 },
+]
+
+const material = (id: number, name: string, extra: object = {}) => ({
+  id,
+  tag_id: 2,
+  type: 'image',
+  name,
+  is_private: false,
+  created_by: 'Teacher001',
+  ...extra,
+})
+
+const pageOf = (items: object[], total = items.length, page = 1) => ({
+  status: 200,
+  body: { items, total, page, page_size: 50 },
+})
+
+function start(materials = pageOf([material(1, '蘋果')])) {
+  const routes: Parameters<typeof fakeServer>[0] = {
+    'GET /api/auth/me': { status: 200, body: { username: 'Teacher001' } },
+    'GET /api/tags': { status: 200, body: { items: TAGS } },
+    'GET /api/materials?page=1': materials,
+  }
+  const calls = fakeServer(routes)
+  render(
+    <AuthProvider>
+      <MaterialsPage />
+    </AuthProvider>,
+  )
+  return { routes, calls }
+}
+
+const paths = (calls: { method: string; path: string }[]) =>
+  calls.map((call) => `${call.method} ${call.path}`)
+
+test('shows thumbnails with name, tag and creator, and marks private ones', async () => {
+  start(
+    pageOf([
+      material(1, '蘋果'),
+      material(2, '香蕉', { created_by: 'Teacher002' }),
+      material(3, '芭樂', { is_private: true }),
+    ]),
+  )
+
+  const image = await screen.findByRole('img', { name: '蘋果' })
+  expect(image).toHaveAttribute('src', '/api/materials/1/thumbnail')
+  const cards = screen.getAllByRole('listitem').filter((item) => within(item).queryByRole('img'))
+  await waitFor(() => expect(cards[0]).toHaveTextContent('水果類・Teacher001'))
+  expect(cards[1]).toHaveTextContent('水果類・Teacher002')
+  expect(cards[2]).toHaveTextContent('只有我能用')
+})
+
+test('only the creator gets rename, share and delete buttons', async () => {
+  start(
+    pageOf([
+      material(1, '蘋果'),
+      material(2, '香蕉', { created_by: 'Teacher002' }),
+      material(3, '芭樂', { is_private: true }),
+    ]),
+  )
+  await screen.findByRole('img', { name: '蘋果' })
+  const card = (name: string) => screen.getByRole('img', { name }).closest('li')!
+
+  await waitFor(() => expect(within(card('蘋果')).getByRole('button', { name: '改名' })).toBeVisible())
+  expect(within(card('蘋果')).queryByRole('button', { name: '改為共用' })).toBeNull()
+  expect(within(card('香蕉')).queryByRole('button')).toBeNull()
+  expect(within(card('芭樂')).getByRole('button', { name: '改為共用' })).toBeVisible()
+})
+
+test('filters, search and paging ask the server for the matching page', async () => {
+  const { routes, calls } = start(pageOf([material(1, '蘋果')], 120))
+  await screen.findByRole('img', { name: '蘋果' })
+  expect(screen.getByText('第 1 / 3 頁，共 120 個')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '上一頁' })).toBeDisabled()
+
+  routes['GET /api/materials?page=2'] = pageOf([material(2, '香蕉')], 120, 2)
+  fireEvent.click(screen.getByRole('button', { name: '下一頁' }))
+  await screen.findByRole('img', { name: '香蕉' })
+
+  routes['GET /api/materials?page=1&tag_id=2'] = pageOf([])
+  fireEvent.change(screen.getByLabelText('依 Tag 篩選'), { target: { value: '2' } })
+  expect(await screen.findByText('沒有符合的素材。')).toBeInTheDocument()
+
+  routes['GET /api/materials?page=1&tag_id=2&q=%E8%98%8B'] = pageOf([])
+  fireEvent.change(screen.getByLabelText('搜尋名稱'), { target: { value: '蘋' } })
+  fireEvent.click(screen.getByRole('button', { name: '搜尋' }))
+
+  routes['GET /api/materials?page=1&tag_id=2&q=%E8%98%8B&mine=true'] = pageOf([])
+  fireEvent.click(screen.getByLabelText('只看我建立的'))
+
+  routes['GET /api/materials?page=1&tag_id=2&type=image&q=%E8%98%8B&mine=true'] = pageOf([])
+  fireEvent.change(screen.getByLabelText('依類型篩選'), { target: { value: 'image' } })
+
+  await waitFor(() =>
+    expect(paths(calls).at(-1)).toBe(
+      'GET /api/materials?page=1&tag_id=2&type=image&q=%E8%98%8B&mine=true',
+    ),
+  )
+})
+
+test('uploading shows progress, sends the form once and reloads the list', async () => {
+  const uploads = fakeUploads()
+  const { routes, calls } = start(pageOf([]))
+  await screen.findByText('沒有符合的素材。')
+  const file = new File(['pixels'], '紅蘋果.png', { type: 'image/png' })
+
+  fireEvent.change(screen.getByLabelText(/圖片檔/), { target: { files: [file] } })
+  expect(screen.getByLabelText('名稱')).toHaveValue('紅蘋果')
+  fireEvent.change(screen.getByLabelText('Tag'), { target: { value: '2' } })
+  fireEvent.click(screen.getByLabelText('只有我能用'))
+  const form = screen.getByRole('button', { name: '上傳' }).closest('form')!
+  fireEvent.submit(form)
+  fireEvent.submit(form)
+
+  await waitFor(() => expect(uploads).toHaveLength(1))
+  expect(screen.getByRole('button', { name: '上傳' })).toBeDisabled()
+  act(() => uploads[0].progress(30, 60))
+  expect(screen.getByLabelText('上傳進度')).toHaveValue(0.5)
+
+  routes['GET /api/materials?page=1'] = pageOf([material(9, '紅蘋果', { is_private: true })])
+  act(() => uploads[0].respond(201, material(9, '紅蘋果')))
+
+  expect(await screen.findByRole('img', { name: '紅蘋果' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('上傳進度')).toBeNull()
+  expect(screen.getByLabelText('名稱')).toHaveValue('')
+  expect(uploads).toHaveLength(1)
+  const sent = uploads[0]
+  expect(sent.path).toBe('/api/materials')
+  expect(sent.headers['X-CSRF-Protection']).toBe('1')
+  expect(sent.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+  expect(sent.form.get('file')).toBe(file)
+  expect(Object.fromEntries([...sent.form].filter(([key]) => key !== 'file'))).toEqual({
+    tag_id: '2',
+    name: '紅蘋果',
+    is_private: 'true',
+  })
+  expect(paths(calls).filter((path) => path === 'GET /api/tags')).toHaveLength(2)
+})
+
+test('a rejected upload shows the reason; a network failure keeps the key for the retry', async () => {
+  const uploads = fakeUploads()
+  start(pageOf([]))
+  await screen.findByText('沒有符合的素材。')
+  fireEvent.change(screen.getByLabelText(/圖片檔/), {
+    target: { files: [new File(['x'], 'a.png')] },
+  })
+  fireEvent.change(screen.getByLabelText('Tag'), { target: { value: '1' } })
+  // submit() skips jsdom's form validation, which does not see files set by a test.
+  const send = () =>
+    fireEvent.submit(screen.getByRole('button', { name: '上傳' }).closest('form')!)
+
+  send()
+  await waitFor(() => expect(uploads).toHaveLength(1))
+  act(() => uploads[0].fail())
+  expect(await screen.findByRole('alert')).toHaveTextContent('連線失敗，請再試一次')
+
+  send()
+  await waitFor(() => expect(uploads).toHaveLength(2))
+  act(() =>
+    uploads[1].respond(413, { code: 'file_too_large', message: '檔案超過 10 MB 的上限' }),
+  )
+  expect(await screen.findByRole('alert')).toHaveTextContent('檔案超過 10 MB 的上限')
+
+  send()
+  await waitFor(() => expect(uploads).toHaveLength(3))
+  act(() => uploads[2].respond(413, '<html>Request Entity Too Large</html>'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('上傳失敗，請確認檔案大小後再試一次')
+
+  const keys = uploads.map((upload) => upload.headers['Idempotency-Key'])
+  expect(keys[1]).toBe(keys[0])
+  expect(keys[2]).not.toBe(keys[1])
+})
+
+test('rename, share and delete ask first and then call the API', async () => {
+  const { routes, calls } = start(pageOf([material(3, '芭樂', { is_private: true })]))
+  routes['PATCH /api/materials/3'] = { status: 200, body: material(3, '芭樂') }
+  routes['DELETE /api/materials/3'] = { status: 204 }
+  const prompt = vi.spyOn(window, 'prompt')
+  const confirm = vi.spyOn(window, 'confirm')
+  const click = async (name: string) => {
+    await waitFor(() => expect(screen.getByRole('button', { name })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name }))
+  }
+  await screen.findByRole('img', { name: '芭樂' })
+
+  prompt.mockReturnValueOnce(null).mockReturnValueOnce('芭樂').mockReturnValueOnce('紅心芭樂')
+  await click('改名')
+  await click('改名')
+  await click('改名')
+  await waitFor(() => expect(calls.at(-3)?.body).toEqual({ name: '紅心芭樂' }))
+
+  confirm.mockReturnValueOnce(false).mockReturnValueOnce(true)
+  await click('改為共用')
+  await click('改為共用')
+  await waitFor(() => expect(calls.at(-3)?.body).toEqual({ is_private: false }))
+  expect(confirm.mock.calls[0][0]).toContain('不能改回')
+
+  confirm.mockReturnValueOnce(false).mockReturnValueOnce(true)
+  await click('刪除')
+  await click('刪除')
+  await waitFor(() => expect(paths(calls).at(-3)).toBe('DELETE /api/materials/3'))
+
+  expect(paths(calls).filter((path) => !path.startsWith('GET'))).toEqual([
+    'PATCH /api/materials/3',
+    'PATCH /api/materials/3',
+    'DELETE /api/materials/3',
+  ])
+})
+
+test('tags: add one, and delete only my own empty tags after confirming', async () => {
+  const { routes, calls } = start()
+  routes['POST /api/tags'] = { status: 201, body: {} }
+  routes['DELETE /api/tags/5'] = { status: 204 }
+  const confirm = vi.spyOn(window, 'confirm')
+  await screen.findByText('文具（0 個素材）')
+
+  expect(screen.getByRole('button', { name: '刪除 文具' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: '刪除 玩具' })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: '刪除 別人的' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '刪除 水果類' })).toBeNull()
+
+  fireEvent.change(screen.getByLabelText('新 Tag 的名稱'), { target: { value: '餐具' } })
+  fireEvent.click(screen.getByRole('button', { name: '新增 Tag' }))
+  await waitFor(() => expect(screen.getByLabelText('新 Tag 的名稱')).toHaveValue(''))
+  const post = calls.find((call) => call.method === 'POST')
+  expect(post?.body).toEqual({ name: '餐具' })
+  expect(post?.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+
+  confirm.mockReturnValueOnce(false).mockReturnValueOnce(true)
+  fireEvent.click(screen.getByRole('button', { name: '刪除 文具' }))
+  expect(paths(calls)).not.toContain('DELETE /api/tags/5')
+  fireEvent.click(screen.getByRole('button', { name: '刪除 文具' }))
+  await waitFor(() => expect(paths(calls)).toContain('DELETE /api/tags/5'))
+})
+
+test('a refusal from the server is shown', async () => {
+  const { routes } = start()
+  routes['POST /api/tags'] = {
+    status: 409,
+    body: { code: 'tag_name_taken', message: '已經有名為「文具」的 Tag' },
+  }
+  await screen.findByText('文具（0 個素材）')
+
+  fireEvent.change(screen.getByLabelText('新 Tag 的名稱'), { target: { value: '文具' } })
+  fireEvent.click(screen.getByRole('button', { name: '新增 Tag' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('已經有名為「文具」的 Tag')
+})

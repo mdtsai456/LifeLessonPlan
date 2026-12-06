@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app import db
 from app.main import create_app
+from app.storage import FolderStorage, Storage
 
 API = Path(__file__).resolve().parents[1]
 
@@ -55,13 +56,45 @@ def teacher_hash() -> str:
 
 
 @pytest.fixture
-def client(engine: Engine, clock: Clock, teacher_hash: str) -> TestClient:
-    """A client with Teacher001 / correct-password, sending the CSRF header."""
-    with Session(engine) as session:
-        session.add(db.Teacher(username="Teacher001", password_hash=teacher_hash))
-        session.commit()
+def storage(tmp_path: Path) -> FolderStorage:
+    return FolderStorage(tmp_path / "storage")
+
+
+def make_client(engine: Engine, storage: Storage) -> TestClient:
+    """A client that sends the CSRF header, on its own app instance."""
     return TestClient(
-        create_app(API / "no-dist", engine),
+        create_app(API / "no-dist", engine, storage),
         base_url="https://testserver",
         headers={"X-CSRF-Protection": "1"},
     )
+
+
+def add_teacher(engine: Engine, username: str, password_hash: str) -> None:
+    with Session(engine) as session:
+        session.add(db.Teacher(username=username, password_hash=password_hash))
+        session.commit()
+
+
+@pytest.fixture
+def client(engine: Engine, clock: Clock, storage: FolderStorage, teacher_hash: str) -> TestClient:
+    """Not logged in. Teacher001 / correct-password exists."""
+    add_teacher(engine, "Teacher001", teacher_hash)
+    return make_client(engine, storage)
+
+
+@pytest.fixture
+def teacher(client: TestClient) -> TestClient:
+    """A client logged in as Teacher001."""
+    client.post("/api/auth/login", json={"username": "Teacher001", "password": "correct-password"})
+    return client
+
+
+@pytest.fixture
+def other(
+    engine: Engine, teacher: TestClient, storage: FolderStorage, teacher_hash: str
+) -> TestClient:
+    """A second client logged in as Teacher002."""
+    add_teacher(engine, "Teacher002", teacher_hash)
+    client = make_client(engine, storage)
+    client.post("/api/auth/login", json={"username": "Teacher002", "password": "correct-password"})
+    return client

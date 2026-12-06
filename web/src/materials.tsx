@@ -1,0 +1,358 @@
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { api, ApiError, upload } from './api.ts'
+import { useAuth } from './auth.tsx'
+
+type Tag = {
+  id: number
+  name: string
+  is_system: boolean
+  created_by: string | null
+  material_count: number
+}
+type Material = {
+  id: number
+  tag_id: number
+  type: 'image' | 'model'
+  name: string
+  is_private: boolean
+  created_by: string
+}
+type Page = { items: Material[]; total: number; page: number; page_size: number }
+type Filters = { tagId: string; type: string; q: string; mine: boolean; page: number }
+
+const NO_FILTERS: Filters = { tagId: '', type: '', q: '', mine: false, page: 1 }
+
+function messageOf(error: unknown) {
+  return error instanceof ApiError ? error.message : '連線失敗，請再試一次'
+}
+
+/**
+ * One idempotency key per submission: kept across retries after a network
+ * failure, and renewed once the server has answered.
+ */
+function useSubmissionKey() {
+  const key = useRef<string | null>(null)
+  return async function submit<T>(send: (key: string) => Promise<T>): Promise<T> {
+    key.current ??= crypto.randomUUID()
+    try {
+      const result = await send(key.current)
+      key.current = null
+      return result
+    } catch (error) {
+      if (error instanceof ApiError) key.current = null
+      throw error
+    }
+  }
+}
+
+export function MaterialsPage() {
+  const me = useAuth().teacher?.username
+  const [tags, setTags] = useState<Tag[]>([])
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState<Page | null>(null)
+  const [version, setVersion] = useState(0)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState<number | null>(null)
+  const [newTag, setNewTag] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [name, setName] = useState('')
+  const [uploadTag, setUploadTag] = useState('')
+  const [isPrivate, setIsPrivate] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const submitUpload = useSubmissionKey()
+  const submitTag = useSubmissionKey()
+
+  // `version` goes up after every change, which reloads both lists.
+  useEffect(() => {
+    api<{ items: Tag[] }>('/api/tags').then(
+      (result) => setTags(result.items),
+      (caught) => setError(messageOf(caught)),
+    )
+  }, [version])
+
+  useEffect(() => {
+    const query = new URLSearchParams({ page: String(filters.page) })
+    if (filters.tagId) query.set('tag_id', filters.tagId)
+    if (filters.type) query.set('type', filters.type)
+    if (filters.q) query.set('q', filters.q)
+    if (filters.mine) query.set('mine', 'true')
+    api<Page>(`/api/materials?${query}`).then(setPage, (caught) => setError(messageOf(caught)))
+  }, [filters, version])
+
+  /** Runs one request at a time, reports its error, then reloads the lists. */
+  async function run(action: () => Promise<void>) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+      setVersion((current) => current + 1)
+    } catch (caught) {
+      setError(messageOf(caught))
+    } finally {
+      setBusy(false)
+      setProgress(null)
+    }
+  }
+
+  function chooseFile(chosen: File | null) {
+    setFile(chosen)
+    if (chosen && !name) setName(chosen.name.replace(/\.[^.]+$/, ''))
+  }
+
+  function sendUpload(event: FormEvent) {
+    event.preventDefault()
+    if (!file) return
+    run(async () => {
+      const form = new FormData()
+      form.set('file', file)
+      form.set('tag_id', uploadTag)
+      form.set('name', name)
+      form.set('is_private', String(isPrivate))
+      setProgress(0)
+      await submitUpload((key) => upload('/api/materials', form, key, setProgress))
+      setFile(null)
+      setName('')
+      setIsPrivate(false)
+      if (fileInput.current) fileInput.current.value = ''
+      setFilters({ ...filters, page: 1 })
+    })
+  }
+
+  function addTag(event: FormEvent) {
+    event.preventDefault()
+    run(async () => {
+      await submitTag((key) =>
+        api('/api/tags', { method: 'POST', body: { name: newTag }, idempotencyKey: key }),
+      )
+      setNewTag('')
+    })
+  }
+
+  function removeTag(tag: Tag) {
+    if (!window.confirm(`確定刪除 Tag「${tag.name}」嗎？`)) return
+    run(async () => {
+      await api(`/api/tags/${tag.id}`, { method: 'DELETE' })
+      if (filters.tagId === String(tag.id)) setFilters({ ...filters, tagId: '', page: 1 })
+    })
+  }
+
+  function rename(material: Material) {
+    const next = window.prompt('新的名稱', material.name)
+    if (next === null || next.trim() === '' || next === material.name) return
+    run(() => api(`/api/materials/${material.id}`, { method: 'PATCH', body: { name: next } }))
+  }
+
+  function share(material: Material) {
+    const sure = window.confirm(
+      `把「${material.name}」改為共用嗎？\n所有老師都能看到並使用，之後不能改回只有自己能用。`,
+    )
+    if (!sure) return
+    run(() =>
+      api(`/api/materials/${material.id}`, { method: 'PATCH', body: { is_private: false } }),
+    )
+  }
+
+  function remove(material: Material) {
+    if (!window.confirm(`確定刪除素材「${material.name}」嗎？刪除後無法復原。`)) return
+    run(() => api(`/api/materials/${material.id}`, { method: 'DELETE' }))
+  }
+
+  const tagName = (id: number) => tags.find((tag) => tag.id === id)?.name ?? ''
+  const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
+
+  return (
+    <main>
+      <h2>素材庫</h2>
+      {error && <p role="alert">{error}</p>}
+
+      <form onSubmit={sendUpload} className="panel">
+        <h3>上傳圖片</h3>
+        <label>
+          圖片檔（PNG、JPEG、WebP，最大 10 MB）
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
+            required
+          />
+        </label>
+        <label>
+          Tag
+          <select value={uploadTag} onChange={(event) => setUploadTag(event.target.value)} required>
+            <option value="">請選擇</option>
+            {tags.map((tag) => (
+              <option key={tag.id} value={tag.id}>
+                {tag.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          名稱
+          <input value={name} onChange={(event) => setName(event.target.value)} required />
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={isPrivate}
+            onChange={(event) => setIsPrivate(event.target.checked)}
+          />
+          只有我能用
+        </label>
+        <button type="submit" disabled={busy}>
+          上傳
+        </button>
+        {progress !== null && (
+          <progress aria-label="上傳進度" value={progress} max={1}>
+            {Math.round(progress * 100)}%
+          </progress>
+        )}
+      </form>
+
+      <details className="panel">
+        <summary>管理 Tag</summary>
+        <ul className="plain">
+          {tags.map((tag) => (
+            <li key={tag.id} className="row">
+              <span className="name">
+                {tag.name}（{tag.material_count} 個素材）
+              </span>
+              <small>{tag.is_system ? '系統' : tag.created_by}</small>
+              {!tag.is_system && tag.created_by === me && (
+                <button
+                  type="button"
+                  disabled={busy || tag.material_count > 0}
+                  title={tag.material_count > 0 ? '底下還有素材，不能刪除' : undefined}
+                  onClick={() => removeTag(tag)}
+                >
+                  刪除 {tag.name}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={addTag} className="row">
+          <input
+            aria-label="新 Tag 的名稱"
+            placeholder="新 Tag 的名稱"
+            value={newTag}
+            onChange={(event) => setNewTag(event.target.value)}
+            required
+          />
+          <button type="submit" disabled={busy}>
+            新增 Tag
+          </button>
+        </form>
+      </details>
+
+      <form
+        className="row filters"
+        onSubmit={(event) => {
+          event.preventDefault()
+          setFilters({ ...filters, q: search, page: 1 })
+        }}
+      >
+        <select
+          aria-label="依 Tag 篩選"
+          value={filters.tagId}
+          onChange={(event) => setFilters({ ...filters, tagId: event.target.value, page: 1 })}
+        >
+          <option value="">全部 Tag</option>
+          {tags.map((tag) => (
+            <option key={tag.id} value={tag.id}>
+              {tag.name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="依類型篩選"
+          value={filters.type}
+          onChange={(event) => setFilters({ ...filters, type: event.target.value, page: 1 })}
+        >
+          <option value="">全部類型</option>
+          <option value="image">圖片</option>
+          <option value="model">模型</option>
+        </select>
+        <input
+          aria-label="搜尋名稱"
+          placeholder="搜尋名稱"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <button type="submit">搜尋</button>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={filters.mine}
+            onChange={(event) => setFilters({ ...filters, mine: event.target.checked, page: 1 })}
+          />
+          只看我建立的
+        </label>
+      </form>
+
+      {!page ? (
+        <p>載入中…</p>
+      ) : page.total === 0 ? (
+        <p>沒有符合的素材。</p>
+      ) : (
+        <>
+          <ul className="grid">
+            {page.items.map((material) => (
+              <li key={material.id}>
+                <img
+                  src={`/api/materials/${material.id}/thumbnail`}
+                  alt={material.name}
+                  loading="lazy"
+                />
+                <strong>{material.name}</strong>
+                <small>
+                  {tagName(material.tag_id)}・{material.created_by}
+                  {material.is_private && '・只有我能用'}
+                </small>
+                {material.created_by === me && (
+                  <div className="row">
+                    <button type="button" disabled={busy} onClick={() => rename(material)}>
+                      改名
+                    </button>
+                    {material.is_private && (
+                      <button type="button" disabled={busy} onClick={() => share(material)}>
+                        改為共用
+                      </button>
+                    )}
+                    <button type="button" disabled={busy} onClick={() => remove(material)}>
+                      刪除
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="row">
+            <button
+              type="button"
+              disabled={page.page <= 1}
+              onClick={() => setFilters({ ...filters, page: filters.page - 1 })}
+            >
+              上一頁
+            </button>
+            <span>
+              第 {page.page} / {lastPage} 頁，共 {page.total} 個
+            </span>
+            <button
+              type="button"
+              disabled={page.page >= lastPage}
+              onClick={() => setFilters({ ...filters, page: filters.page + 1 })}
+            >
+              下一頁
+            </button>
+          </div>
+        </>
+      )}
+    </main>
+  )
+}

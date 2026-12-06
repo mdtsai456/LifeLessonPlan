@@ -24,3 +24,6 @@ coverage/
 *.db
 *.db-wal
 *.db-shm
+
+# 本機開發的素材檔案
+storage/

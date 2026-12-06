@@ -583,7 +583,7 @@ flowchart TD
 - 不設固定上線日期，依 Issue 逐一實作。Web 端每個 Issue 一個 PR；`main` 受保護，CI 必須通過，採 squash merge，由專案負責人審查合併。
 - 交付順序：先完成貫通的最小路徑，接著做 fal.ai 模型生成（其餘四款遊戲都需要模型素材，而模型只能經由生成建立），再依 DecisionParkour、SortArena、PairVacuum、MarketShopping 的順序做其餘四款遊戲，最後是 fal.ai 圖片生成（沿用同一套串接）。後續 Issue 於前一段完成後再開。
 
-第一段交付的 Issue：
+第一段交付的 Issue（已開在 GitHub Issues，標題以 1 至 12 編號；本文件的「第 N 號」指標題編號，不是 GitHub 的 Issue 編號）：
 
 1. repo 骨架與工具設定
 2. GitHub Actions 品質檢查

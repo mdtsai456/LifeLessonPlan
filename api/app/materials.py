@@ -258,4 +258,6 @@ def material_thumbnail(
     material_id: int, request: Request, teacher: Teacher, session: ReadDb
 ) -> Response:
     material, _ = visible_material(session, teacher, material_id)
-    return serve(request, material.thumbnail_key, material.content_type)
+    # A model's thumbnail is a picture, so its type comes from the file and not the material.
+    is_png = material.thumbnail_key.endswith(".png")
+    return serve(request, material.thumbnail_key, "image/png" if is_png else "image/jpeg")

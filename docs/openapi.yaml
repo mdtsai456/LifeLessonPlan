@@ -18,6 +18,7 @@ tags:
   - name: students
   - name: tags
   - name: materials
+  - name: generations
   - name: configurations
   - name: game-flow
   - name: unity
@@ -406,6 +407,111 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
 
+  /api/generations:
+    get:
+      tags: [generations]
+      summary: 列出自己進行中與待確認的生成結果
+      description: 只有發起的老師看得到。未確認的結果 24 小時後自動清除。
+      responses:
+        "200":
+          description: 由新到舊
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Generation" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [generations]
+      summary: 由素材庫的一張圖片生成 3D 模型
+      description: 立刻回應，生成在背景進行；用列表查詢進度。相同識別碼重送不會重複生成，也不會重複付費。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_material_id, tag_id]
+              additionalProperties: false
+              properties:
+                source_material_id: { description: 來源圖片，必須是自己看得到的圖片素材, type: integer }
+                tag_id: { description: 生成的模型要放進哪個 Tag, type: integer }
+      responses:
+        "201":
+          description: 已開始生成
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Generation" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /api/generations/{generation_id}:
+    parameters:
+      - $ref: "#/components/parameters/GenerationId"
+    delete:
+      tags: [generations]
+      summary: 取消生成，或捨棄生成結果
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      responses:
+        "204": { description: 已刪除 }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/generations/{generation_id}/file:
+    parameters:
+      - $ref: "#/components/parameters/GenerationId"
+    get:
+      tags: [generations]
+      summary: 下載生成結果供預覽
+      responses:
+        "200":
+          description: GLB 檔案
+          content:
+            model/gltf-binary: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/generations/{generation_id}/confirm:
+    parameters:
+      - $ref: "#/components/parameters/GenerationId"
+    post:
+      tags: [generations]
+      summary: 確認並命名，生成結果成為正式素材
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1 }
+                is_private: { type: boolean, default: false }
+      responses:
+        "201":
+          description: 建立的模型素材
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Material" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /api/students/{student_id}/configurations:
     parameters:
       - $ref: "#/components/parameters/StudentId"
@@ -706,6 +812,11 @@ components:
       in: path
       required: true
       schema: { type: integer }
+    GenerationId:
+      name: generation_id
+      in: path
+      required: true
+      schema: { type: integer }
     ConfigurationId:
       name: configuration_id
       in: path
@@ -844,6 +955,22 @@ components:
         created_by: { description: 建立者的帳號, type: string }
         content_type: { type: string, examples: [image/png] }
         size_bytes: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    Generation:
+      type: object
+      required: [id, tag_id, source_material_id, status, error, size_bytes, triangles, created_at]
+      properties:
+        id: { type: integer }
+        tag_id: { type: integer }
+        source_material_id: { type: integer }
+        status:
+          description: "`running` 生成中；`ready` 可預覽與確認；`failed` 失敗，原因在 `error`。"
+          type: string
+          enum: [running, ready, failed]
+        error: { description: 失敗原因；沒有失敗時為空字串, type: string }
+        size_bytes: { description: "`ready` 時為模型檔案大小，其餘為 0", type: integer }
+        triangles: { description: "`ready` 時為三角面數，其餘為 0", type: integer }
         created_at: { type: string, format: date-time }
 
     GameType:

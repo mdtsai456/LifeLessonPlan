@@ -32,10 +32,11 @@ const pageOf = (items: object[], total = items.length, page = 1) => ({
   body: { items, total, page, page_size: 50 },
 })
 
-function start(materials = pageOf([material(1, '蘋果')])) {
+function start(materials = pageOf([material(1, '蘋果')]), generations: object[] = []) {
   const routes: Parameters<typeof fakeServer>[0] = {
     'GET /api/auth/me': { status: 200, body: { username: 'Teacher001' } },
     'GET /api/tags': { status: 200, body: { items: TAGS } },
+    'GET /api/generations': { status: 200, body: { items: generations } },
     'GET /api/materials?page=1': materials,
   }
   const calls = fakeServer(routes)
@@ -82,7 +83,7 @@ test('only the creator gets rename, share and delete buttons', async () => {
     expect(within(card('蘋果')).getByRole('button', { name: '改名' })).toBeVisible(),
   )
   expect(within(card('蘋果')).queryByRole('button', { name: '改為共用' })).toBeNull()
-  expect(within(card('香蕉')).queryByRole('button')).toBeNull()
+  expect(within(card('香蕉')).queryByRole('button', { name: /改名|改為共用|刪除/ })).toBeNull()
   expect(within(card('芭樂')).getByRole('button', { name: '改為共用' })).toBeVisible()
 })
 
@@ -203,18 +204,19 @@ test('rename, share and delete ask first and then call the API', async () => {
   await click('改名')
   await click('改名')
   await click('改名')
-  await waitFor(() => expect(calls.at(-3)?.body).toEqual({ name: '紅心芭樂' }))
+  const patches = () => calls.filter((call) => call.method === 'PATCH')
+  await waitFor(() => expect(patches().at(-1)?.body).toEqual({ name: '紅心芭樂' }))
 
   confirm.mockReturnValueOnce(false).mockReturnValueOnce(true)
   await click('改為共用')
   await click('改為共用')
-  await waitFor(() => expect(calls.at(-3)?.body).toEqual({ is_private: false }))
+  await waitFor(() => expect(patches().at(-1)?.body).toEqual({ is_private: false }))
   expect(confirm.mock.calls[0][0]).toContain('不能改回')
 
   confirm.mockReturnValueOnce(false).mockReturnValueOnce(true)
   await click('刪除')
   await click('刪除')
-  await waitFor(() => expect(paths(calls).at(-3)).toBe('DELETE /api/materials/3'))
+  await waitFor(() => expect(paths(calls)).toContain('DELETE /api/materials/3'))
 
   expect(paths(calls).filter((path) => !path.startsWith('GET'))).toEqual([
     'PATCH /api/materials/3',
@@ -261,4 +263,69 @@ test('a refusal from the server is shown', async () => {
   fireEvent.click(screen.getByRole('button', { name: '新增 Tag' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('已經有名為「文具」的 Tag')
+})
+
+const generation = (id: number, status: string, extra: object = {}) => ({
+  id,
+  source_material_id: 1,
+  status,
+  error: '',
+  size_bytes: 0,
+  triangles: 0,
+  ...extra,
+})
+const generationsOf = (...items: object[]) => ({ status: 200, body: { items } })
+
+test('generates a model from a picture, follows it, and confirms it with a name', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const { routes, calls } = start(
+    pageOf([material(1, '蘋果'), material(2, '蘋果模型', { type: 'model' })]),
+  )
+  await screen.findByText('蘋果')
+  // Only pictures can be turned into models.
+  expect(screen.getAllByRole('button', { name: '生成 3D 模型' })).toHaveLength(1)
+  expect(screen.queryByRole('region', { name: '待確認的生成結果' })).toBeNull()
+
+  routes['POST /api/generations'] = { status: 201, body: generation(9, 'running') }
+  routes['GET /api/generations'] = generationsOf(generation(9, 'running'))
+  fireEvent.click(screen.getByRole('button', { name: '生成 3D 模型' }))
+  const pending = within(await screen.findByRole('region', { name: '待確認的生成結果' }))
+  expect(pending.getByText('生成中…')).toBeInTheDocument()
+  const post = calls.find((call) => call.method === 'POST')
+  expect(post?.body).toEqual({ source_material_id: 1, tag_id: 2 })
+  expect(post?.headers['Idempotency-Key']).toBeTruthy()
+
+  routes['GET /api/generations'] = generationsOf(
+    generation(9, 'ready', { size_bytes: 2621440, triangles: 1234 }),
+  )
+  await act(() => vi.advanceTimersByTimeAsync(5000))
+  expect(await pending.findByText('1234 個三角面・2.5 MB')).toBeInTheDocument()
+  expect(pending.getByRole('link', { name: '下載預覽' })).toHaveAttribute(
+    'href',
+    '/api/generations/9/file',
+  )
+
+  routes['POST /api/generations/9/confirm'] = { status: 201, body: material(3, '蘋果模型') }
+  routes['GET /api/generations'] = generationsOf()
+  fireEvent.change(pending.getByLabelText('模型名稱'), { target: { value: '蘋果模型' } })
+  fireEvent.click(pending.getByRole('button', { name: '確認加入素材庫' }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: '待確認的生成結果' })).toBeNull())
+  expect(calls.find((call) => call.path === '/api/generations/9/confirm')?.body).toEqual({
+    name: '蘋果模型',
+  })
+  vi.useRealTimers()
+})
+
+test('a failed generation shows why and can be removed', async () => {
+  const { routes, calls } = start(undefined, [
+    generation(4, 'failed', { error: '生成的模型不符合素材規格：25000 個三角面，超過 20000 個' }),
+  ])
+  routes['DELETE /api/generations/4'] = { status: 204 }
+  const pending = within(await screen.findByRole('region', { name: '待確認的生成結果' }))
+  expect(pending.getByText(/25000 個三角面/)).toBeInTheDocument()
+
+  routes['GET /api/generations'] = generationsOf()
+  fireEvent.click(pending.getByRole('button', { name: '取消' }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: '待確認的生成結果' })).toBeNull())
+  expect(paths(calls)).toContain('DELETE /api/generations/4')
 })

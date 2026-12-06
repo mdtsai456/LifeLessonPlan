@@ -117,6 +117,32 @@ class Material(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime)
 
 
+class Generation(Base):
+    """A model being generated, or generated and waiting for the teacher to confirm it."""
+
+    __tablename__ = "generations"
+    __table_args__ = (
+        CheckConstraint("status IN ('running', 'ready', 'failed')", name="generation_status"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    teacher_id: Mapped[int] = mapped_column(ForeignKey("teachers.id"), index=True)
+    tag_id: Mapped[int] = mapped_column(ForeignKey("tags.id"))
+    source_material_id: Mapped[int] = mapped_column(ForeignKey("materials.id"))
+    status: Mapped[str] = mapped_column(String)
+    tier: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Empty until the provider has accepted the request.
+    status_url: Mapped[str] = mapped_column(String, default="", server_default="")
+    response_url: Mapped[str] = mapped_column(String, default="", server_default="")
+    object_key: Mapped[str] = mapped_column(String, default="", server_default="")
+    size_bytes: Mapped[int] = mapped_column(default=0, server_default="0")
+    triangles: Mapped[int] = mapped_column(default=0, server_default="0")
+    error: Mapped[str] = mapped_column(String, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class GameConfiguration(Base):
     __tablename__ = "game_configurations"
     __table_args__ = {"sqlite_autoincrement": True}

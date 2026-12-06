@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app import db
 from app.config import CONFIG
+from app.generations import discard_old
 from app.storage import Storage, make_backup_storage, make_storage
 
 TASKS = CONFIG["tasks"]
@@ -65,6 +66,7 @@ def clean_up(engine: Engine, storage: Storage) -> dict[str, int]:
         "login_sessions": sessions.rowcount,  # type: ignore[attr-defined]
         "operations": operations.rowcount,  # type: ignore[attr-defined]
         "orphan_files": len(orphans),
+        "generations": discard_old(engine, storage),
     }
 
 
@@ -117,7 +119,8 @@ def restore(database: Path, storage: Storage, backup: Storage, day: date) -> dic
 
 
 def content_type_of(key: str) -> str:
-    return "image/png" if key.endswith(".png") else "image/jpeg"
+    extension = key.rsplit(".", 1)[-1]
+    return {"png": "image/png", "glb": "model/gltf-binary"}.get(extension, "image/jpeg")
 
 
 def run(name: str, task: Callable[[], dict[str, int]]) -> bool:

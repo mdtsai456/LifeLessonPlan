@@ -8,15 +8,30 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import Engine
 
-from app import auth, configurations, db, game_flows, materials, students, tags, tasks, unity
+from app import (
+    auth,
+    configurations,
+    db,
+    game_flows,
+    generations,
+    materials,
+    students,
+    tags,
+    tasks,
+    unity,
+)
 from app.errors import ApiError, error_response, handle_api_error, handle_validation_error
+from app.fal import Fal, Generator
 from app.storage import Storage, make_backup_storage, make_storage
 
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 
 
 def create_app(
-    web_dist: Path = WEB_DIST, engine: Engine | None = None, storage: Storage | None = None
+    web_dist: Path = WEB_DIST,
+    engine: Engine | None = None,
+    storage: Storage | None = None,
+    generator: Generator | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -24,12 +39,17 @@ def create_app(
         background = asyncio.create_task(
             tasks.loop(app.state.engine, app.state.storage, make_backup_storage())
         )
+        generating = asyncio.create_task(
+            generations.loop(app.state.engine, app.state.storage, app.state.generator)
+        )
         yield
         background.cancel()
+        generating.cancel()
 
     app = FastAPI(title="LifeLessonPlan", lifespan=lifespan)
     app.state.engine = engine or db.make_engine()
     app.state.storage = storage or make_storage()
+    app.state.generator = generator or Fal()
     app.state.unity_limiter = unity.RateLimiter()
     app.add_exception_handler(ApiError, handle_api_error)
 
@@ -59,6 +79,7 @@ def create_app(
     app.include_router(students.router)
     app.include_router(tags.router)
     app.include_router(materials.router)
+    app.include_router(generations.router)
     app.include_router(configurations.router)
     app.include_router(game_flows.router)
     app.include_router(unity.router)

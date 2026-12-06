@@ -167,6 +167,13 @@ h3 {
 
 a {
   color: var(--green);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 small {
@@ -501,6 +508,33 @@ label.check input {
   box-shadow: var(--shadow-2);
 }
 
+/* On a narrow screen the name takes a line of its own and the actions wrap under it. */
+.students .row {
+  flex-wrap: wrap;
+}
+
+.students .row .name {
+  flex-basis: 10rem;
+  overflow-wrap: anywhere;
+}
+
+.students code {
+  overflow-wrap: anywhere;
+}
+
+/* The links on a student's row read as quiet buttons. */
+.students li a {
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.5rem;
+  white-space: nowrap;
+  transition: background var(--fast) var(--ease);
+}
+
+.students li a:hover {
+  background: var(--green-soft);
+  text-decoration: none;
+}
+
 /* Material cards */
 
 .grid {
@@ -541,6 +575,31 @@ label.check input {
   background: #fff;
 }
 
+.grid strong {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.grid li > button {
+  padding: 0.3rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.badge {
+  justify-self: start;
+  padding: 0.05rem 0.5rem;
+  border-radius: 1rem;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .grid .row {
   flex-wrap: wrap;
 }
@@ -574,8 +633,14 @@ label.check input {
 .card {
   max-width: 22rem;
   margin: 15vh auto 0;
-  padding: 1.5rem;
+  padding: 1.75rem 1.5rem 1.5rem;
+  border-top: 4px solid var(--green);
   box-shadow: var(--shadow-2);
+}
+
+/* A panel inside a panel leaves the spacing to the outer one. */
+.panel .panel {
+  margin-bottom: 0;
 }
 
 .card.wide {

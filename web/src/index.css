@@ -782,3 +782,32 @@ model-viewer.preview {
     flex-basis: 100%;
   }
 }
+
+/* DecisionParkour questions: one row each, the correct object marked in green. */
+.questions li {
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+}
+
+.slot.correct {
+  border-color: var(--green);
+  border-style: solid;
+}
+
+.slot.correct {
+  position: relative;
+}
+
+.slot.correct::after {
+  content: '正確';
+  position: absolute;
+  top: 0.25rem;
+  left: 0.25rem;
+  padding: 0 0.4rem;
+  border-radius: 0.5rem;
+  background: var(--green);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}

@@ -19,7 +19,14 @@ test('no page is wider than the screen at any supported width', async ({ page })
 
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 })
-    for (const path of ['/', '/materials', configurations!, `${configurations}/new`, flow!]) {
+    for (const path of [
+      '/',
+      '/materials',
+      configurations!,
+      `${configurations}/new`,
+      `${configurations}/new?game=decision_parkour`,
+      flow!,
+    ]) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 2 })).toBeVisible()
       const overflow = await page.evaluate(

@@ -1,0 +1,155 @@
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, func, select
+from sqlalchemy.orm import Session
+
+from app import db
+from tests.conftest import Clock
+
+GOOD = {"username": "Teacher001", "password": "correct-password"}
+BAD = {"username": "Teacher001", "password": "wrong"}
+
+
+def login(client: TestClient, body: dict[str, str] = GOOD) -> int:
+    status: int = client.post("/api/auth/login", json=body).status_code
+    return status
+
+
+def test_login_sets_a_protected_cookie_and_identifies_the_teacher(client: TestClient) -> None:
+    response = client.post("/api/auth/login", json=GOOD)
+
+    assert response.status_code == 200
+    assert response.json() == {"username": "Teacher001"}
+    cookie = response.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "secure" in cookie and "samesite=lax" in cookie
+    assert "max-age=86400" in cookie
+    assert client.get("/api/auth/me").json() == {"username": "Teacher001"}
+
+
+def test_only_the_hash_of_the_cookie_is_stored(client: TestClient, engine: Engine) -> None:
+    login(client)
+    with Session(engine) as session:
+        stored = session.scalar(select(db.LoginSession.token_hash))
+    assert stored != client.cookies["session"]
+
+
+def test_wrong_password_and_unknown_user_get_the_same_error(client: TestClient) -> None:
+    wrong = client.post("/api/auth/login", json=BAD)
+    unknown = client.post("/api/auth/login", json={"username": "Nobody", "password": "x"})
+
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json() == unknown.json()
+    assert wrong.json()["code"] == "invalid_credentials"
+    assert "session" not in client.cookies
+
+
+def test_malformed_login_body_is_a_validation_error(client: TestClient) -> None:
+    response = client.post("/api/auth/login", json={"username": "Teacher001"})
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["details"][0]["field"] == "password"
+
+
+def test_without_login_me_and_logout_are_rejected(client: TestClient) -> None:
+    for response in (client.get("/api/auth/me"), client.post("/api/auth/logout")):
+        assert response.status_code == 401
+        assert response.json()["code"] == "unauthenticated"
+
+
+def test_unknown_cookie_is_rejected(client: TestClient) -> None:
+    client.cookies.set("session", "made-up")
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_logout_ends_the_session_on_the_server(client: TestClient) -> None:
+    login(client)
+    token = client.cookies["session"]
+
+    assert client.post("/api/auth/logout").status_code == 204
+    assert "session" not in client.cookies
+
+    client.cookies.set("session", token)
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_session_expires_exactly_at_24_hours(client: TestClient, clock: Clock) -> None:
+    login(client)
+
+    clock.advance(hours=23, minutes=59, seconds=59)
+    assert client.get("/api/auth/me").status_code == 200
+
+    clock.advance(seconds=1)
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_using_the_session_does_not_extend_it(client: TestClient, clock: Clock) -> None:
+    login(client)
+    clock.advance(hours=23)
+    client.get("/api/auth/me")
+    clock.advance(hours=1)
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_five_failures_lock_the_account_even_for_the_right_password(client: TestClient) -> None:
+    assert [login(client, BAD) for _ in range(5)] == [401] * 5
+
+    response = client.post("/api/auth/login", json=GOOD)
+    assert response.status_code == 429
+    assert response.json()["code"] == "account_locked"
+
+
+def test_four_failures_do_not_lock(client: TestClient) -> None:
+    for _ in range(4):
+        login(client, BAD)
+    assert login(client) == 200
+
+
+def test_lock_lifts_after_15_minutes(client: TestClient, clock: Clock) -> None:
+    for _ in range(5):
+        login(client, BAD)
+
+    clock.advance(minutes=14, seconds=59)
+    assert login(client) == 429
+
+    clock.advance(seconds=1)
+    assert login(client) == 200
+
+
+def test_failures_outside_the_15_minute_window_do_not_add_up(
+    client: TestClient, clock: Clock
+) -> None:
+    for _ in range(4):
+        login(client, BAD)
+    clock.advance(minutes=15, seconds=1)
+    login(client, BAD)
+
+    assert login(client) == 200
+
+
+def test_successful_login_clears_the_failure_count(client: TestClient) -> None:
+    for _ in range(4):
+        login(client, BAD)
+    login(client)
+    for _ in range(4):
+        login(client, BAD)
+
+    assert login(client) == 200
+
+
+def test_write_requests_without_the_csrf_header_are_rejected(
+    client: TestClient, engine: Engine
+) -> None:
+    del client.headers["X-CSRF-Protection"]
+
+    response = client.post("/api/auth/login", json=GOOD)
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "csrf_header_missing"
+    with Session(engine) as session:
+        assert session.scalar(select(func.count()).select_from(db.LoginSession)) == 0
+
+
+def test_read_requests_do_not_need_the_csrf_header(client: TestClient) -> None:
+    login(client)
+    del client.headers["X-CSRF-Protection"]
+    assert client.get("/api/auth/me").status_code == 200

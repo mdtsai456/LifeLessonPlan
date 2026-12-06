@@ -35,33 +35,6 @@
 - 每條連線都執行 `PRAGMA foreign_keys = ON`、`journal_mode = WAL`、`busy_timeout = 5000`。
 - 外鍵除了下面標示「連帶刪除」的以外，一律使用預設的 `NO ACTION`：被引用的資料列刪不掉。應用程式先自行檢查並回傳清楚的錯誤，外鍵是最後一道防線。
 
-### teachers
-
-| 欄位 | 型別 | 限制 |
-|---|---|---|
-| id | INTEGER | 主鍵 |
-| username | TEXT | NOT NULL，UNIQUE。`Teacher001` 至 `Teacher100` |
-| password_hash | TEXT | NOT NULL。Argon2id |
-| failed_login_count | INTEGER | NOT NULL，預設 0 |
-| failed_login_window_start | DATETIME | 可為 NULL |
-| locked_until | DATETIME | 可為 NULL |
-| last_student_sequence | INTEGER | NOT NULL，預設 0。已發出的最大學生流水號 |
-| created_at | DATETIME | NOT NULL |
-
-登入鎖定：登入失敗時，若距離 `failed_login_window_start` 已超過視窗長度，把計數重設為 1 並更新視窗起點，否則計數加一。計數達到上限時設定 `locked_until`。`locked_until` 尚未到期時，不論密碼對錯一律回 `account_locked`。登入成功時清除這三個欄位。
-
-### login_sessions
-
-| 欄位 | 型別 | 限制 |
-|---|---|---|
-| id | INTEGER | 主鍵 |
-| token_hash | TEXT | NOT NULL，UNIQUE。Cookie 值的 SHA-256 |
-| teacher_id | INTEGER | NOT NULL，外鍵 teachers，連帶刪除 |
-| created_at | DATETIME | NOT NULL |
-| expires_at | DATETIME | NOT NULL，有索引。等於 `created_at` 加 24 小時，之後不再更動 |
-
-Cookie 的值是隨機的 256 位元字串，資料庫只存雜湊。登出時刪除該列。
-
 ### students
 
 | 欄位 | 型別 | 限制 |

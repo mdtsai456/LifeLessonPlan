@@ -27,6 +27,7 @@ from app.materials import visible_to
 from app.students import own_student
 
 LIMITS = CONFIG["limits"]
+PARKOUR = CONFIG["decision_parkour"]
 COPY_SUFFIX = "（副本）"
 
 router = APIRouter(prefix="/api", tags=["configurations"])
@@ -45,12 +46,25 @@ Line = Annotated[
     ),
 ]
 Dialogue = Annotated[list[Line], Field(max_length=LIMITS["dialogue_max_lines"])]
-ThreeMaterials = Annotated[list[Annotated[int, Field(ge=1)]], Field(min_length=3, max_length=3)]
+MaterialId = Annotated[int, Field(ge=1)]
+ThreeMaterials = Annotated[list[MaterialId], Field(min_length=3, max_length=3)]
+GameType = Literal["memory_match", "decision_parkour"]
 
 
-class MemoryMatchSettings(BaseModel):
+class Settings(BaseModel):
+    """What every game's settings can tell the shared configuration code."""
+
     model_config = ConfigDict(extra="forbid")
 
+    def material_ids(self) -> list[int]:
+        """Every material the settings use, each one once."""
+        raise NotImplementedError
+
+    def material_type(self) -> str:
+        raise NotImplementedError
+
+
+class MemoryMatchSettings(Settings):
     memory_seconds: Annotated[float, Field(gt=0)]
     pair_material_ids: ThreeMaterials
     distractor_material_ids: ThreeMaterials
@@ -75,8 +89,46 @@ class MemoryMatchSettings(BaseModel):
         return "image"
 
 
-# One entry per game; the other four games are added here in their own stages.
-GAMES: dict[str, tuple[int, type[MemoryMatchSettings]]] = {"memory_match": (1, MemoryMatchSettings)}
+class Question(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    correct_material_id: MaterialId
+    distractor_material_ids: Annotated[list[MaterialId], Field(min_length=2, max_length=2)]
+
+    @model_validator(mode="after")
+    def three_different_materials(self) -> "Question":
+        if len({self.correct_material_id, *self.distractor_material_ids}) != 3:
+            raise ValueError("同一題的三個素材不能重複")
+        return self
+
+
+class DecisionParkourSettings(Settings):
+    theme: Name
+    speed: Annotated[float, Field(gt=0, allow_inf_nan=False)]
+    questions: Annotated[
+        list[Question],
+        Field(min_length=PARKOUR["min_questions"], max_length=PARKOUR["max_questions"]),
+    ]
+
+    def material_ids(self) -> list[int]:
+        # Different questions may share a material, so repeats are dropped.
+        used = [
+            material_id
+            for question in self.questions
+            for material_id in (question.correct_material_id, *question.distractor_material_ids)
+        ]
+        return list(dict.fromkeys(used))
+
+    def material_type(self) -> str:
+        return "model"
+
+
+# One entry per game: its schema version and its settings. The other three games are added
+# here in their own stages.
+GAMES: dict[str, tuple[int, type[Settings]]] = {
+    "memory_match": (1, MemoryMatchSettings),
+    "decision_parkour": (1, DecisionParkourSettings),
+}
 
 
 class Content(BaseModel):
@@ -89,7 +141,7 @@ class Content(BaseModel):
 
 
 class NewConfiguration(Content):
-    game_type: Literal["memory_match"]
+    game_type: GameType
 
 
 class UpdatedConfiguration(Content):
@@ -148,7 +200,7 @@ def own_configuration(
 
 def checked_settings(
     session: Session, teacher: db.Teacher, game_type: str, raw: dict[str, Any]
-) -> MemoryMatchSettings:
+) -> Settings:
     """Validate the game's settings and that every material may be used by this teacher."""
     try:
         settings = GAMES[game_type][1].model_validate(raw)
@@ -182,7 +234,7 @@ def checked_settings(
     return settings
 
 
-def stored_content(body: Content, settings: MemoryMatchSettings) -> str:
+def stored_content(body: Content, settings: Settings) -> str:
     return json.dumps(
         {
             "opening_dialogue": body.opening_dialogue,
@@ -221,7 +273,7 @@ def list_configurations(
     student_id: int,
     teacher: Teacher,
     session: ReadDb,
-    game_type: Literal["memory_match"] | None = None,
+    game_type: GameType | None = None,
 ) -> dict[str, Any]:
     own_student(session, teacher, student_id)
     query = select(db.GameConfiguration).where(db.GameConfiguration.student_id == student_id)

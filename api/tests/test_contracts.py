@@ -30,7 +30,7 @@ def test_openapi_file_is_valid() -> None:
     validate(spec, base_uri=base_uri)
 
 
-@pytest.mark.parametrize("name", ["memory-match", "game-flow"])
+@pytest.mark.parametrize("name", ["memory-match", "decision-parkour", "game-flow"])
 def test_schema_accepts_valid_example_and_rejects_invalid_one(name: str) -> None:
     schema = validator(name)
     schema.validate(load(SCHEMAS / "examples" / f"{name}.valid.json"))
@@ -53,6 +53,19 @@ def test_unity_configuration_example_matches_the_schema() -> None:
     assert {m["material_id"] for m in example["materials"]} == used
     for material in example["materials"]:
         assert set(material) == {"material_id", "type", "name", "url", "size_bytes"}
+
+
+def test_unity_decision_parkour_example_matches_the_schema() -> None:
+    example = load(DOCS / "examples" / "unity-game-configuration-decision-parkour.json")
+    settings = example["settings"]
+    validator("decision-parkour").validate(settings)
+    used = {
+        material_id
+        for question in settings["questions"]
+        for material_id in (question["correct_material_id"], *question["distractor_material_ids"])
+    }
+    assert {m["material_id"] for m in example["materials"]} == used
+    assert {m["type"] for m in example["materials"]} == {"model"}
 
 
 def test_every_error_code_is_documented() -> None:

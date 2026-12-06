@@ -19,6 +19,10 @@ dialogue_max_lines = 20           # 每段對話最多幾句
 game_flow_max_nodes = 50
 batch_max_students = 40           # 貼上名單一次最多幾行
 
+[decision_parkour]
+min_questions = 3
+max_questions = 9
+
 [images]
 max_upload_bytes = 10485760   # 10 MB
 max_long_edge = 2048          # 像素，超過時縮小

@@ -1,26 +1,64 @@
 :root {
-  --bg: #fbfbfa;
+  --bg: #f4f8fc;
   --surface: #fff;
-  --side: #f7f6f3;
-  --line: #eaeaea;
-  --line-strong: #d3d2ce;
-  --ink: #2f3437;
-  --muted: #6f6e69;
-  --strong: #111;
-  --strong-hover: #333;
-  --danger: #9f2f2d;
-  --radius: 0.75rem;
-  --soft: #efeeea;
-  --danger-soft: #fdebec;
-  --ok: #346538;
-  --ok-soft: #edf3ec;
-  --info: #1f6c9f;
-  --info-soft: #e1f3fe;
-  /* Things sit flat; what lifts casts a shadow that is barely there. */
-  --shadow: 0 2px 8px #0000000a;
-  --radius-s: 0.375rem;
+  --line: #dde6ef;
+  --line-strong: #bccadb;
+  /* The edge of a field: dark enough to find against the page. */
+  --control: #8093a8;
+  --ink: #23303f;
+  --muted: #5b6877;
+  --strong: #14202e;
+  /* Ocean blue: the main button, the page you are on, links and the focus ring. */
+  --brand: #1672c4;
+  --brand-edge: #0f5596;
+  --brand-soft: #e3f1fc;
+  --brand-line: #b9dcf7;
+  --danger: #c62f2f;
+  --radius: 1rem;
+  --soft: #eaf0f6;
+  --danger-soft: #fdecec;
+  --ok: #1f7a3d;
+  --ok-soft: #e4f6e9;
+  --info: var(--brand-edge);
+  --info-soft: var(--brand-soft);
+  /* Only what floats over the page casts a soft shadow; the rest stands on a solid edge. */
+  --shadow: 0 6px 16px #14202e1f;
+  --radius-s: 0.75rem;
+  /* How thick the solid edge under a button or a card is. */
+  --edge: 3px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --fast: 0.18s;
+}
+
+/* One colour for each game, wherever the game shows up. */
+[data-game='memory_match'] {
+  --game-tint: #efeafc;
+  --game-edge: #cfc3f3;
+  --game-ink: #4a3596;
+}
+
+[data-game='decision_parkour'] {
+  --game-tint: #fdeee2;
+  --game-edge: #f6cfae;
+  --game-ink: #8a4310;
+}
+
+[data-game='sort_arena'] {
+  --game-tint: #e6f4ea;
+  --game-edge: #bcdfc6;
+  --game-ink: #256b3a;
+}
+
+[data-game='pair_vacuum'] {
+  --game-tint: #fde8f1;
+  --game-edge: #f5bdd5;
+  --game-ink: #96245c;
+}
+
+[data-game='market_shopping'] {
+  --game-tint: #fbf1d3;
+  --game-edge: #efd58c;
+  --game-ink: #7a5200;
 }
 
 * {
@@ -39,7 +77,7 @@ body {
 }
 
 ::selection {
-  background: var(--soft);
+  background: var(--brand-line);
 }
 
 /* Page frame: a sidebar beside the page. */
@@ -58,14 +96,15 @@ header {
   gap: 0.5rem;
   height: 100vh;
   padding: 1.25rem 0.75rem;
-  border-right: 1px solid var(--line);
-  background: var(--side);
+  border-right: 2px solid var(--line);
+  background: var(--surface);
 }
 
 header h1 {
   margin: 0 0.5rem 0.75rem;
-  color: var(--strong);
-  font-size: 1.25rem;
+  color: var(--brand);
+  font-size: 1.375rem;
+  font-weight: 800;
 }
 
 header nav {
@@ -75,23 +114,33 @@ header nav {
 }
 
 header nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  color: var(--ink);
-  font-weight: 500;
+  border: 2px solid transparent;
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  font-weight: 700;
   text-decoration: none;
   transition: background var(--fast) var(--ease);
+}
+
+header nav a svg {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
 }
 
 header nav a:hover {
   background: var(--soft);
 }
 
-/* The page you are on: black and bold. */
+/* The page you are on: a blue block. */
 header nav a.active {
-  background: var(--soft);
-  color: var(--strong);
-  font-weight: 700;
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand-edge);
 }
 
 header span {
@@ -120,7 +169,7 @@ main {
     height: auto;
     padding: 0.5rem 0.75rem;
     border-right: 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 2px solid var(--line);
   }
 
   header h1 {
@@ -137,6 +186,15 @@ main {
   header nav a,
   header button {
     white-space: nowrap;
+  }
+
+  /* In one row there is room for the words only. */
+  header nav a {
+    padding: 0.4rem 0.5rem;
+  }
+
+  header nav a svg {
+    display: none;
   }
 
   /* The account name gives way first on a narrow screen. */
@@ -157,6 +215,7 @@ h2 {
   margin: 0 0 1.25rem;
   color: var(--strong);
   font-size: 1.75rem;
+  font-weight: 800;
   line-height: 1.25;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -168,11 +227,11 @@ h3 {
   font-size: 1rem;
 }
 
-/* A link is black like the text, so the underline is what marks it. */
+/* A link is blue and bold, and keeps its underline so colour is not the only mark. */
 a {
-  color: var(--strong);
-  font-weight: 600;
-  text-decoration: underline var(--line-strong);
+  color: var(--brand-edge);
+  font-weight: 700;
+  text-decoration: underline var(--brand-line);
   text-underline-offset: 0.2em;
 }
 
@@ -192,8 +251,9 @@ code {
 [role='alert'] {
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
-  border-left: 3px solid var(--danger);
-  border-radius: 0.5rem;
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius-s);
+  font-weight: 600;
   background: var(--danger-soft);
   color: var(--danger);
 }
@@ -201,11 +261,11 @@ code {
 [role='status'] {
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
-  border-left: 3px solid var(--ok);
-  border-radius: 0.5rem;
+  border-left: 4px solid var(--ok);
+  border-radius: var(--radius-s);
+  font-weight: 600;
   background: var(--ok-soft);
   color: var(--ok);
-  font-weight: 600;
 }
 
 /* A page's message stays in view while the page is scrolled, so it is seen from the form or
@@ -222,7 +282,7 @@ main > [role='status'] {
 .empty {
   margin: 0 0 1rem;
   padding: 2rem 1.5rem;
-  border: 1px dashed var(--line-strong);
+  border: 2px dashed var(--line-strong);
   border-radius: var(--radius);
   color: var(--muted);
   text-align: center;
@@ -272,7 +332,7 @@ input:not([type='checkbox'], [type='file']),
 select,
 textarea {
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
+  border: 2px solid var(--control);
   border-radius: var(--radius-s);
   background: #fff;
   color: var(--ink);
@@ -284,19 +344,19 @@ textarea {
 input:not([type='checkbox'], [type='file']):hover,
 select:hover,
 textarea:hover {
-  border-color: var(--line-strong);
+  border-color: var(--muted);
 }
 
 input:not([type='checkbox'], [type='file']):focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  border-color: var(--strong);
+  border-color: var(--brand);
   outline: none;
-  box-shadow: 0 0 0 3px var(--soft);
+  box-shadow: 0 0 0 3px var(--brand-line);
 }
 
 ::placeholder {
-  color: #a8a7a2;
+  color: #6b7887;
 }
 
 input[type='file'] {
@@ -306,12 +366,12 @@ input[type='file'] {
 input[type='file']::file-selector-button {
   margin-right: 0.75rem;
   padding: 0.4rem 0.8rem;
-  border: 1px solid var(--line);
+  border: 2px solid var(--line-strong);
   border-radius: var(--radius-s);
-  background: var(--side);
+  background: var(--soft);
   color: var(--ink);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -324,31 +384,37 @@ a:focus-visible,
 summary:focus-visible,
 input[type='checkbox']:focus-visible,
 input[type='file']:focus-visible {
-  outline: 2px solid var(--strong);
+  outline: 3px solid var(--brand);
   outline-offset: 2px;
 }
 
+/* A button stands on a solid edge: it rises a little under the pointer and sinks onto the
+   edge when pressed. */
 button {
-  padding: 0.5rem 0.9rem;
-  border: 1px solid var(--line);
+  --button-edge: var(--line-strong);
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--button-edge);
   border-radius: var(--radius-s);
   background: var(--surface);
+  box-shadow: 0 var(--edge) 0 var(--button-edge);
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   transition:
     background var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease),
     transform var(--fast) var(--ease);
 }
 
-/* A button steps up on hover and presses in on click. */
 button:hover:not(:disabled) {
-  background: var(--side);
+  background: var(--soft);
+  box-shadow: 0 calc(var(--edge) + 1px) 0 var(--button-edge);
   transform: translateY(-1px);
 }
 
 button:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  box-shadow: 0 0 0 var(--button-edge);
+  transform: translateY(var(--edge));
 }
 
 button:disabled {
@@ -358,20 +424,24 @@ button:disabled {
 
 button[type='submit'],
 button.primary {
-  border-color: var(--strong);
-  background: var(--strong);
+  --button-edge: var(--brand-edge);
+  border-color: var(--brand);
+  background: var(--brand);
   color: #fff;
 }
 
 button[type='submit']:hover:not(:disabled),
 button.primary:hover:not(:disabled) {
-  border-color: var(--strong-hover);
-  background: var(--strong-hover);
+  background: #1a7ed6;
 }
 
-button.danger {
+/* Deleting stays quiet until it is pointed at, and red means nothing else. */
+button.danger,
+button.danger:hover:not(:disabled),
+button.danger:active:not(:disabled) {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: var(--danger);
 }
 
@@ -410,7 +480,7 @@ button.danger:hover:not(:disabled) {
 .card,
 .panel,
 fieldset {
-  border: 1px solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -470,7 +540,7 @@ label.check input {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
-  accent-color: var(--strong);
+  accent-color: var(--brand);
 }
 
 .plain {
@@ -494,9 +564,10 @@ label.check input {
 
 .students li {
   padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: 0 var(--edge) 0 var(--line);
   transition:
     border-color var(--fast) var(--ease),
     box-shadow var(--fast) var(--ease);
@@ -504,7 +575,7 @@ label.check input {
 
 .students li:hover {
   border-color: var(--line-strong);
-  box-shadow: var(--shadow);
+  box-shadow: 0 var(--edge) 0 var(--line-strong);
 }
 
 /* On a narrow screen the name takes a line of its own and the actions wrap under it. */
@@ -530,7 +601,7 @@ label.check input {
 }
 
 .students li a:hover {
-  background: var(--soft);
+  background: var(--brand-soft);
 }
 
 /* Game cards: where a configuration starts. Each game keeps one colour, and the darker
@@ -548,10 +619,10 @@ label.check input {
   gap: 0.15rem;
   align-content: start;
   padding: 0.9rem 1rem 1rem;
-  border-bottom: 4px solid var(--edge);
-  border-radius: 1rem;
-  background: var(--tint);
-  color: var(--ink);
+  border-bottom: 4px solid var(--game-edge);
+  border-radius: var(--radius);
+  background: var(--game-tint);
+  color: var(--game-ink);
   text-decoration: none;
   transition: transform var(--fast) var(--ease);
 }
@@ -580,36 +651,6 @@ label.check input {
   line-height: 1.4;
 }
 
-.game[data-game='memory_match'] {
-  --tint: #efeafc;
-  --edge: #cfc3f3;
-  --ink: #4a3596;
-}
-
-.game[data-game='decision_parkour'] {
-  --tint: #fdeee2;
-  --edge: #f6cfae;
-  --ink: #8a4310;
-}
-
-.game[data-game='sort_arena'] {
-  --tint: #e6f4ea;
-  --edge: #bcdfc6;
-  --ink: #256b3a;
-}
-
-.game[data-game='pair_vacuum'] {
-  --tint: #e1f1fd;
-  --edge: #b5d9f5;
-  --ink: #17598a;
-}
-
-.game[data-game='market_shopping'] {
-  --tint: #fbf1d3;
-  --edge: #efd58c;
-  --ink: #7a5200;
-}
-
 /* Material cards */
 
 .grid {
@@ -625,17 +666,20 @@ label.check input {
   gap: 0.25rem;
   align-content: start;
   padding: 0.6rem;
-  border: 1px solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: 0 var(--edge) 0 var(--line);
   transition:
+    border-color var(--fast) var(--ease),
     box-shadow var(--fast) var(--ease),
     transform var(--fast) var(--ease);
 }
 
 /* A material card lifts a little under the pointer. */
 .grid li:hover {
-  box-shadow: var(--shadow);
+  border-color: var(--line-strong);
+  box-shadow: 0 calc(var(--edge) + 2px) 0 var(--line-strong);
   transform: translateY(-2px);
 }
 
@@ -690,6 +734,7 @@ label.check input {
   padding: 0.25rem;
   border-style: dashed;
   background: var(--surface);
+  box-shadow: none;
   font-weight: 400;
 }
 
@@ -700,6 +745,7 @@ label.check input {
   padding: 0.25rem;
   border: 0;
   background: none;
+  box-shadow: none;
   font-weight: 400;
 }
 
@@ -732,7 +778,7 @@ label.check input {
   inset: 0;
   z-index: 10;
   overflow: auto;
-  background: #1116;
+  background: #14202e80;
 }
 
 .login-form {
@@ -756,7 +802,7 @@ label.check input {
   height: 60vh;
   min-height: 24rem;
   margin-bottom: 1rem;
-  border: 1px solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -764,8 +810,8 @@ label.check input {
 .flow-node {
   min-width: 7rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 0.5rem;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-s);
   background: #fff;
   text-align: center;
 }
@@ -773,8 +819,8 @@ label.check input {
 /* The second line of the ring is a shadow, so selecting a node does not resize it. */
 .flow-node.selected,
 .react-flow__node.selected .flow-node {
-  border-color: var(--strong);
-  box-shadow: 0 0 0 1px var(--strong);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--brand);
 }
 
 .flow-node.broken {
@@ -799,7 +845,7 @@ label.check input {
 .react-flow__handle {
   width: 14px;
   height: 14px;
-  background: var(--strong);
+  background: var(--brand);
 }
 
 .panel > button {
@@ -817,6 +863,7 @@ details.panel:not([open]) {
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   background: #fff;
+  box-shadow: none;
 }
 
 .generation img {
@@ -838,6 +885,8 @@ details.panel:not([open]) {
 
   button:hover:not(:disabled),
   button:active:not(:disabled),
+  .game:hover,
+  .game:active,
   .grid li:hover {
     transform: none;
   }
@@ -848,7 +897,7 @@ model-viewer.preview {
   width: 100%;
   height: min(60vh, 24rem);
   background: var(--soft);
-  border-radius: 8px;
+  border-radius: var(--radius-s);
 }
 
 /* On a narrow screen the result's form gets a line of its own instead of a thin column. */
@@ -916,7 +965,7 @@ model-viewer.preview {
 }
 
 .slot[aria-pressed='true'] {
-  border-color: var(--strong);
+  border-color: var(--brand);
   border-style: solid;
   border-width: 3px;
 }

@@ -1,3 +1,4 @@
+import { Shapes, UsersThree } from '@phosphor-icons/react'
 import { lazy, Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router'
@@ -18,8 +19,14 @@ function Layout({ children }: { children: ReactNode }) {
       <header>
         <h1>生活教案</h1>
         <nav>
-          <NavLink to="/">學生</NavLink>
-          <NavLink to="/materials">素材庫</NavLink>
+          <NavLink to="/">
+            <UsersThree weight="fill" aria-hidden />
+            學生
+          </NavLink>
+          <NavLink to="/materials">
+            <Shapes weight="fill" aria-hidden />
+            素材庫
+          </NavLink>
         </nav>
         <span>{teacher?.username}</span>
         <button type="button" onClick={logout}>

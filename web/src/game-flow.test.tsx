@@ -255,7 +255,8 @@ test('deletes the flow after confirmation', async () => {
   routes[`DELETE ${PATH}`] = { status: 204 }
   click('刪除流程')
   expect((await screen.findByRole('status')).textContent).toBe('已刪除流程')
-  expect(screen.queryByText('接下來呢？')).toBeNull()
+  // React Flow draws the nodes from its own store, which it updates after the page renders.
+  await waitFor(() => expect(screen.queryByText('接下來呢？')).toBeNull())
   expect(screen.queryByRole('button', { name: '刪除流程' })).toBeNull()
 })
 

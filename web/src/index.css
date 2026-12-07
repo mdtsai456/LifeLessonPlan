@@ -1,16 +1,17 @@
 :root {
-  --bg: #f2efe4;
-  --surface: #fdfcf8;
-  --line: #e0dbcc;
-  --ink: #1f2a24;
-  --muted: #6b7268;
-  --green: #2f6b4f;
-  --green-dark: #1d4a36;
-  --accent: #c4622d;
-  --danger: #a8442e;
+  --bg: #fbfbfa;
+  --surface: #fff;
+  --side: #f7f6f3;
+  --line: #eaeaea;
+  --line-strong: #d3d2ce;
+  --ink: #2f3437;
+  --muted: #6f6e69;
+  --strong: #111;
+  --strong-hover: #333;
+  --danger: #9f2f2d;
   --radius: 0.75rem;
-  --green-soft: #e3eee7;
-  --danger-soft: #f7e3dc;
+  --soft: #efeeea;
+  --danger-soft: #fdebec;
   --shadow-1: 0 1px 2px #1f2a240f;
   --shadow-2: 0 0.4rem 1.2rem #1f2a241a;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -33,10 +34,10 @@ body {
 }
 
 ::selection {
-  background: var(--green-soft);
+  background: var(--soft);
 }
 
-/* Page frame: a green sidebar beside the page. */
+/* Page frame: a sidebar beside the page. */
 
 .app {
   display: grid;
@@ -52,12 +53,13 @@ header {
   gap: 0.5rem;
   height: 100vh;
   padding: 1.25rem 0.75rem;
-  background: var(--green-dark);
-  color: #fff;
+  border-right: 1px solid var(--line);
+  background: var(--side);
 }
 
 header h1 {
   margin: 0 0.5rem 0.75rem;
+  color: var(--strong);
   font-size: 1.25rem;
 }
 
@@ -70,34 +72,27 @@ header nav {
 header nav a {
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
-  color: #fff;
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 500;
   text-decoration: none;
   transition: background var(--fast) var(--ease);
 }
 
 header nav a:hover {
-  background: #fff2;
+  background: var(--soft);
 }
 
+/* The page you are on: black and bold. */
 header nav a.active {
-  background: var(--green);
+  background: var(--soft);
+  color: var(--strong);
+  font-weight: 700;
 }
 
 header span {
   padding: 0 0.75rem;
-  color: #fffb;
+  color: var(--muted);
   font-size: 0.875rem;
-}
-
-header button {
-  border-color: #fff4;
-  background: transparent;
-  color: #fff;
-}
-
-header button:hover {
-  background: #fff2;
 }
 
 main {
@@ -119,6 +114,8 @@ main {
     align-items: center;
     height: auto;
     padding: 0.5rem 0.75rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
 
   header h1 {
@@ -153,6 +150,7 @@ main {
 
 h2 {
   margin: 0 0 1.25rem;
+  color: var(--strong);
   font-size: 1.75rem;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -161,19 +159,20 @@ h2 {
 
 h3 {
   margin: 0;
-  color: var(--accent);
+  color: var(--strong);
   font-size: 1rem;
 }
 
+/* A link is black like the text, so the underline is what marks it. */
 a {
-  color: var(--green);
+  color: var(--strong);
   font-weight: 600;
-  text-decoration: none;
+  text-decoration: underline var(--line-strong);
+  text-underline-offset: 0.2em;
 }
 
 a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-decoration-color: currentcolor;
 }
 
 small {
@@ -197,10 +196,10 @@ code {
 [role='status'] {
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
-  border-left: 3px solid var(--green);
+  border-left: 3px solid var(--strong);
   border-radius: 0.5rem;
-  background: var(--green-soft);
-  color: var(--green-dark);
+  background: var(--soft);
+  color: var(--strong);
   font-weight: 600;
 }
 
@@ -218,7 +217,7 @@ main > [role='status'] {
 .empty {
   margin: 0 0 1rem;
   padding: 2rem 1.5rem;
-  border: 1px dashed #c9c2ad;
+  border: 1px dashed var(--line-strong);
   border-radius: var(--radius);
   color: var(--muted);
   text-align: center;
@@ -242,7 +241,7 @@ main > [role='status'] {
   border-radius: var(--radius);
   background:
     linear-gradient(100deg, #fff0 30%, #fff9 50%, #fff0 70%) 0 0 / 200% 100%,
-    repeating-linear-gradient(#e8e3d3 0 3rem, #0000 3rem 3.75rem);
+    repeating-linear-gradient(var(--soft) 0 3rem, #0000 3rem 3.75rem);
   content: '';
   animation: shimmer 1.4s linear infinite;
 }
@@ -280,19 +279,19 @@ textarea {
 input:not([type='checkbox'], [type='file']):hover,
 select:hover,
 textarea:hover {
-  border-color: #c9c2ad;
+  border-color: var(--line-strong);
 }
 
 input:not([type='checkbox'], [type='file']):focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  border-color: var(--green);
+  border-color: var(--strong);
   outline: none;
-  box-shadow: 0 0 0 3px var(--green-soft);
+  box-shadow: 0 0 0 3px var(--soft);
 }
 
 ::placeholder {
-  color: #a3a898;
+  color: #a8a7a2;
 }
 
 input[type='file'] {
@@ -304,7 +303,7 @@ input[type='file']::file-selector-button {
   padding: 0.4rem 0.8rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
-  background: #ece8da;
+  background: var(--side);
   color: var(--ink);
   font: inherit;
   font-weight: 600;
@@ -320,7 +319,7 @@ a:focus-visible,
 summary:focus-visible,
 input[type='checkbox']:focus-visible,
 input[type='file']:focus-visible {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--strong);
   outline-offset: 2px;
 }
 
@@ -328,7 +327,7 @@ button {
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
-  background: #ece8da;
+  background: var(--surface);
   color: var(--ink);
   font-weight: 600;
   cursor: pointer;
@@ -340,7 +339,7 @@ button {
 
 /* A button steps up on hover and presses in on click. */
 button:hover:not(:disabled) {
-  background: #e3dece;
+  background: var(--side);
   box-shadow: var(--shadow-1);
   transform: translateY(-1px);
 }
@@ -357,14 +356,15 @@ button:disabled {
 
 button[type='submit'],
 button.primary {
-  border-color: var(--green);
-  background: var(--green);
+  border-color: var(--strong);
+  background: var(--strong);
   color: #fff;
 }
 
 button[type='submit']:hover:not(:disabled),
 button.primary:hover:not(:disabled) {
-  background: var(--green-dark);
+  border-color: var(--strong-hover);
+  background: var(--strong-hover);
 }
 
 button.danger {
@@ -438,12 +438,12 @@ fieldset {
 
 legend {
   padding: 0 0.25rem;
-  color: var(--accent);
+  color: var(--strong);
   font-weight: 700;
 }
 
 details > summary {
-  color: var(--green);
+  color: var(--strong);
   font-weight: 600;
   cursor: pointer;
 }
@@ -470,7 +470,7 @@ label.check input {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
-  accent-color: var(--green);
+  accent-color: var(--strong);
 }
 
 .plain {
@@ -504,7 +504,7 @@ label.check input {
 }
 
 .students li:hover {
-  border-color: #c9c2ad;
+  border-color: var(--line-strong);
   box-shadow: var(--shadow-2);
 }
 
@@ -531,8 +531,7 @@ label.check input {
 }
 
 .students li a:hover {
-  background: var(--green-soft);
-  text-decoration: none;
+  background: var(--soft);
 }
 
 /* Material cards */
@@ -594,8 +593,8 @@ label.check input {
   justify-self: start;
   padding: 0.05rem 0.5rem;
   border-radius: 1rem;
-  background: var(--green-soft);
-  color: var(--green-dark);
+  background: var(--soft);
+  color: var(--strong);
   font-size: 0.75rem;
   font-weight: 700;
 }
@@ -634,7 +633,6 @@ label.check input {
   max-width: 22rem;
   margin: 15vh auto 0;
   padding: 1.75rem 1.5rem 1.5rem;
-  border-top: 4px solid var(--green);
   box-shadow: var(--shadow-2);
 }
 
@@ -658,7 +656,7 @@ label.check input {
   inset: 0;
   z-index: 10;
   overflow: auto;
-  background: #1d4a3680;
+  background: #1116;
 }
 
 .login-form {
@@ -699,7 +697,7 @@ label.check input {
 
 .flow-node.selected,
 .react-flow__node.selected .flow-node {
-  border-color: var(--green);
+  border-color: var(--strong);
 }
 
 .flow-node.broken {
@@ -724,7 +722,7 @@ label.check input {
 .react-flow__handle {
   width: 14px;
   height: 14px;
-  background: var(--green);
+  background: var(--strong);
 }
 
 .panel > button {
@@ -772,7 +770,7 @@ model-viewer.preview {
   flex-basis: 100%;
   width: 100%;
   height: min(60vh, 24rem);
-  background: var(--green-soft);
+  background: var(--soft);
   border-radius: 8px;
 }
 
@@ -783,7 +781,7 @@ model-viewer.preview {
   }
 }
 
-/* DecisionParkour questions: one row each, the correct object marked in green. */
+/* DecisionParkour questions: one row each, the correct object marked. */
 .questions li {
   padding-block: 0.5rem;
   border-bottom: 1px solid var(--line);
@@ -794,7 +792,7 @@ model-viewer.preview {
 }
 
 .slot.correct {
-  border-color: var(--green);
+  border-color: var(--strong);
   border-style: solid;
 }
 
@@ -809,7 +807,7 @@ model-viewer.preview {
   left: 0.25rem;
   padding: 0 0.4rem;
   border-radius: 0.5rem;
-  background: var(--green);
+  background: var(--strong);
   color: #fff;
   font-size: 0.75rem;
   font-weight: 700;
@@ -841,7 +839,7 @@ model-viewer.preview {
 }
 
 .slot[aria-pressed='true'] {
-  border-color: var(--green);
+  border-color: var(--strong);
   border-style: solid;
   border-width: 3px;
 }

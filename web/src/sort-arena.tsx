@@ -1,8 +1,8 @@
 /** One goal: its name and the models that belong in it. */
 export type Category = { key: number; name: string; materials: number[] }
 
-export const MIN_GOALS = 3
-export const MAX_GOALS = 5
+const MIN_GOALS = 3
+const MAX_GOALS = 5
 const MODELS_PER_GOAL = 3
 
 let nextKey = 0

@@ -18,8 +18,9 @@ from sqlalchemy.orm import Session
 
 from app import db
 from app.auth import hasher
+from app.config import CONFIG
 
-TEACHER_COUNT = 100
+TEACHER_COUNT: int = CONFIG["auth"]["teacher_accounts"]
 
 
 def create_teachers(session: Session, same_as_username: bool) -> list[tuple[str, str]]:

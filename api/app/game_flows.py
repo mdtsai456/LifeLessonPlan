@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api", tags=["game-flow"])
 Teacher = Annotated[db.Teacher, Depends(current_teacher)]
 ReadDb = Annotated[Session, Depends(db.read_db)]
 WriteDb = Annotated[Session, Depends(db.write_db)]
-NodeId = Annotated[str, StringConstraints(min_length=1, max_length=64)]
+NodeId = Annotated[str, StringConstraints(min_length=1, max_length=LIMITS["node_id_max_length"])]
 Label = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=LIMITS["name_max_length"]),

@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app import db, shopping
 from app.auth import current_teacher
 from app.config import CONFIG
-from app.errors import ApiError, validation_details
+from app.errors import ApiError, broken_rule, validation_details
 from app.idempotency import IdempotencyKey, run_once
 from app.materials import visible_to
 from app.students import own_student
@@ -422,7 +422,8 @@ def checked_settings(
         details = validation_details(error.errors())
         for detail in details:
             detail["field"] = f"settings.{detail['field']}".rstrip(".")
-        raise ApiError(422, "validation_error", "遊戲設定不合規則", details) from None
+        message = f"遊戲設定不合規則：{broken_rule(error.errors(), prefix='settings.')}"
+        raise ApiError(422, "validation_error", message, details) from None
 
     ids = settings.material_ids()
     usable = dict(

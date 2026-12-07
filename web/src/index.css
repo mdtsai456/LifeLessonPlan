@@ -589,6 +589,17 @@ label.check input {
   list-style: none;
 }
 
+/* The list of categories: each one on its own line, with a rule between them. */
+details.panel .plain .row {
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+/* The panel's gap does not reach inside an open <details>. */
+details.panel .plain + form {
+  margin-top: 0.875rem;
+}
+
 .filters {
   margin-bottom: 1rem;
 }

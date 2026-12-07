@@ -77,3 +77,23 @@ test('an event that does not belong to the state changes nothing', () => {
     for (const event of events)
       if (!accepted[state.status].includes(event.type)) expect(step(state, event)).toBe(state)
 })
+
+type Problem = { message: string }
+const PROBLEMS: Problem[] = [{ message: '還沒選擇配置' }]
+const listed: Editor<Problem> = {
+  status: 'editing',
+  message: { kind: 'problems', problems: PROBLEMS },
+}
+
+test('content can be refused, or a save can fail, with a list of problems', () => {
+  expect(step<Problem>(notice('已儲存'), { type: 'refused', problems: PROBLEMS })).toEqual(listed)
+  expect(step<Problem>(saving, { type: 'failed', problems: PROBLEMS })).toEqual(listed)
+})
+
+test('a choice in the conflict that fails with problems goes back to the editor to fix them', () => {
+  expect(step<Problem>(resolving, { type: 'failed', problems: PROBLEMS })).toEqual(listed)
+})
+
+test('the next save clears the problems', () => {
+  expect(step<Problem>(listed, { type: 'started' })).toEqual(saving)
+})

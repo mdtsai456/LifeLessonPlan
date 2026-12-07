@@ -170,7 +170,7 @@ export function MaterialsPage() {
   }
 
   function removeTag(tag: Tag) {
-    if (!window.confirm(`確定刪除 Tag「${tag.name}」嗎？`)) return
+    if (!window.confirm(`確定刪除種類「${tag.name}」嗎？`)) return
     run(async () => {
       await api(`/api/tags/${tag.id}`, { method: 'DELETE' })
       if (filters.tagId === String(tag.id)) setFilters({ ...filters, tagId: '', page: 1 })
@@ -265,7 +265,7 @@ export function MaterialsPage() {
           />
         </label>
         <label>
-          Tag
+          種類
           <select value={uploadTag} onChange={(event) => setUploadTag(event.target.value)} required>
             <option value="">請選擇</option>
             {tags.map((tag) => (
@@ -298,14 +298,14 @@ export function MaterialsPage() {
       </form>
 
       <form onSubmit={generate} className="panel">
-        <h3>生成 3D 模型或圖片</h3>
+        <h3>生成模型或圖片</h3>
         <label>
           要生成什麼
           <select
             value={output}
             onChange={(event) => setOutput(event.target.value as 'model' | 'image')}
           >
-            <option value="model">3D 模型</option>
+            <option value="model">模型</option>
             <option value="image">圖片</option>
           </select>
         </label>
@@ -341,7 +341,7 @@ export function MaterialsPage() {
           </p>
         )}
         <label>
-          {output === 'image' ? '圖片的 Tag' : '模型的 Tag'}
+          {output === 'image' ? '圖片的種類' : '模型的種類'}
           <select
             value={generationTag}
             onChange={(event) => setGenerationTag(event.target.value)}
@@ -424,7 +424,7 @@ export function MaterialsPage() {
                         {previewing === generation.id && (
                           <ModelPreview
                             src={`/api/generations/${generation.id}/file`}
-                            alt={`${generation.prompt}的 3D 模型`}
+                            alt={`${generation.prompt}的模型`}
                           />
                         )}
                       </>
@@ -460,7 +460,7 @@ export function MaterialsPage() {
       )}
 
       <details className="panel">
-        <summary>管理 Tag</summary>
+        <summary>管理種類</summary>
         <ul className="plain">
           {tags.map((tag) => (
             <li key={tag.id} className="row">
@@ -483,14 +483,14 @@ export function MaterialsPage() {
         </ul>
         <form onSubmit={addTag} className="row">
           <input
-            aria-label="新 Tag 的名稱"
-            placeholder="新 Tag 的名稱"
+            aria-label="新種類的名稱"
+            placeholder="新種類的名稱"
             value={newTag}
             onChange={(event) => setNewTag(event.target.value)}
             required
           />
           <button type="submit" disabled={busy}>
-            新增 Tag
+            新增種類
           </button>
         </form>
       </details>
@@ -503,11 +503,11 @@ export function MaterialsPage() {
         }}
       >
         <select
-          aria-label="依 Tag 篩選"
+          aria-label="依種類篩選"
           value={filters.tagId}
           onChange={(event) => setFilters({ ...filters, tagId: event.target.value, page: 1 })}
         >
-          <option value="">全部 Tag</option>
+          <option value="">全部種類</option>
           {tags.map((tag) => (
             <option key={tag.id} value={tag.id}>
               {tag.name}
@@ -545,7 +545,7 @@ export function MaterialsPage() {
       ) : page.total === 0 ? (
         <div className="empty">
           <p>沒有符合的素材。</p>
-          <small>可以在上方上傳圖片，或用文字生成圖片與 3D 模型。</small>
+          <small>可以在上方上傳圖片，或用文字生成圖片與模型。</small>
         </div>
       ) : (
         <>
@@ -558,7 +558,7 @@ export function MaterialsPage() {
                   loading="lazy"
                 />
                 <strong>{material.name}</strong>
-                {material.type === 'model' && <span className="badge">3D 模型</span>}
+                {material.type === 'model' && <span className="badge">模型</span>}
                 <small>
                   {tagName(material.tag_id)}・{material.created_by}
                   {material.is_private && '・只有我能用'}

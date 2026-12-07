@@ -164,7 +164,7 @@ def upload_material(
             def create() -> dict[str, Any]:
                 nonlocal created
                 if session.get(db.Tag, tag_id) is None:
-                    raise ApiError(404, "not_found", "找不到這個 Tag")
+                    raise ApiError(404, "not_found", "找不到這個種類")
                 now = db.now()
                 material = db.Material(
                     tag_id=tag_id,

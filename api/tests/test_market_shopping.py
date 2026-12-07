@@ -295,7 +295,7 @@ def test_a_condition_names_a_product_or_a_category_only_when_its_type_needs_one(
         assert refused(create(teacher, student, budget(goods, conditions=[bad])), message)
 
     unknown_tag = [condition("category_quantity", "eq", 0, tag_id=9999)]
-    assert refused(create(teacher, student, budget(goods, conditions=unknown_tag)), "沒有 Tag 9999")
+    assert refused(create(teacher, student, budget(goods, conditions=unknown_tag)), "沒有種類 9999")
 
 
 def test_a_category_condition_needs_a_product_of_that_category_on_display(

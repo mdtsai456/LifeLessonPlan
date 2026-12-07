@@ -197,7 +197,7 @@ def start_generation(
             if source.type != "image":
                 raise ApiError(422, "validation_error", "來源必須是圖片素材")
         if session.get(db.Tag, body.tag_id) is None:
-            raise ApiError(404, "not_found", "找不到這個 Tag")
+            raise ApiError(404, "not_found", "找不到這個種類")
         now = db.now()
         generation = db.Generation(
             teacher_id=teacher.id,

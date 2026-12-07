@@ -71,7 +71,7 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   // MemoryMatch configuration
   await page.getByRole('link', { name: '學生' }).click()
   await row.getByRole('link', { name: '遊戲配置' }).click()
-  await page.getByRole('link', { name: '新增 MemoryMatch 配置' }).click()
+  await page.getByRole('link', { name: '新增記憶配對配置' }).click()
   await page.getByLabel('配置名稱').fill('主流程配置')
   for (const label of ['配對', '干擾'])
     for (let n = 1; n <= 3; n++) {

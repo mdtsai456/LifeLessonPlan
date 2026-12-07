@@ -301,7 +301,7 @@ class MarketShoppingSettings(Settings):
         on_display = {tag_of[slot.material_id] for slot in self.slots}
         for condition in self.conditions:
             if condition.tag_id is not None and condition.tag_id not in tag_names:
-                raise ApiError(422, "validation_error", f"沒有 Tag {condition.tag_id}")
+                raise ApiError(422, "validation_error", f"沒有種類 {condition.tag_id}")
             if condition.tag_id is not None and condition.tag_id not in on_display:
                 raise ApiError(
                     422,

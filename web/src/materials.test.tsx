@@ -101,7 +101,7 @@ test('filters, search and paging ask the server for the matching page', async ()
   await screen.findByRole('img', { name: '香蕉' })
 
   routes['GET /api/materials?page=1&tag_id=2'] = pageOf([])
-  fireEvent.change(screen.getByLabelText('依 Tag 篩選'), { target: { value: '2' } })
+  fireEvent.change(screen.getByLabelText('依種類篩選'), { target: { value: '2' } })
   expect(await screen.findByText('沒有符合的素材。')).toBeInTheDocument()
 
   routes['GET /api/materials?page=1&tag_id=2&q=%E8%98%8B'] = pageOf([])
@@ -129,7 +129,7 @@ test('uploading shows progress, sends the form once and reloads the list', async
 
   fireEvent.change(screen.getByLabelText(/圖片檔/), { target: { files: [file] } })
   expect(screen.getByLabelText('名稱')).toHaveValue('紅蘋果')
-  fireEvent.change(screen.getByLabelText('Tag'), { target: { value: '2' } })
+  fireEvent.change(screen.getByLabelText('種類'), { target: { value: '2' } })
   fireEvent.click(screen.getByLabelText('只有我能用'))
   const form = screen.getByRole('button', { name: '上傳' }).closest('form')!
   fireEvent.submit(form)
@@ -167,7 +167,7 @@ test('a rejected upload shows the reason; a network failure keeps the key for th
   fireEvent.change(screen.getByLabelText(/圖片檔/), {
     target: { files: [new File(['x'], 'a.png')] },
   })
-  fireEvent.change(screen.getByLabelText('Tag'), { target: { value: '1' } })
+  fireEvent.change(screen.getByLabelText('種類'), { target: { value: '1' } })
   // submit() skips jsdom's form validation, which does not see files set by a test.
   const send = () => fireEvent.submit(screen.getByRole('button', { name: '上傳' }).closest('form')!)
 
@@ -240,9 +240,9 @@ test('tags: add one, and delete only my own empty tags after confirming', async 
   expect(screen.queryByRole('button', { name: '刪除 別人的' })).toBeNull()
   expect(screen.queryByRole('button', { name: '刪除 水果類' })).toBeNull()
 
-  fireEvent.change(screen.getByLabelText('新 Tag 的名稱'), { target: { value: '餐具' } })
-  fireEvent.click(screen.getByRole('button', { name: '新增 Tag' }))
-  await waitFor(() => expect(screen.getByLabelText('新 Tag 的名稱')).toHaveValue(''))
+  fireEvent.change(screen.getByLabelText('新種類的名稱'), { target: { value: '餐具' } })
+  fireEvent.click(screen.getByRole('button', { name: '新增種類' }))
+  await waitFor(() => expect(screen.getByLabelText('新種類的名稱')).toHaveValue(''))
   const post = calls.find((call) => call.method === 'POST')
   expect(post?.body).toEqual({ name: '餐具' })
   expect(post?.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
@@ -258,14 +258,14 @@ test('a refusal from the server is shown', async () => {
   const { routes } = start()
   routes['POST /api/tags'] = {
     status: 409,
-    body: { code: 'tag_name_taken', message: '已經有名為「文具」的 Tag' },
+    body: { code: 'tag_name_taken', message: '已經有名為「文具」的種類' },
   }
   await screen.findByText('文具（0 個素材）')
 
-  fireEvent.change(screen.getByLabelText('新 Tag 的名稱'), { target: { value: '文具' } })
-  fireEvent.click(screen.getByRole('button', { name: '新增 Tag' }))
+  fireEvent.change(screen.getByLabelText('新種類的名稱'), { target: { value: '文具' } })
+  fireEvent.click(screen.getByRole('button', { name: '新增種類' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('已經有名為「文具」的 Tag')
+  expect(await screen.findByRole('alert')).toHaveTextContent('已經有名為「文具」的種類')
 })
 
 const generation = (id: number, status: string, extra: object = {}) => ({
@@ -355,7 +355,7 @@ test('generates from a description alone: the picture is reviewed before the mod
   )
 
   fireEvent.change(screen.getByLabelText('描述要生成的物品'), { target: { value: '紅蘋果' } })
-  fireEvent.change(screen.getByLabelText('模型的 Tag'), { target: { value: '2' } })
+  fireEvent.change(screen.getByLabelText('模型的種類'), { target: { value: '2' } })
   fireEvent.click(screen.getByRole('button', { name: '開始生成' }))
   const pending = within(await screen.findByRole('region', { name: '待確認的生成結果' }))
   expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
@@ -384,7 +384,7 @@ test('generates a picture from text, and one from a picture in the library', asy
 
   fireEvent.change(screen.getByLabelText('要生成什麼'), { target: { value: 'image' } })
   fireEvent.change(screen.getByLabelText('描述要生成的物品'), { target: { value: '戴帽子的貓' } })
-  fireEvent.change(screen.getByLabelText('圖片的 Tag'), { target: { value: '2' } })
+  fireEvent.change(screen.getByLabelText('圖片的種類'), { target: { value: '2' } })
   fireEvent.click(screen.getByRole('button', { name: '開始生成' }))
   const pending = within(await screen.findByRole('region', { name: '待確認的生成結果' }))
   expect(calls.find((call) => call.method === 'POST')?.body).toEqual({

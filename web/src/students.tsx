@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
+import { Student as StudentIcon, UsersThree } from '@phosphor-icons/react'
 import { api, ApiError } from './api.ts'
+import { useArrival } from './arrival.ts'
 
 type Student = { id: number; code: string; display_name: string }
 type Listing = { items: Student[]; max_students: number }
@@ -24,6 +26,7 @@ export function StudentsPage() {
   const [pasted, setPasted] = useState('')
   const [notice, setNotice] = useState('')
   const pasteKey = useRef<string | null>(null)
+  const arrival = useArrival()
 
   useEffect(() => {
     api<Listing>('/api/students').then(setListing, (caught) => setError(messageOf(caught)))
@@ -166,9 +169,12 @@ export function StudentsPage() {
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {items.length === 0 && (
-        <p className="empty">還沒有學生。在上方輸入名稱新增一位，或用「貼上名單」一次建立全班。</p>
+        <p className="empty">
+          <UsersThree weight="fill" aria-hidden />
+          還沒有學生。在上方輸入名稱新增一位，或用「貼上名單」一次建立全班。
+        </p>
       )}
-      <ul className="students">
+      <ul className="students" {...arrival}>
         {items.map((student) => (
           <li key={student.id}>
             {editing?.id === student.id ? (
@@ -189,6 +195,9 @@ export function StudentsPage() {
               </form>
             ) : (
               <div className="row">
+                <span className="avatar">
+                  <StudentIcon weight="fill" aria-hidden />
+                </span>
                 <span className="name">{student.display_name}</span>
                 <code>{student.code}</code>
                 <Link to={`/students/${student.id}/configurations`}>遊戲配置</Link>

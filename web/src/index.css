@@ -258,7 +258,9 @@ code {
   color: var(--danger);
 }
 
+/* Something went through: the message pops in once. */
 [role='status'] {
+  animation: pop 0.25s var(--ease);
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
   border-left: 4px solid var(--ok);
@@ -282,16 +284,25 @@ main > [role='status'] {
 .empty {
   margin: 0 0 1rem;
   padding: 2rem 1.5rem;
-  border: 2px dashed var(--line-strong);
+  border: 2px dashed var(--brand-line);
   border-radius: var(--radius);
-  color: var(--muted);
+  background: var(--brand-soft);
+  color: var(--ink);
   text-align: center;
 }
 
 .empty p {
   margin: 0 0 0.25rem;
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.empty svg {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  margin: 0 auto 0.5rem;
+  color: var(--brand);
 }
 
 /* While loading: the words, then three rows the shape of what is coming. */
@@ -592,16 +603,83 @@ label.check input {
   overflow-wrap: anywhere;
 }
 
-/* The links on a student's row read as quiet buttons. */
+/* The links on a row are blue pills: where the row leads. */
 .students li a {
-  padding: 0.4rem 0.7rem;
+  padding: 0.35rem 0.8rem;
   border-radius: var(--radius-s);
+  background: var(--brand-soft);
+  text-decoration: none;
   white-space: nowrap;
   transition: background var(--fast) var(--ease);
 }
 
 .students li a:hover {
+  background: var(--brand-line);
+}
+
+/* What a row is about: a student, or a configuration's game in the game's colour. */
+.avatar,
+.chip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
   background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.chip {
+  border-radius: var(--radius-s);
+  background: var(--game-tint, var(--soft));
+  color: var(--game-ink, var(--muted));
+}
+
+.avatar svg,
+.chip svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.students li[data-game] small {
+  color: var(--game-ink);
+  font-weight: 700;
+}
+
+/* The first time a list shows, its rows come in one after another, all within 0.2s. */
+[data-arriving] > li {
+  animation: arrive 0.12s var(--ease) backwards;
+}
+
+[data-arriving] > li:nth-child(2) {
+  animation-delay: 0.02s;
+}
+
+[data-arriving] > li:nth-child(3) {
+  animation-delay: 0.04s;
+}
+
+[data-arriving] > li:nth-child(4) {
+  animation-delay: 0.06s;
+}
+
+[data-arriving] > li:nth-child(n + 5) {
+  animation-delay: 0.08s;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 
 /* Game cards: where a configuration starts. Each game keeps one colour, and the darker
@@ -771,6 +849,88 @@ label.check input {
 .card h1 {
   margin: 0 0 1rem;
   font-size: 1.5rem;
+}
+
+/* Login: the name and the five games on a blue half, the form on the other. */
+.login {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: none;
+  min-height: 100vh;
+  padding: 0;
+}
+
+.login-brand {
+  display: grid;
+  gap: 2rem;
+  place-content: center;
+  padding: 2rem;
+  background: var(--brand);
+}
+
+.login-brand h1 {
+  margin: 0;
+  color: #fff;
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.login-brand ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  max-width: 24rem;
+}
+
+.login-brand li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.8rem;
+  border-bottom: 4px solid var(--game-edge);
+  border-radius: var(--radius);
+  background: var(--game-tint);
+  color: var(--game-ink);
+  font-weight: 700;
+}
+
+.login-brand svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.login-side {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 2rem;
+  background: var(--surface);
+}
+
+.login-side .login-form {
+  width: min(100%, 20rem);
+}
+
+@media (max-width: 48rem) {
+  .login {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .login-brand {
+    gap: 1rem;
+    padding: 2rem 1rem;
+  }
+
+  .login-brand h1 {
+    font-size: 2rem;
+  }
+
+  .login-side {
+    align-content: start;
+    padding: 2rem 1rem;
+  }
 }
 
 .overlay {

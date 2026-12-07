@@ -27,7 +27,7 @@
 4. 還原指定日期：
 
    ```bash
-   uv run --no-dev python -m app.tasks restore 2026-12-06
+   python -m app.tasks restore 2026-12-06
    ```
 
    指令會印出補回了幾個素材檔案。資料庫檔案已存在時指令會拒絕執行。
@@ -35,4 +35,4 @@
 6. 登入確認：學生、配置與流程都在，素材庫的縮圖顯示正常，任選一份配置呼叫 Unity API 並下載一個素材網址。
 7. 確認無誤後刪除 `/data/app.db.before-restore`。
 
-需要立刻多備份一次時（例如還原演練之前），在容器內執行 `uv run --no-dev python -m app.tasks backup`。
+需要立刻多備份一次時（例如還原演練之前），在容器內執行 `python -m app.tasks backup`。

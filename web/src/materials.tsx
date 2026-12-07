@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Cube, Hourglass, ImagesSquare, Sparkle, UploadSimple } from '@phosphor-icons/react'
 import { api, ApiError, upload } from './api.ts'
 import { useArrival } from './arrival.ts'
-import { useAuth } from './auth.tsx'
+import { teacherOf, useAuth } from './auth.tsx'
 import { ModelPreview } from './model-preview.tsx'
 import { messageOf } from './request.ts'
 
@@ -99,7 +99,7 @@ function useSubmissionKey() {
 }
 
 export function MaterialsPage() {
-  const me = useAuth().teacher?.username
+  const me = teacherOf(useAuth().session)?.username
   const [tags, setTags] = useState<Tag[]>([])
   const [filters, setFilters] = useState(NO_FILTERS)
   const [search, setSearch] = useState('')

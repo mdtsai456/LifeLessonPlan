@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from './api.ts'
-import { AuthProvider } from './auth.tsx'
+import { AuthProvider, step } from './auth.tsx'
+import type { Session } from './auth.tsx'
 import { fakeServer, UNAUTHENTICATED } from './test-server.ts'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -93,4 +94,31 @@ test('a wrong password in the re-login dialog keeps the dialog and the edits', a
   expect(await screen.findByRole('alert')).toHaveTextContent('帳號或密碼錯誤')
   expect(screen.getByRole('dialog')).toBeInTheDocument()
   expect(screen.getByLabelText('內容')).toHaveValue('草稿')
+})
+
+const TEACHER = { username: 'Teacher001' }
+const checking: Session = { status: 'checking' }
+const signedOut: Session = { status: 'signedOut' }
+const signedIn: Session = { status: 'signedIn', teacher: TEACHER }
+const expired: Session = { status: 'expired', teacher: TEACHER }
+const everywhere = [checking, signedOut, signedIn, expired]
+
+test('the first check ends signed in or signed out, and only counts once', () => {
+  expect(step(checking, { type: 'checked', teacher: TEACHER })).toEqual(signedIn)
+  expect(step(checking, { type: 'checked', teacher: null })).toEqual(signedOut)
+  for (const session of [signedOut, signedIn, expired])
+    expect(step(session, { type: 'checked', teacher: null })).toBe(session)
+})
+
+test('only a signed-in session can expire, and it remembers whose it was', () => {
+  expect(step(signedIn, { type: 'expired' })).toEqual(expired)
+  for (const session of [checking, signedOut, expired])
+    expect(step(session, { type: 'expired' })).toBe(session)
+})
+
+test('logging in signs the teacher in from anywhere, and logging out signs them out', () => {
+  for (const session of everywhere) {
+    expect(step(session, { type: 'loggedIn', teacher: TEACHER })).toEqual(signedIn)
+    expect(step(session, { type: 'loggedOut' })).toEqual(signedOut)
+  }
 })

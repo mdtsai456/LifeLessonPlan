@@ -1026,10 +1026,41 @@ progress {
   max-width: 72rem;
 }
 
-.flow-canvas {
+/* The canvas with the selected node's settings beside it. The side keeps its place when
+   nothing is selected, so the canvas never moves. */
+.flow-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1rem;
   height: 60vh;
   min-height: 24rem;
   margin-bottom: 1rem;
+}
+
+.flow-editor > .panel,
+.flow-editor > .empty {
+  align-content: start;
+  margin: 0;
+  overflow-y: auto;
+}
+
+/* Too narrow for two columns: the settings go back under the canvas. */
+@media (max-width: 56rem) {
+  .flow-editor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  .flow-canvas {
+    height: 60vh;
+    min-height: 24rem;
+  }
+}
+
+.flow-canvas {
   border: 2px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);

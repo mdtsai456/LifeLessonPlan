@@ -5,7 +5,7 @@ from typing import Annotated
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, Cookie, Depends, Response
+from fastapi import APIRouter, Cookie, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -47,19 +47,22 @@ def password_matches(password_hash: str, password: str) -> bool:
 
 
 def current_teacher(
-    session: Annotated[Session, Depends(db.read_db)],
+    request: Request,
     token: Annotated[str | None, Cookie(alias=COOKIE)] = None,
 ) -> db.Teacher:
     teacher = None
     if token:
-        teacher = session.scalar(
-            select(db.Teacher)
-            .join(db.LoginSession)
-            .where(
-                db.LoginSession.token_hash == hash_token(token),
-                db.LoginSession.expires_at > db.now(),
+        # Its own session, closed before the route runs. A request that kept this connection
+        # while waiting for the route's would lock the pool up once enough arrived together.
+        with Session(request.app.state.engine) as session:
+            teacher = session.scalar(
+                select(db.Teacher)
+                .join(db.LoginSession)
+                .where(
+                    db.LoginSession.token_hash == hash_token(token),
+                    db.LoginSession.expires_at > db.now(),
+                )
             )
-        )
     if teacher is None:
         raise ApiError(401, "unauthenticated", "尚未登入，或登入已過期")
     return teacher

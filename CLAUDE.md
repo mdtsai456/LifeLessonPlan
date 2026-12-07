@@ -4,6 +4,8 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
 
 Before changing how the teacher website (`web/`) looks, read `docs/design.md` and follow it.
 
+Before adding a page to it, or changing how a page loads, sends, or reports errors and notices, read `docs/state-machines.md` and follow it.
+
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
 ## 1. Think Before Coding

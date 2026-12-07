@@ -2,7 +2,7 @@ import { Shapes, UsersThree } from '@phosphor-icons/react'
 import { lazy, Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router'
-import { AuthProvider, LoginForm, RequireAuth, useAuth } from './auth.tsx'
+import { AuthProvider, LoginForm, RequireAuth, teacherOf, useAuth } from './auth.tsx'
 import { ConfigurationEditor, ConfigurationsPage } from './configurations.tsx'
 import { GAME_CARDS, GAME_NAMES } from './games.ts'
 import { MaterialsPage } from './materials.tsx'
@@ -14,7 +14,7 @@ const GameFlowPage = lazy(() =>
 )
 
 function Layout({ children }: { children: ReactNode }) {
-  const { teacher, logout } = useAuth()
+  const { session, logout } = useAuth()
   return (
     <div className="app">
       <header>
@@ -29,7 +29,7 @@ function Layout({ children }: { children: ReactNode }) {
             素材庫
           </NavLink>
         </nav>
-        <span>{teacher?.username}</span>
+        <span>{teacherOf(session)?.username}</span>
         <button type="button" onClick={logout}>
           登出
         </button>
@@ -40,9 +40,9 @@ function Layout({ children }: { children: ReactNode }) {
 }
 
 function LoginPage() {
-  const { teacher } = useAuth()
-  if (teacher === undefined) return null
-  if (teacher) return <Navigate to="/" replace />
+  const { session } = useAuth()
+  if (session.status === 'checking') return null
+  if (session.status !== 'signedOut') return <Navigate to="/" replace />
   return (
     <main className="login">
       <div className="login-brand">

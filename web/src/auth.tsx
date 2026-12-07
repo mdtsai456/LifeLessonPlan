@@ -1,18 +1,55 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useReducer, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Navigate } from 'react-router'
 import { api, setUnauthenticatedHandler } from './api.ts'
 
 type Teacher = { username: string }
 
-type AuthState = {
-  /** undefined while the first check is running; null when not logged in. */
-  teacher: Teacher | null | undefined
-  /** The session ran out while the teacher was working. */
-  expired: boolean
+/**
+ * Whether a teacher is signed in.
+ *
+ *   checking ──checked──▶ signedIn ──expired──▶ expired
+ *       └─────checked──▶ signedOut
+ *
+ * `expired` is a session that ran out while the teacher was working; it remembers whose it
+ * was. From any state, `loggedIn` leads to `signedIn` and `loggedOut` to `signedOut`.
+ */
+export type Session =
+  | { status: 'checking' }
+  | { status: 'signedOut' }
+  | { status: 'signedIn'; teacher: Teacher }
+  | { status: 'expired'; teacher: Teacher }
+
+export type SessionEvent =
+  | { type: 'checked'; teacher: Teacher | null }
+  | { type: 'expired' }
+  | { type: 'loggedIn'; teacher: Teacher }
+  | { type: 'loggedOut' }
+
+/** The next state. An event that does not belong to the current state changes nothing. */
+export function step(state: Session, event: SessionEvent): Session {
+  switch (event.type) {
+    case 'checked':
+      if (state.status !== 'checking') return state
+      return event.teacher
+        ? { status: 'signedIn', teacher: event.teacher }
+        : { status: 'signedOut' }
+    case 'expired':
+      return state.status === 'signedIn' ? { status: 'expired', teacher: state.teacher } : state
+    case 'loggedIn':
+      return { status: 'signedIn', teacher: event.teacher }
+    case 'loggedOut':
+      return { status: 'signedOut' }
+  }
 }
 
-type Auth = AuthState & {
+/** The teacher of a session that has one: signed in, or expired while working. */
+export function teacherOf(session: Session): Teacher | null {
+  return session.status === 'signedIn' || session.status === 'expired' ? session.teacher : null
+}
+
+type Auth = {
+  session: Session
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
 }
@@ -26,43 +63,41 @@ export function useAuth(): Auth {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({ teacher: undefined, expired: false })
+  const [session, dispatch] = useReducer(step, { status: 'checking' })
 
   useEffect(() => {
-    setUnauthenticatedHandler(() =>
-      setState((current) => (current.teacher ? { ...current, expired: true } : current)),
-    )
+    setUnauthenticatedHandler(() => dispatch({ type: 'expired' }))
     api<Teacher>('/api/auth/me').then(
-      (teacher) => setState({ teacher, expired: false }),
-      () => setState({ teacher: null, expired: false }),
+      (teacher) => dispatch({ type: 'checked', teacher }),
+      () => dispatch({ type: 'checked', teacher: null }),
     )
     return () => setUnauthenticatedHandler(() => {})
   }, [])
 
   const auth: Auth = {
-    ...state,
+    session,
     async login(username, password) {
       const teacher = await api<Teacher>('/api/auth/login', {
         method: 'POST',
         body: { username, password },
       })
-      setState({ teacher, expired: false })
+      dispatch({ type: 'loggedIn', teacher })
     },
     async logout() {
       await api('/api/auth/logout', { method: 'POST' })
-      setState({ teacher: null, expired: false })
+      dispatch({ type: 'loggedOut' })
     },
   }
 
   return (
     <AuthContext.Provider value={auth}>
       {children}
-      {state.expired && state.teacher && (
+      {session.status === 'expired' && (
         // Shown on top of the page, which stays mounted and keeps its unsaved state.
         <div role="dialog" aria-modal="true" aria-labelledby="relogin-title" className="overlay">
           <div className="card">
             <h2 id="relogin-title">登入已過期，請重新登入</h2>
-            <LoginForm fixedUsername={state.teacher.username} />
+            <LoginForm fixedUsername={session.teacher.username} />
           </div>
         </div>
       )}
@@ -74,18 +109,18 @@ export function LoginForm({ fixedUsername }: { fixedUsername?: string }) {
   const { login } = useAuth()
   const [username, setUsername] = useState(fixedUsername ?? '')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  // On success the form goes away, so there is no state after `submitting` but a failure.
+  const [form, setForm] = useState<
+    { status: 'idle'; error: string | null } | { status: 'submitting' }
+  >({ status: 'idle', error: null })
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    setBusy(true)
-    setError('')
+    setForm({ status: 'submitting' })
     try {
       await login(username, password)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : '登入失敗')
-      setBusy(false)
+      setForm({ status: 'idle', error: caught instanceof Error ? caught.message : '登入失敗' })
     }
   }
 
@@ -111,8 +146,8 @@ export function LoginForm({ fixedUsername }: { fixedUsername?: string }) {
           required
         />
       </label>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
+      {form.status === 'idle' && form.error && <p role="alert">{form.error}</p>}
+      <button type="submit" disabled={form.status === 'submitting'}>
         登入
       </button>
     </form>
@@ -120,8 +155,8 @@ export function LoginForm({ fixedUsername }: { fixedUsername?: string }) {
 }
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { teacher } = useAuth()
-  if (teacher === undefined) return null
-  if (teacher === null) return <Navigate to="/login" replace />
+  const { session } = useAuth()
+  if (session.status === 'checking') return null
+  if (session.status === 'signedOut') return <Navigate to="/login" replace />
   return children
 }

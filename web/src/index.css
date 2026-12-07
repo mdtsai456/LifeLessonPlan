@@ -12,8 +12,13 @@
   --radius: 0.75rem;
   --soft: #efeeea;
   --danger-soft: #fdebec;
-  --shadow-1: 0 1px 2px #1f2a240f;
-  --shadow-2: 0 0.4rem 1.2rem #1f2a241a;
+  --ok: #346538;
+  --ok-soft: #edf3ec;
+  --info: #1f6c9f;
+  --info-soft: #e1f3fe;
+  /* Things sit flat; what lifts casts a shadow that is barely there. */
+  --shadow: 0 2px 8px #0000000a;
+  --radius-s: 0.375rem;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --fast: 0.18s;
 }
@@ -196,10 +201,10 @@ code {
 [role='status'] {
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
-  border-left: 3px solid var(--strong);
+  border-left: 3px solid var(--ok);
   border-radius: 0.5rem;
-  background: var(--soft);
-  color: var(--strong);
+  background: var(--ok-soft);
+  color: var(--ok);
   font-weight: 600;
 }
 
@@ -210,7 +215,7 @@ main > [role='status'] {
   position: sticky;
   top: 0.75rem;
   z-index: 5;
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow);
 }
 
 /* Nothing here yet: says so, and what to do next. */
@@ -268,7 +273,7 @@ select,
 textarea {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-s);
   background: #fff;
   color: var(--ink);
   transition:
@@ -302,7 +307,7 @@ input[type='file']::file-selector-button {
   margin-right: 0.75rem;
   padding: 0.4rem 0.8rem;
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-s);
   background: var(--side);
   color: var(--ink);
   font: inherit;
@@ -326,26 +331,23 @@ input[type='file']:focus-visible {
 button {
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-s);
   background: var(--surface);
   color: var(--ink);
   font-weight: 600;
   cursor: pointer;
   transition:
     background var(--fast) var(--ease),
-    box-shadow var(--fast) var(--ease),
     transform var(--fast) var(--ease);
 }
 
 /* A button steps up on hover and presses in on click. */
 button:hover:not(:disabled) {
   background: var(--side);
-  box-shadow: var(--shadow-1);
   transform: translateY(-1px);
 }
 
 button:active:not(:disabled) {
-  box-shadow: none;
   transform: translateY(0) scale(0.98);
 }
 
@@ -375,7 +377,6 @@ button.danger {
 
 button.danger:hover:not(:disabled) {
   background: var(--danger-soft);
-  box-shadow: none;
 }
 
 /* Layout pieces */
@@ -421,7 +422,6 @@ fieldset {
   gap: 0.875rem;
   margin-bottom: 1.25rem;
   padding: 1.25rem 1.5rem;
-  box-shadow: var(--shadow-1);
 }
 
 .panel label {
@@ -497,7 +497,6 @@ label.check input {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-1);
   transition:
     border-color var(--fast) var(--ease),
     box-shadow var(--fast) var(--ease);
@@ -505,7 +504,7 @@ label.check input {
 
 .students li:hover {
   border-color: var(--line-strong);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow);
 }
 
 /* On a narrow screen the name takes a line of its own and the actions wrap under it. */
@@ -525,7 +524,7 @@ label.check input {
 /* The links on a student's row read as quiet buttons. */
 .students li a {
   padding: 0.4rem 0.7rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-s);
   white-space: nowrap;
   transition: background var(--fast) var(--ease);
 }
@@ -552,7 +551,6 @@ label.check input {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-1);
   transition:
     box-shadow var(--fast) var(--ease),
     transform var(--fast) var(--ease);
@@ -560,7 +558,7 @@ label.check input {
 
 /* A material card lifts a little under the pointer. */
 .grid li:hover {
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow);
   transform: translateY(-2px);
 }
 
@@ -593,10 +591,11 @@ label.check input {
   justify-self: start;
   padding: 0.05rem 0.5rem;
   border-radius: 1rem;
-  background: var(--soft);
-  color: var(--strong);
+  background: var(--info-soft);
+  color: var(--info);
   font-size: 0.75rem;
   font-weight: 700;
+  letter-spacing: 0.05em;
 }
 
 .grid .row {
@@ -633,7 +632,7 @@ label.check input {
   max-width: 22rem;
   margin: 15vh auto 0;
   padding: 1.75rem 1.5rem 1.5rem;
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow);
 }
 
 /* A panel inside a panel leaves the spacing to the outer one. */
@@ -688,16 +687,17 @@ label.check input {
 .flow-node {
   min-width: 7rem;
   padding: 0.5rem 0.75rem;
-  border: 2px solid var(--line);
-  border-radius: 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.5rem;
   background: #fff;
-  box-shadow: 0 1px 3px #0001;
   text-align: center;
 }
 
+/* The second line of the ring is a shadow, so selecting a node does not resize it. */
 .flow-node.selected,
 .react-flow__node.selected .flow-node {
   border-color: var(--strong);
+  box-shadow: 0 0 0 1px var(--strong);
 }
 
 .flow-node.broken {
@@ -792,7 +792,7 @@ model-viewer.preview {
 }
 
 .slot.correct {
-  border-color: var(--strong);
+  border-color: var(--ok);
   border-style: solid;
 }
 
@@ -807,8 +807,8 @@ model-viewer.preview {
   left: 0.25rem;
   padding: 0 0.4rem;
   border-radius: 0.5rem;
-  background: var(--strong);
-  color: #fff;
+  background: var(--ok-soft);
+  color: var(--ok);
   font-size: 0.75rem;
   font-weight: 700;
 }

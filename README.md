@@ -33,7 +33,7 @@ uv run pytest                     # 測試
 
 ## 老師帳號
 
-在 `api/` 執行。資料庫位置由環境變數 `DATABASE_PATH` 決定。
+在 `api/` 執行。資料庫位置由環境變數 `DATABASE_PATH` 決定。部署的容器裡沒有 uv，指令去掉開頭的 `uv run`。
 
 ```bash
 uv run alembic upgrade head                                          # 建立或更新資料表

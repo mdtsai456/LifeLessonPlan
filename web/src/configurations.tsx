@@ -20,6 +20,7 @@ import {
   placed,
 } from './market-shopping.tsx'
 import type { MarketSettings } from './market-shopping.tsx'
+import { messageOf, useRequest } from './request.ts'
 
 type Student = { id: number; code: string; display_name: string }
 type Summary = {
@@ -61,51 +62,39 @@ type Tag = { id: number; name: string }
 const MAX_LINES = 20
 const MAX_LINE_LENGTH = 200
 
-function messageOf(error: unknown) {
-  return error instanceof ApiError ? error.message : '連線失敗，請再試一次'
-}
-
 export function ConfigurationsPage() {
   const studentId = Number(useParams().studentId)
-  const [students, setStudents] = useState<Student[]>([])
-  const [items, setItems] = useState<Summary[] | null>(null)
   const [copying, setCopying] = useState<Summary | null>(null)
-  const [version, setVersion] = useState(0)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    Promise.all([
+  async function load() {
+    const [studentList, list] = await Promise.all([
       api<{ items: Student[] }>('/api/students'),
       api<{ items: Summary[] }>(`/api/students/${studentId}/configurations`),
-    ]).then(
-      ([studentList, list]) => {
-        setStudents(studentList.items)
-        setItems(list.items)
-      },
-      (caught) => setError(messageOf(caught)),
-    )
-  }, [studentId, version])
-
-  async function run(action: () => Promise<unknown>) {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    try {
-      await action()
-      setVersion((current) => current + 1)
-    } catch (caught) {
-      setError(messageOf(caught))
-    } finally {
-      setBusy(false)
-    }
+    ])
+    return { students: studentList.items, items: list.items }
   }
+  const { state, run } = useRequest(load)
+  /** A request that loads both lists again. */
+  const reload = async () => ({ data: await load() })
 
   function remove(item: Summary) {
     if (!window.confirm(`確定刪除配置「${item.name}」嗎？刪除後無法復原。`)) return
-    run(() => api(`/api/configurations/${item.id}`, { method: 'DELETE' }))
+    run(async () => {
+      await api(`/api/configurations/${item.id}`, { method: 'DELETE' })
+      return reload()
+    })
   }
 
+  const busy = state.status === 'working'
+  const error =
+    state.status === 'unavailable'
+      ? state.error
+      : state.status === 'ready'
+        ? state.message?.text
+        : null
+  const data = state.status === 'ready' || state.status === 'working' ? state.data : null
+  const students = data?.students ?? []
+  const items = data?.items ?? null
   const student = students.find((candidate) => candidate.id === studentId)
   const arrival = useArrival()
 
@@ -168,7 +157,7 @@ export function ConfigurationsPage() {
           students={students}
           onClose={() => {
             setCopying(null)
-            setVersion((current) => current + 1)
+            run(reload)
           }}
         />
       )}

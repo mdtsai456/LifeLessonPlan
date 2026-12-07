@@ -1,8 +1,42 @@
-import { useRef, useState } from 'react'
+import { useReducer, useRef, useState } from 'react'
 import { api, ApiError } from './api.ts'
+import { messageOf } from './request.ts'
 
 export type CopyTarget = { id: number; code: string; display_name: string }
 type Result = { student_id: number; ok: boolean; error?: { code: string; message: string } }
+
+/**
+ * Where the panel is: choosing students, sending the copy, or showing what happened.
+ *
+ *   choosing ──started──▶ copying ──succeeded──▶ copied
+ *       ▲                   │ ▲                    │
+ *       └─────failed────────┘ └──────started───────┘
+ *
+ * A copy sent from the results (to replace existing game flows) that fails goes back to
+ * those results; `copying` keeps them for that.
+ */
+export type Copy =
+  | { status: 'choosing'; error: string | null }
+  | { status: 'copying'; results: Result[] | null }
+  | { status: 'copied'; results: Result[]; error: string | null }
+
+export type CopyEvent =
+  { type: 'started' } | { type: 'succeeded'; results: Result[] } | { type: 'failed'; error: string }
+
+/** The next state. An event that does not belong to the current state changes nothing. */
+export function step(state: Copy, event: CopyEvent): Copy {
+  if (state.status !== 'copying') {
+    if (event.type === 'started')
+      return { status: 'copying', results: state.status === 'copied' ? state.results : null }
+    return state
+  }
+  if (event.type === 'succeeded') return { status: 'copied', results: event.results, error: null }
+  if (event.type === 'failed')
+    return state.results
+      ? { status: 'copied', results: state.results, error: event.error }
+      : { status: 'choosing', error: event.error }
+  return state
+}
 
 /**
  * Choose target students, send one copy request, and show what happened to each.
@@ -15,15 +49,12 @@ export function CopyPanel(props: {
   onClose: () => void
 }) {
   const [chosen, setChosen] = useState<number[]>([])
-  const [results, setResults] = useState<Result[] | null>(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [copy, dispatch] = useReducer(step, { status: 'choosing', error: null })
   // Kept across retries after a network failure, renewed once the server answers.
   const key = useRef<string | null>(null)
 
   async function send(targets: number[], replace: boolean) {
-    setBusy(true)
-    setError('')
+    dispatch({ type: 'started' })
     key.current ??= crypto.randomUUID()
     try {
       const answer = await api<{ results: Result[] }>(props.path, {
@@ -32,14 +63,16 @@ export function CopyPanel(props: {
         idempotencyKey: key.current,
       })
       key.current = null
-      setResults(answer.results)
+      dispatch({ type: 'succeeded', results: answer.results })
     } catch (caught) {
       if (caught instanceof ApiError) key.current = null
-      setError(caught instanceof ApiError ? caught.message : '連線失敗，請再試一次')
-    } finally {
-      setBusy(false)
+      dispatch({ type: 'failed', error: messageOf(caught) })
     }
   }
+
+  const busy = copy.status === 'copying'
+  const error = copy.status === 'copying' ? null : copy.error
+  const results = copy.status === 'copied' ? copy.results : null
 
   const nameOf = (id: number) =>
     props.students.find((student) => student.id === id)?.display_name ?? `學生 ${id}`

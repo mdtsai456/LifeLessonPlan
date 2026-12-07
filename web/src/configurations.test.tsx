@@ -80,7 +80,7 @@ test('lists a student’s configurations, or says there are none', async () => {
   })
   expect(await screen.findByText('水果翻牌')).toBeTruthy()
   expect(screen.getByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
-  expect(screen.getByText('記憶配對')).toBeTruthy()
+  expect(screen.getByText('水果翻牌').closest('li')).toHaveTextContent('記憶配對')
 
   routes['GET /api/students/1/configurations'] = listOf()
   routes['DELETE /api/configurations/7'] = { status: 204 }
@@ -428,10 +428,12 @@ test('the list offers both games and names the game of each configuration', asyn
       revision: 1,
     }),
   })
-  expect(await screen.findByText('決策跑酷')).toBeTruthy()
-  expect(screen.getByRole('link', { name: '新增決策跑酷配置' }).getAttribute('href')).toBe(
-    '/students/1/configurations/new?game=decision_parkour',
-  )
+  expect((await screen.findByText('水果跑酷')).closest('li')).toHaveTextContent('決策跑酷')
+  const card = screen.getByRole('link', { name: '新增決策跑酷配置' })
+  expect(card.getAttribute('href')).toBe('/students/1/configurations/new?game=decision_parkour')
+  // Each game is a card that says what the game is, not a bare link.
+  expect(card).toHaveTextContent('邊跑邊選左、中、右跑道')
+  expect(screen.getAllByRole('link', { name: /^新增.+配置$/ })).toHaveLength(5)
 })
 
 test('creates a DecisionParkour configuration from models, in the order set', async () => {

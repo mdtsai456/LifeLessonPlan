@@ -529,9 +529,27 @@ fieldset {
 }
 
 legend {
-  padding: 0 0.25rem;
-  color: var(--strong);
+  padding: 0.1rem 0.6rem;
+  border-radius: var(--radius-s);
+  background: var(--game-tint, var(--soft));
+  color: var(--game-ink, var(--strong));
   font-weight: 700;
+}
+
+/* A configuration's editor wears its game's colour: on the title, the form's top edge and
+   the name of each group of fields. */
+h2 .chip {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+h2 .chip svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+main[data-game] > form.panel {
+  border-top: 6px solid var(--game-edge);
 }
 
 details > summary {
@@ -837,14 +855,22 @@ progress {
   font-size: 0.875rem;
 }
 
+/* A place for one material: an empty tile, or the material's picture. It has no solid edge
+   of its own, also while it is pointed at or pressed. */
 .slot {
+  --button-edge: transparent;
   width: 7rem;
   height: 7rem;
   padding: 0.25rem;
+  border-color: var(--control);
   border-style: dashed;
   background: var(--surface);
-  box-shadow: none;
   font-weight: 400;
+}
+
+.slot:hover:not(:disabled) {
+  border-color: var(--brand);
+  background: var(--brand-soft);
 }
 
 .pick {
@@ -852,9 +878,9 @@ progress {
   gap: 0.25rem;
   width: 100%;
   padding: 0.25rem;
+  --button-edge: transparent;
   border: 0;
   background: none;
-  box-shadow: none;
   font-weight: 400;
 }
 
@@ -998,13 +1024,41 @@ progress {
   background: var(--surface);
 }
 
+/* A node stands on a solid edge like a card. Start and end are filled, a choice is blue,
+   and a game takes its game's colour once a configuration is chosen. */
 .flow-node {
+  --node-edge: var(--line-strong);
   min-width: 7rem;
   padding: 0.5rem 0.75rem;
-  border: 2px solid var(--line-strong);
+  border: 2px solid var(--node-edge);
   border-radius: var(--radius-s);
   background: #fff;
+  box-shadow: 0 var(--edge) 0 var(--node-edge);
   text-align: center;
+}
+
+.flow-node.start {
+  --node-edge: var(--brand-edge);
+  background: var(--brand);
+  color: #fff;
+}
+
+.flow-node.end {
+  --node-edge: var(--strong);
+  background: var(--ink);
+  color: #fff;
+}
+
+.flow-node.choice {
+  --node-edge: var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand-edge);
+}
+
+.flow-node.game[data-game] {
+  --node-edge: var(--game-edge);
+  background: var(--game-tint);
+  color: var(--game-ink);
 }
 
 /* The second line of the ring is a shadow, so selecting a node does not resize it. */
@@ -1014,9 +1068,11 @@ progress {
   box-shadow: 0 0 0 2px var(--brand);
 }
 
-.flow-node.broken {
-  border-color: var(--danger);
+.flow-node.broken,
+.flow-node.game[data-game].broken {
+  --node-edge: var(--danger);
   background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .flow-options {
@@ -1029,7 +1085,7 @@ progress {
   position: relative;
   flex: 1;
   padding: 0.125rem 0.5rem 0.5rem;
-  border-top: 1px solid var(--line);
+  border-top: 2px solid var(--brand-line);
   white-space: nowrap;
 }
 
@@ -1052,9 +1108,9 @@ details.panel:not([open]) {
   padding: 4px;
   border: 0;
   border-bottom: 1px solid var(--line);
+  --button-edge: transparent;
   border-radius: 0;
   background: #fff;
-  box-shadow: none;
 }
 
 /* One result waiting for the teacher: a card of its own inside the panel. */

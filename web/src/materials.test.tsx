@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { AuthProvider } from './auth.tsx'
-import { MaterialsPage } from './materials.tsx'
+import { MaterialsPage, step } from './materials.tsx'
+import type { Sending } from './materials.tsx'
 import { fakeServer, fakeUploads } from './test-server.ts'
 
 // The real viewer needs WebGL, which the test environment does not have.
@@ -421,4 +422,48 @@ test('generates a picture from text, and one from a picture in the library', asy
     tag_id: 2,
     output: 'image',
   })
+})
+
+const idle: Sending = { status: 'idle', error: null }
+const working: Sending = { status: 'working' }
+const uploading: Sending = { status: 'uploading', progress: 0 }
+
+test('a request starts only when nothing is being sent, and clears the last error', () => {
+  const failed: Sending = { status: 'idle', error: '名稱重複' }
+  expect(step(failed, { type: 'started' })).toEqual(working)
+  expect(step(failed, { type: 'uploadStarted' })).toEqual(uploading)
+  expect(step(working, { type: 'started' })).toBe(working)
+  expect(step(working, { type: 'uploadStarted' })).toBe(working)
+  expect(step(uploading, { type: 'started' })).toBe(uploading)
+  expect(step(uploading, { type: 'uploadStarted' })).toBe(uploading)
+})
+
+test('only an upload has progress', () => {
+  expect(step(uploading, { type: 'progressed', progress: 0.5 })).toEqual({
+    status: 'uploading',
+    progress: 0.5,
+  })
+  expect(step(working, { type: 'progressed', progress: 0.5 })).toBe(working)
+  expect(step(idle, { type: 'progressed', progress: 0.5 })).toBe(idle)
+})
+
+test('a request or an upload ends with nothing to say or with its error', () => {
+  for (const sending of [working, uploading]) {
+    expect(step(sending, { type: 'succeeded' })).toEqual(idle)
+    expect(step(sending, { type: 'failed', error: '名稱重複' })).toEqual({
+      status: 'idle',
+      error: '名稱重複',
+    })
+  }
+  expect(step(idle, { type: 'succeeded' })).toBe(idle)
+  expect(step(idle, { type: 'failed', error: '名稱重複' })).toBe(idle)
+})
+
+test('a list that fails to load says so only when nothing is being sent', () => {
+  expect(step(idle, { type: 'loadFailed', error: '連線失敗' })).toEqual({
+    status: 'idle',
+    error: '連線失敗',
+  })
+  expect(step(working, { type: 'loadFailed', error: '連線失敗' })).toBe(working)
+  expect(step(uploading, { type: 'loadFailed', error: '連線失敗' })).toBe(uploading)
 })

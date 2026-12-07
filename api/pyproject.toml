@@ -24,6 +24,7 @@ dev = [
     "openapi-spec-validator>=0.9.0",
     "pytest",
     "pytest-cov>=7.1.0",
+    "pytest-xdist>=3.8.0",
     "pyyaml>=6.0.4",
     "ruff",
     "types-jsonschema>=4.26.0.20261006",
@@ -42,4 +43,6 @@ files = ["app", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# One worker per core. Every test has its own database and storage folder, so they do not meet.
+addopts = "-n auto"
 pythonpath = ["."]

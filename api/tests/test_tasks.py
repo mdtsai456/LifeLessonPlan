@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import sqlite3
+import sys
 from datetime import UTC, date, timedelta
 from pathlib import Path
 
@@ -181,6 +182,10 @@ def test_restore_refuses_to_overwrite_a_database(
         restore(database(), storage, backup, TODAY)
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="測試讓資料庫連線保持開啟來留下 WAL 檔，Windows 不允許替開啟中的檔案改名",
+)
 def test_a_requested_restore_swaps_the_database_once_and_keeps_the_old_one(
     engine: Engine, teacher: TestClient, storage: FolderStorage, backup: FolderStorage
 ) -> None:

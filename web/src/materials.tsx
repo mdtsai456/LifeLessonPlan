@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Cube, Hourglass, ImagesSquare, Sparkle, UploadSimple } from '@phosphor-icons/react'
 import { api, ApiError, upload } from './api.ts'
+import { useArrival } from './arrival.ts'
 import { useAuth } from './auth.tsx'
 import { ModelPreview } from './model-preview.tsx'
 
@@ -245,6 +247,7 @@ export function MaterialsPage() {
   }
 
   const tagName = (id: number) => tags.find((tag) => tag.id === id)?.name ?? ''
+  const arrival = useArrival()
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
 
   return (
@@ -253,7 +256,10 @@ export function MaterialsPage() {
       {error && <p role="alert">{error}</p>}
 
       <form onSubmit={sendUpload} className="panel">
-        <h3>上傳圖片</h3>
+        <h3>
+          <UploadSimple weight="fill" aria-hidden />
+          上傳圖片
+        </h3>
         <label>
           圖片檔（PNG、JPEG、WebP，最大 10 MB）
           <input
@@ -298,7 +304,10 @@ export function MaterialsPage() {
       </form>
 
       <form onSubmit={generate} className="panel">
-        <h3>生成模型或圖片</h3>
+        <h3>
+          <Sparkle weight="fill" aria-hidden />
+          生成模型或圖片
+        </h3>
         <label>
           要生成什麼
           <select
@@ -362,7 +371,10 @@ export function MaterialsPage() {
 
       {generations.length > 0 && (
         <section className="panel" aria-label="待確認的生成結果">
-          <h3>待確認的生成結果</h3>
+          <h3>
+            <Hourglass weight="fill" aria-hidden />
+            待確認的生成結果
+          </h3>
           <ul className="plain">
             {generations.map((generation) => (
               <li key={generation.id} className="row wrap generation">
@@ -384,7 +396,7 @@ export function MaterialsPage() {
                   )
                 )}
                 <strong>{generation.prompt}</strong>
-                {generation.status === 'running' && <span className="name">生成中…</span>}
+                {generation.status === 'running' && <span className="name running">生成中…</span>}
                 {generation.status === 'review' && (
                   <span className="row wrap name">
                     <span>這張圖片可以嗎？</span>
@@ -398,7 +410,9 @@ export function MaterialsPage() {
                     </button>
                   </span>
                 )}
-                {generation.status === 'failed' && <span className="name">{generation.error}</span>}
+                {generation.status === 'failed' && (
+                  <span className="name failed">{generation.error}</span>
+                )}
                 {generation.status === 'ready' && (
                   <form
                     className="row wrap name"
@@ -544,12 +558,13 @@ export function MaterialsPage() {
         <p className="loading">載入中…</p>
       ) : page.total === 0 ? (
         <div className="empty">
+          <ImagesSquare weight="fill" aria-hidden />
           <p>沒有符合的素材。</p>
           <small>可以在上方上傳圖片，或用文字生成圖片與模型。</small>
         </div>
       ) : (
         <>
-          <ul className="grid">
+          <ul className="grid" {...arrival}>
             {page.items.map((material) => (
               <li key={material.id}>
                 <img
@@ -558,7 +573,12 @@ export function MaterialsPage() {
                   loading="lazy"
                 />
                 <strong>{material.name}</strong>
-                {material.type === 'model' && <span className="badge">模型</span>}
+                {material.type === 'model' && (
+                  <span className="badge">
+                    <Cube weight="fill" aria-hidden />
+                    模型
+                  </span>
+                )}
                 <small>
                   {tagName(material.tag_id)}・{material.created_by}
                   {material.is_private && '・只有我能用'}
@@ -604,7 +624,7 @@ export function MaterialsPage() {
               </li>
             ))}
           </ul>
-          <div className="row">
+          <div className="row pages">
             <button
               type="button"
               disabled={page.page <= 1}

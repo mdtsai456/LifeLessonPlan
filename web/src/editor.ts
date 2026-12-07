@@ -12,30 +12,50 @@ import type { Message } from './request.ts'
  *      └─loadFailed─▶    │  └──────────────────────succeeded────────────────────────────────────┘
  *        unavailable     └─refused
  *
- * `editing` carries at most one message: the error or the notice left by the last save.
- * `refused` puts an error there without saving, for content the page turns down.
+ * `editing` carries at most one message: the error, the notice or the list of problems left
+ * by the last save. `refused` puts an error or problems there without saving, for content
+ * the page turns down.
  * `conflict` is the choice between the teacher's version and the latest one; it stays open,
- * with the error, when the choice could not be carried out.
+ * with the error, when the choice could not be carried out. A choice that fails with
+ * problems goes back to `editing`, where they can be fixed.
  */
-export type Editor =
+export type Editor<Problem = never> =
   | { status: 'loading' }
   | { status: 'unavailable'; error: string }
-  | { status: 'editing'; message: Message | null }
+  | { status: 'editing'; message: Message | Problems<Problem> | null }
   | { status: 'saving' }
   | { status: 'conflict'; error: string | null }
   | { status: 'resolving' }
 
-export type EditorEvent =
+type Problems<Problem> = { kind: 'problems'; problems: Problem[] }
+
+/** Why content was not saved: one error, or a list of problems. */
+type Reason<Problem> = { error: string } | { problems: Problem[] }
+
+export type EditorEvent<Problem = never> =
   | { type: 'loaded' }
   | { type: 'loadFailed'; error: string }
   | { type: 'started' }
-  | { type: 'refused'; error: string }
+  | ({ type: 'refused' } & Reason<Problem>)
   | { type: 'succeeded'; notice?: string }
-  | { type: 'failed'; error: string }
+  | ({ type: 'failed' } & Reason<Problem>)
   | { type: 'conflicted' }
 
+function told<Problem>(reason: Reason<Problem>): Editor<Problem> {
+  return {
+    status: 'editing',
+    message:
+      'problems' in reason
+        ? { kind: 'problems', problems: reason.problems }
+        : { kind: 'error', text: reason.error },
+  }
+}
+
 /** The next state. An event that does not belong to the current state changes nothing. */
-export function step(state: Editor, event: EditorEvent): Editor {
+export function step<Problem = never>(
+  state: Editor<Problem>,
+  event: EditorEvent<Problem>,
+): Editor<Problem> {
   switch (state.status) {
     case 'loading':
       if (event.type === 'loaded') return { status: 'editing', message: null }
@@ -45,8 +65,7 @@ export function step(state: Editor, event: EditorEvent): Editor {
       return state
     case 'editing':
       if (event.type === 'started') return { status: 'saving' }
-      if (event.type === 'refused')
-        return { status: 'editing', message: { kind: 'error', text: event.error } }
+      if (event.type === 'refused') return told(event)
       return state
     case 'conflict':
       if (event.type === 'started') return { status: 'resolving' }
@@ -60,17 +79,23 @@ export function step(state: Editor, event: EditorEvent): Editor {
         }
       if (event.type === 'conflicted') return { status: 'conflict', error: null }
       if (event.type === 'failed')
-        return state.status === 'saving'
-          ? { status: 'editing', message: { kind: 'error', text: event.error } }
+        return state.status === 'saving' || 'problems' in event
+          ? told(event)
           : { status: 'conflict', error: event.error }
       return state
   }
 }
 
-/** Runs the editor's requests one at a time. The page loads its content and says when. */
-export function useEditor(initial: 'loading' | 'editing') {
+/**
+ * Runs the editor's requests one at a time. The page loads its content and says when.
+ * `problemsOf` picks the list of problems out of a failure that has one.
+ */
+export function useEditor<Problem = never>(
+  initial: 'loading' | 'editing',
+  problemsOf?: (caught: unknown) => Problem[] | null,
+) {
   const [state, dispatch] = useReducer(
-    step,
+    step<Problem>,
     initial === 'loading' ? { status: 'loading' } : { status: 'editing', message: null },
   )
 
@@ -84,9 +109,14 @@ export function useEditor(initial: 'loading' | 'editing') {
     try {
       dispatch({ type: 'succeeded', notice: (await action()) || undefined })
     } catch (caught) {
-      if (caught instanceof ApiError && caught.code === 'revision_conflict')
+      if (caught instanceof ApiError && caught.code === 'revision_conflict') {
         dispatch({ type: 'conflicted' })
-      else dispatch({ type: 'failed', error: messageOf(caught) })
+        return
+      }
+      const problems = problemsOf?.(caught)
+      dispatch(
+        problems ? { type: 'failed', problems } : { type: 'failed', error: messageOf(caught) },
+      )
     }
   }
 

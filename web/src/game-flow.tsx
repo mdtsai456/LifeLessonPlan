@@ -18,6 +18,8 @@ import { Link, useParams } from 'react-router'
 import { api, ApiError } from './api.ts'
 import { CopyPanel } from './copy.tsx'
 import type { CopyTarget } from './copy.tsx'
+import { useEditor } from './editor.ts'
+import { messageOf } from './request.ts'
 
 type Option = { id: string; label: string }
 type NodeData = { configuration_id?: number | null; prompt?: string; options?: Option[] }
@@ -46,10 +48,6 @@ const Editor = createContext<{ configurations: Summary[]; broken: Set<string> }>
   configurations: [],
   broken: new Set(),
 })
-
-function messageOf(error: unknown) {
-  return error instanceof ApiError ? error.message : '連線失敗，請再試一次'
-}
 
 function Box(props: NodeProps<FlowNode> & { children?: React.ReactNode; game?: string }) {
   const { broken } = useContext(Editor)
@@ -165,12 +163,11 @@ function GameFlowEditor() {
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
   const [revision, setRevision] = useState<number | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const [problems, setProblems] = useState<Detail[]>([])
-  const [conflict, setConflict] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { state, dispatch, run } = useEditor<Detail>('loading', (caught) =>
+    caught instanceof ApiError && caught.code === 'invalid_game_flow'
+      ? (caught.details as Detail[])
+      : null,
+  )
 
   /** The saved flow, or null when the student has none. */
   async function latest(): Promise<ApiFlow | null> {
@@ -187,7 +184,6 @@ function GameFlowEditor() {
     setNodes(nodes)
     setEdges(edges)
     setRevision(flow ? flow.revision : null)
-    setProblems([])
   }
 
   useEffect(() => {
@@ -200,9 +196,9 @@ function GameFlowEditor() {
         setConfigurations(list.items)
         setStudents(studentList.items)
         show(flow)
-        setLoaded(true)
+        dispatch({ type: 'loaded' })
       },
-      (caught) => setError(messageOf(caught)),
+      (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
     )
     // Runs once per student; latest and show only use that student's path.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -213,45 +209,26 @@ function GameFlowEditor() {
     fitView({ maxZoom: 1 })
   }, [nodes.length, fitView])
 
-  async function run(action: () => Promise<void>) {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      await action()
-    } catch (caught) {
-      if (caught instanceof ApiError && caught.code === 'revision_conflict') setConflict(true)
-      else if (caught instanceof ApiError && caught.code === 'invalid_game_flow')
-        setProblems(caught.details as Detail[])
-      else setError(messageOf(caught))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function put(withRevision: number | null) {
     const saved = await api<ApiFlow>(path, {
       method: 'PUT',
       body: { revision: withRevision, ...toApi(nodes, edges) },
     })
     setRevision(saved.revision)
-    setConflict(false)
-    setProblems([])
-    setNotice('已儲存')
+    return '已儲存'
   }
 
   function save() {
     const unset = nodes.filter((node) => node.type === 'game' && !node.data.configuration_id)
     if (unset.length > 0) {
-      setNotice('')
-      setProblems(
-        unset.map((node) => ({
+      dispatch({
+        type: 'refused',
+        problems: unset.map((node) => ({
           code: 'no_configuration',
           message: '還沒選擇配置',
           node_id: node.id,
         })),
-      )
+      })
       return
     }
     run(() => put(revision))
@@ -262,7 +239,7 @@ function GameFlowEditor() {
     run(async () => {
       await api(path, { method: 'DELETE' })
       show(null)
-      setNotice('已刪除流程')
+      return '已刪除流程'
     })
   }
 
@@ -318,8 +295,26 @@ function GameFlowEditor() {
     return node ? `${TYPE_NAMES[node.type!]}節點：` : ''
   }
 
-  if (!loaded)
-    return <main>{error ? <p role="alert">{error}</p> : <p className="loading">載入中…</p>}</main>
+  if (state.status === 'loading')
+    return (
+      <main>
+        <p className="loading">載入中…</p>
+      </main>
+    )
+  if (state.status === 'unavailable')
+    return (
+      <main>
+        <p role="alert">{state.error}</p>
+      </main>
+    )
+
+  const busy = state.status === 'saving' || state.status === 'resolving'
+  const conflict = state.status === 'conflict' || state.status === 'resolving'
+  const message = state.status === 'editing' ? state.message : null
+  const error =
+    state.status === 'conflict' ? state.error : message?.kind === 'error' ? message.text : null
+  const notice = message?.kind === 'notice' ? message.text : null
+  const problems = message?.kind === 'problems' ? message.problems : []
 
   return (
     <main className="flow-page">
@@ -506,12 +501,7 @@ function GameFlowEditor() {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    show(await latest())
-                    setConflict(false)
-                  })
-                }
+                onClick={() => run(async () => show(await latest()))}
               >
                 放棄並載入最新版
               </button>

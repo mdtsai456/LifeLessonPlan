@@ -9,6 +9,7 @@ ever sends the same request again. A restart picks the unfinished rows up from t
 """
 
 import asyncio
+import base64
 import json
 import logging
 import uuid
@@ -31,7 +32,7 @@ from app.idempotency import IdempotencyKey, run_once
 from app.images import process
 from app.materials import delete_files, visible_material
 from app.materials import to_json as material_json
-from app.storage import Storage
+from app.storage import FolderStorage, Storage
 
 SETTINGS = CONFIG["generation"]
 GLB = "model/gltf-binary"
@@ -120,6 +121,18 @@ def fail(generation: db.Generation, message: str) -> None:
     generation.updated_at = db.now()
 
 
+def source_picture(storage: Storage, key: str) -> str:
+    """Where the provider finds the picture to work from.
+
+    It downloads the picture itself, which it cannot do from a folder on this machine: then
+    the picture travels inside the request instead.
+    """
+    if isinstance(storage, FolderStorage):
+        kind = "image/png" if key.endswith(".png") else "image/jpeg"
+        return f"data:{kind};base64,{base64.b64encode(storage.get(key)).decode()}"
+    return storage.url(key, SETTINGS["source_url_seconds"])
+
+
 def send(engine: Engine, storage: Storage, generator: Generator, generation_id: int) -> None:
     """Ask the provider for the generation's next file and note where to follow it.
 
@@ -145,7 +158,7 @@ def send(engine: Engine, storage: Storage, generator: Generator, generation_id: 
                 picture = session.get_one(db.Material, source).object_key
                 arguments = {
                     "prompt": generation.prompt,
-                    "image_url": storage.url(picture, SETTINGS["source_url_seconds"]),
+                    "image_url": source_picture(storage, picture),
                 }
         else:
             picture = (
@@ -154,7 +167,7 @@ def send(engine: Engine, storage: Storage, generator: Generator, generation_id: 
             )
             key, model = MODEL_KEY, generator.models()[generation.tier]
             arguments = {
-                "image_url": storage.url(picture, SETTINGS["source_url_seconds"]),
+                "image_url": source_picture(storage, picture),
                 "texture_size": SETTINGS["texture_size"],
                 "mesh_simplify": SETTINGS["mesh_simplify"],
             }

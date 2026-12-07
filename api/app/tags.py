@@ -58,7 +58,7 @@ def create_tag(
 ) -> JSONResponse:
     def create() -> dict[str, Any]:
         if session.scalar(select(db.Tag).where(db.Tag.name == body.name)) is not None:
-            raise ApiError(409, "tag_name_taken", f"已經有名為「{body.name}」的 Tag")
+            raise ApiError(409, "tag_name_taken", f"已經有名為「{body.name}」的種類")
         tag = db.Tag(name=body.name, created_by=teacher.id, created_at=db.now())
         session.add(tag)
         session.flush()
@@ -71,15 +71,15 @@ def create_tag(
 def delete_tag(tag_id: int, teacher: Teacher, session: WriteDb) -> None:
     tag = session.get(db.Tag, tag_id)
     if tag is None:
-        raise ApiError(404, "not_found", "找不到這個 Tag")
+        raise ApiError(404, "not_found", "找不到這個種類")
     if tag.is_system:
-        raise ApiError(403, "forbidden", "系統 Tag 不能刪除")
+        raise ApiError(403, "forbidden", "系統種類不能刪除")
     if tag.created_by != teacher.id:
-        raise ApiError(403, "forbidden", "只有建立者可以刪除這個 Tag")
+        raise ApiError(403, "forbidden", "只有建立者可以刪除這個種類")
     in_use = session.scalar(
         select(func.count()).select_from(db.Material).where(db.Material.tag_id == tag.id)
     )
     if in_use:
-        raise ApiError(409, "tag_not_empty", f"這個 Tag 底下還有 {in_use} 個素材，不能刪除")
+        raise ApiError(409, "tag_not_empty", f"這個種類底下還有 {in_use} 個素材，不能刪除")
     session.delete(tag)
     session.commit()

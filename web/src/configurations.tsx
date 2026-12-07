@@ -56,11 +56,11 @@ type MaterialPage = {
 type Tag = { id: number; name: string }
 
 const GAME_NAMES: Record<string, string> = {
-  memory_match: 'MemoryMatch 記憶翻牌',
-  decision_parkour: 'DecisionParkour 決策跑酷',
-  sort_arena: 'SortArena 分類競技場',
-  pair_vacuum: 'PairVacuum 配對吸塵',
-  market_shopping: 'MarketShopping 超市購物',
+  memory_match: '記憶配對',
+  decision_parkour: '決策跑酷',
+  sort_arena: '分類競技場',
+  pair_vacuum: '配對吸塵',
+  market_shopping: '超市購物',
 }
 const MAX_LINES = 20
 const MAX_LINE_LENGTH = 200
@@ -120,18 +120,18 @@ export function ConfigurationsPage() {
       <h2>{student ? `${student.display_name} 的遊戲配置` : '遊戲配置'}</h2>
       {error && <p role="alert">{error}</p>}
       <p className="row wrap">
-        <Link to={`/students/${studentId}/configurations/new`}>新增 MemoryMatch 配置</Link>
+        <Link to={`/students/${studentId}/configurations/new`}>新增記憶配對配置</Link>
         <Link to={`/students/${studentId}/configurations/new?game=decision_parkour`}>
-          新增 DecisionParkour 配置
+          新增決策跑酷配置
         </Link>
         <Link to={`/students/${studentId}/configurations/new?game=sort_arena`}>
-          新增 SortArena 配置
+          新增分類競技場配置
         </Link>
         <Link to={`/students/${studentId}/configurations/new?game=pair_vacuum`}>
-          新增 PairVacuum 配置
+          新增配對吸塵配置
         </Link>
         <Link to={`/students/${studentId}/configurations/new?game=market_shopping`}>
-          新增 MarketShopping 配置
+          新增超市購物配置
         </Link>
       </p>
       {!items ? (
@@ -286,14 +286,14 @@ function MaterialPicker(props: {
             <span>只顯示「{props.tag}」</span>
           ) : (
             <select
-              aria-label="依 Tag 篩選"
+              aria-label="依種類篩選"
               value={tagId}
               onChange={(event) => {
                 setTagId(event.target.value)
                 setPageNumber(1)
               }}
             >
-              <option value="">全部 Tag</option>
+              <option value="">全部種類</option>
               {tags.map((tag) => (
                 <option key={tag.id} value={tag.id}>
                   {tag.name}
@@ -657,7 +657,8 @@ export function ConfigurationEditor() {
         <Link to={`/students/${studentId}/configurations`}>← 配置列表</Link>
       </p>
       <h2>
-        {configurationId === null ? '新增' : '編輯'} {GAME_NAMES[gameType].split(' ')[0]} 配置
+        {configurationId === null ? '新增' : '編輯'}
+        {GAME_NAMES[gameType]}配置
       </h2>
       <form onSubmit={save} className="panel">
         <label>

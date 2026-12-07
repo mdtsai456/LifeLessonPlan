@@ -80,7 +80,7 @@ test('lists a student’s configurations, or says there are none', async () => {
   })
   expect(await screen.findByText('水果翻牌')).toBeTruthy()
   expect(screen.getByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
-  expect(screen.getByText('MemoryMatch 記憶翻牌')).toBeTruthy()
+  expect(screen.getByText('記憶配對')).toBeTruthy()
 
   routes['GET /api/students/1/configurations'] = listOf()
   routes['DELETE /api/configurations/7'] = { status: 204 }
@@ -258,7 +258,7 @@ test('the picker filters by tag, searches and pages', async () => {
   fireEvent.click(screen.getByRole('button', { name: '上一頁' }))
   expect(await screen.findByText('第 1 / 3 頁')).toBeTruthy()
 
-  fireEvent.change(await screen.findByLabelText('依 Tag 篩選'), {
+  fireEvent.change(await screen.findByLabelText('依種類篩選'), {
     target: { value: '2' },
   })
   fireEvent.change(screen.getByLabelText('搜尋名稱'), {
@@ -428,8 +428,8 @@ test('the list offers both games and names the game of each configuration', asyn
       revision: 1,
     }),
   })
-  expect(await screen.findByText('DecisionParkour 決策跑酷')).toBeTruthy()
-  expect(screen.getByRole('link', { name: '新增 DecisionParkour 配置' }).getAttribute('href')).toBe(
+  expect(await screen.findByText('決策跑酷')).toBeTruthy()
+  expect(screen.getByRole('link', { name: '新增決策跑酷配置' }).getAttribute('href')).toBe(
     '/students/1/configurations/new?game=decision_parkour',
   )
 })
@@ -441,7 +441,7 @@ test('creates a DecisionParkour configuration from models, in the order set', as
     'GET /api/students': STUDENTS,
     'GET /api/students/1/configurations': listOf(),
   })
-  expect(screen.getByRole('heading', { name: '新增 DecisionParkour 配置' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '新增決策跑酷配置' })).toBeTruthy()
   fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '水果跑酷' } })
   fireEvent.change(screen.getByLabelText(/主題/), { target: { value: '哪一個是水果？' } })
   fireEvent.change(screen.getByLabelText('前進速度'), { target: { value: '2.5' } })
@@ -513,7 +513,7 @@ test('edits a DecisionParkour configuration: drag a question, then save', async 
   const { routes, calls } = start('/configurations/8', {
     'GET /api/configurations/8': { status: 200, body: parkour() },
   })
-  expect(await screen.findByRole('heading', { name: '編輯 DecisionParkour 配置' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: '編輯決策跑酷配置' })).toBeTruthy()
   expect((screen.getByLabelText(/主題/) as HTMLInputElement).value).toBe('哪一個是水果？')
   expect((screen.getByLabelText('前進速度') as HTMLInputElement).value).toBe('2.5')
 
@@ -571,7 +571,7 @@ test('creates a SortArena configuration: name the goals and put models in them',
     'GET /api/students': STUDENTS,
     'GET /api/students/1/configurations': listOf(),
   })
-  expect(screen.getByRole('heading', { name: '新增 SortArena 配置' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '新增分類競技場配置' })).toBeTruthy()
   fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '分類競技' } })
   for (const [number, name] of [
     [1, '水果'],
@@ -632,7 +632,7 @@ test('three to five goals, and no more models than three per goal', async () => 
       }),
     },
   })
-  expect(await screen.findByRole('heading', { name: '編輯 SortArena 配置' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: '編輯分類競技場配置' })).toBeTruthy()
   const addToFirst = () =>
     screen.getByRole('button', { name: '在第 1 個分類加入模型' }) as HTMLButtonElement
   // Nine models fill three goals.
@@ -712,7 +712,7 @@ test('creates a PairVacuum configuration from pair and distractor models', async
     'GET /api/students': STUDENTS,
     'GET /api/students/1/configurations': listOf(),
   })
-  expect(screen.getByRole('heading', { name: '新增 PairVacuum 配置' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '新增配對吸塵配置' })).toBeTruthy()
   fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '配對吸塵' } })
 
   for (const id of [1, 2]) await addTo('配對', `模型${id}`)
@@ -757,7 +757,7 @@ test('edits a PairVacuum configuration: no more than nine of each', async () => 
       }),
     },
   })
-  expect(await screen.findByRole('heading', { name: '編輯 PairVacuum 配置' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: '編輯配對吸塵配置' })).toBeTruthy()
   expect((screen.getByRole('button', { name: '加入配對模型' }) as HTMLButtonElement).disabled).toBe(
     true,
   )
@@ -821,7 +821,7 @@ test('creates a MarketShopping configuration with a list and conditions', async 
     'GET /api/students': STUDENTS,
     'GET /api/students/1/configurations': listOf(),
   })
-  expect(screen.getByRole('heading', { name: '新增 MarketShopping 配置' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '新增超市購物配置' })).toBeTruthy()
   expect(screen.getAllByRole('button', { name: /：空的$/ })).toHaveLength(39)
   fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '買水果' } })
   save()
@@ -906,7 +906,7 @@ test('edits a MarketShopping configuration: a product taken off display leaves t
     'GET /api/tags': TAGS,
     'GET /api/configurations/11': { status: 200, body: market() },
   })
-  expect(await screen.findByRole('heading', { name: '編輯 MarketShopping 配置' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: '編輯超市購物配置' })).toBeTruthy()
   expect((screen.getByLabelText('遊戲模式') as HTMLSelectElement).value).toBe('order_list')
   // OrderList has no prices and no conditions to fill in.
   expect(screen.queryByText('商品價格（新臺幣）')).toBeNull()

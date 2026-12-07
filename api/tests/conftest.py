@@ -1,7 +1,9 @@
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import anyio.from_thread
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -74,6 +76,22 @@ def make_client(engine: Engine, storage: Storage) -> TestClient:
     )
 
 
+@contextmanager
+def one_event_loop(client: TestClient) -> Iterator[TestClient]:
+    """Gives the client one event loop for all its requests, instead of one per request.
+
+    On Windows every new event loop opens a pair of local sockets, whose ports stay taken for
+    a while after it closes; a loop per request can use up the machine's ports. Entering the
+    client itself would also keep one loop, but it would start the app's background tasks.
+    """
+    with anyio.from_thread.start_blocking_portal(**client.async_backend) as portal:
+        client.portal = portal
+        try:
+            yield client
+        finally:
+            client.portal = None
+
+
 def add_teacher(engine: Engine, username: str, password_hash: str) -> None:
     with Session(engine) as session:
         session.add(db.Teacher(username=username, password_hash=password_hash))
@@ -81,10 +99,13 @@ def add_teacher(engine: Engine, username: str, password_hash: str) -> None:
 
 
 @pytest.fixture
-def client(engine: Engine, clock: Clock, storage: FolderStorage, teacher_hash: str) -> TestClient:
+def client(
+    engine: Engine, clock: Clock, storage: FolderStorage, teacher_hash: str
+) -> Iterator[TestClient]:
     """Not logged in. Teacher001 / correct-password exists."""
     add_teacher(engine, "Teacher001", teacher_hash)
-    return make_client(engine, storage)
+    with one_event_loop(make_client(engine, storage)) as client:
+        yield client
 
 
 @pytest.fixture
@@ -97,9 +118,11 @@ def teacher(client: TestClient) -> TestClient:
 @pytest.fixture
 def other(
     engine: Engine, teacher: TestClient, storage: FolderStorage, teacher_hash: str
-) -> TestClient:
+) -> Iterator[TestClient]:
     """A second client logged in as Teacher002."""
     add_teacher(engine, "Teacher002", teacher_hash)
-    client = make_client(engine, storage)
-    client.post("/api/auth/login", json={"username": "Teacher002", "password": "correct-password"})
-    return client
+    with one_event_loop(make_client(engine, storage)) as client:
+        client.post(
+            "/api/auth/login", json={"username": "Teacher002", "password": "correct-password"}
+        )
+        yield client

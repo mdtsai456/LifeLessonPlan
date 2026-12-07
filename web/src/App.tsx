@@ -1,10 +1,15 @@
+import { lazy, Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router'
 import { AuthProvider, LoginForm, RequireAuth, useAuth } from './auth.tsx'
 import { ConfigurationEditor, ConfigurationsPage } from './configurations.tsx'
-import { GameFlowPage } from './game-flow.tsx'
 import { MaterialsPage } from './materials.tsx'
 import { StudentsPage } from './students.tsx'
+
+// The flow editor brings the largest library with it, so it is fetched when first opened.
+const GameFlowPage = lazy(() =>
+  import('./game-flow.tsx').then((module) => ({ default: module.GameFlowPage })),
+)
 
 function Layout({ children }: { children: ReactNode }) {
   const { teacher, logout } = useAuth()
@@ -59,7 +64,15 @@ export default function App() {
             element={
               <RequireAuth>
                 <Layout>
-                  <GameFlowPage />
+                  <Suspense
+                    fallback={
+                      <main>
+                        <p className="loading">載入中…</p>
+                      </main>
+                    }
+                  >
+                    <GameFlowPage />
+                  </Suspense>
                 </Layout>
               </RequireAuth>
             }

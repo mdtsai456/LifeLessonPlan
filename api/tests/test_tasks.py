@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app import db, tasks
 from app.storage import FolderStorage
-from app.tasks import back_up, clean_up, restore, run, snapshot_key
+from app.tasks import back_up, clean_up, restore, restore_requested, run, snapshot_key
 from tests.conftest import Clock, make_client
 from tests.test_materials import png, upload
 from tests.test_students import add as add_student
@@ -179,6 +179,59 @@ def test_restore_refuses_to_overwrite_a_database(
     back_up(database(), storage, backup, TODAY)
     with pytest.raises(SystemExit, match="已存在"):
         restore(database(), storage, backup, TODAY)
+
+
+def test_a_requested_restore_swaps_the_database_once_and_keeps_the_old_one(
+    engine: Engine, teacher: TestClient, storage: FolderStorage, backup: FolderStorage
+) -> None:
+    add_student(teacher, "小明")
+    back_up(database(), storage, backup, TODAY)
+    add_student(teacher, "備份之後才加的")
+    log = database().with_name("test.db-wal")
+    assert log.exists()  # the server was not shut down cleanly
+
+    assert restore_requested(database(), storage, backup, TODAY) == {
+        "restored": 1,
+        "materials_copied": 0,
+    }
+    assert not log.exists()
+
+    def names(path: Path) -> list[str]:
+        with sqlite3.connect(path) as connection:
+            return [name for (name,) in connection.execute("SELECT display_name FROM students")]
+
+    assert names(database()) == ["小明"]
+    assert len(names(database().with_name("test.db.before-restore"))) == 2
+
+    # The container restarts with the request still set: what was written since is kept.
+    with sqlite3.connect(database()) as connection:
+        connection.execute("UPDATE students SET display_name = '還原之後改的'")
+    assert restore_requested(database(), storage, backup, TODAY) == {"restored": 0}
+    assert names(database()) == ["還原之後改的"]
+
+
+def test_a_requested_restore_without_its_snapshot_leaves_the_database_alone(
+    engine: Engine, teacher: TestClient, storage: FolderStorage, backup: FolderStorage
+) -> None:
+    add_student(teacher, "小明")
+    engine.dispose()
+    before = database().read_bytes()
+
+    with pytest.raises(FileNotFoundError):
+        restore_requested(database(), storage, backup, TODAY)
+
+    assert database().read_bytes() == before
+
+
+def test_start_up_restores_only_when_asked(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tasks.main(["restore-requested"])  # nothing asked: no backup Bucket needed, nothing printed
+    assert capsys.readouterr().out == ""
+
+    monkeypatch.setenv("RESTORE_SNAPSHOT", TODAY.isoformat())
+    with pytest.raises(SystemExit, match="沒有設定備份 Bucket"):
+        tasks.main(["restore-requested"])
 
 
 def test_command_line_needs_a_backup_bucket(engine: Engine) -> None:

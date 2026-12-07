@@ -1,7 +1,8 @@
 """Hourly cleanup and daily backup, run inside the web process. There is no separate scheduler.
 
 uv run python -m app.tasks backup               # 立刻備份一次
-uv run python -m app.tasks restore 2026-12-06   # 還原該日的備份，步驟見 docs/restore.md
+uv run python -m app.tasks restore 2026-12-06   # 還原該日的備份到一個還不存在的資料庫檔
+uv run python -m app.tasks restore-requested    # 啟動時：設了 RESTORE_SNAPSHOT 才還原
 """
 
 import argparse
@@ -118,6 +119,34 @@ def restore(database: Path, storage: Storage, backup: Storage, day: date) -> dic
     return {"materials_copied": copied}
 
 
+def restore_requested(
+    database: Path, storage: Storage, backup: Storage, day: date
+) -> dict[str, int]:
+    """Swap the database for the snapshot of `day`, once, keeping the one that was there.
+
+    Runs before the server starts, so nothing else has the file open. A marker file records
+    that it was done: a container that restarts with the request still set must not throw
+    away what was written since."""
+    done = database.with_name(f"{database.name}.restored-{day.isoformat()}")
+    if done.exists():
+        return {"restored": 0}
+    # The snapshot is fetched to the side first, so a missing one fails before anything moves.
+    incoming = database.with_name(f"{database.name}.restoring")
+    incoming.unlink(missing_ok=True)
+    result = restore(incoming, storage, backup, day)
+    # The write-ahead log goes with the old database: it holds its latest writes, and left
+    # behind it would be replayed into the snapshot.
+    for suffix in ("", "-wal", "-shm"):
+        old = database.with_name(database.name + suffix)
+        kept = database.with_name(f"{database.name}.before-restore{suffix}")
+        kept.unlink(missing_ok=True)
+        if old.exists():
+            old.replace(kept)
+    incoming.replace(database)
+    done.touch()
+    return {"restored": 1, **result}
+
+
 def content_type_of(key: str) -> str:
     extension = key.rsplit(".", 1)[-1]
     return {"png": "image/png", "glb": "model/gltf-binary"}.get(extension, "image/jpeg")
@@ -162,13 +191,21 @@ def main(argv: Sequence[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("backup")
     commands.add_parser("restore").add_argument("day", type=date.fromisoformat)
+    commands.add_parser("restore-requested")
     args = parser.parse_args(argv)
 
+    requested = os.environ.get("RESTORE_SNAPSHOT")
+    if args.command == "restore-requested" and not requested:
+        return
     backup = make_backup_storage()
     if backup is None:
         raise SystemExit("沒有設定備份 Bucket（BACKUP_BUCKET_*）")
     if args.command == "backup":
         print(back_up(database_path(), make_storage(), backup, datetime.now(TAIPEI).date()))
+    elif requested and args.command == "restore-requested":
+        day = date.fromisoformat(requested)
+        result = restore_requested(database_path(), make_storage(), backup, day)
+        print(json.dumps({"task": "restore", "snapshot": requested, **result}))
     else:
         print(restore(database_path(), make_storage(), backup, args.day))
 

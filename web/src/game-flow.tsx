@@ -12,6 +12,7 @@ import {
 } from '@xyflow/react'
 import type { Connection, Edge, Node, NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import { CursorClick } from '@phosphor-icons/react'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError } from './api.ts'
@@ -380,101 +381,108 @@ function GameFlowEditor() {
         </div>
       )}
 
-      <div className="flow-canvas">
-        <Editor
-          value={{
-            configurations,
-            broken: new Set(problems.map((problem) => problem.node_id ?? '')),
-          }}
-        >
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={NODE_TYPES}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={(connection) => setEdges((current) => connected(current, connection))}
-            fitView
-            fitViewOptions={{ maxZoom: 1 }}
+      <div className="flow-editor">
+        <div className="flow-canvas">
+          <Editor
+            value={{
+              configurations,
+              broken: new Set(problems.map((problem) => problem.node_id ?? '')),
+            }}
           >
-            <Background />
-            <Controls />
-          </ReactFlow>
-        </Editor>
-      </div>
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={NODE_TYPES}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={(connection) => setEdges((current) => connected(current, connection))}
+              fitView
+              fitViewOptions={{ maxZoom: 1 }}
+            >
+              <Background />
+              <Controls />
+            </ReactFlow>
+          </Editor>
+        </div>
 
-      {selected && selected.type !== 'start' && (
-        <section className="panel" aria-label="節點屬性">
-          <h3>{TYPE_NAMES[selected.type!]}節點</h3>
-          {selected.type === 'game' && (
-            <label>
-              配置
-              <select
-                value={selected.data.configuration_id ?? ''}
-                onChange={(event) =>
-                  change({ configuration_id: Number(event.target.value) || null })
-                }
-              >
-                <option value="">請選擇</option>
-                {configurations.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {selected.type === 'choice' && (
-            <>
+        {selected && selected.type !== 'start' ? (
+          <section className="panel" aria-label="節點屬性">
+            <h3>{TYPE_NAMES[selected.type!]}節點</h3>
+            {selected.type === 'game' && (
               <label>
-                題目文字（選填）
-                <input
-                  value={selected.data.prompt}
-                  maxLength={200}
-                  onChange={(event) => change({ prompt: event.target.value })}
-                />
+                配置
+                <select
+                  value={selected.data.configuration_id ?? ''}
+                  onChange={(event) =>
+                    change({ configuration_id: Number(event.target.value) || null })
+                  }
+                >
+                  <option value="">請選擇</option>
+                  {configurations.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
               </label>
-              {selected.data.options!.map((option, index) => (
-                <div key={option.id} className="row">
+            )}
+            {selected.type === 'choice' && (
+              <>
+                <label>
+                  題目文字（選填）
                   <input
-                    aria-label={`選項 ${index + 1}`}
-                    value={option.label}
-                    maxLength={50}
-                    onChange={(event) =>
-                      change({
-                        options: selected.data.options!.map((old) =>
-                          old.id === option.id ? { ...old, label: event.target.value } : old,
-                        ),
-                      })
-                    }
+                    value={selected.data.prompt}
+                    maxLength={200}
+                    onChange={(event) => change({ prompt: event.target.value })}
                   />
-                  <button
-                    className="danger"
-                    type="button"
-                    disabled={selected.data.options!.length <= 2}
-                    onClick={() => removeOption(option.id)}
-                  >
-                    刪除選項
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() =>
-                  change({
-                    options: [...selected.data.options!, { id: crypto.randomUUID(), label: '' }],
-                  })
-                }
-              >
-                新增選項
-              </button>
-            </>
-          )}
-          <button className="danger" type="button" onClick={removeSelected}>
-            刪除這個節點
-          </button>
-        </section>
-      )}
+                </label>
+                {selected.data.options!.map((option, index) => (
+                  <div key={option.id} className="row">
+                    <input
+                      aria-label={`選項 ${index + 1}`}
+                      value={option.label}
+                      maxLength={50}
+                      onChange={(event) =>
+                        change({
+                          options: selected.data.options!.map((old) =>
+                            old.id === option.id ? { ...old, label: event.target.value } : old,
+                          ),
+                        })
+                      }
+                    />
+                    <button
+                      className="danger"
+                      type="button"
+                      disabled={selected.data.options!.length <= 2}
+                      onClick={() => removeOption(option.id)}
+                    >
+                      刪除選項
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    change({
+                      options: [...selected.data.options!, { id: crypto.randomUUID(), label: '' }],
+                    })
+                  }
+                >
+                  新增選項
+                </button>
+              </>
+            )}
+            <button className="danger" type="button" onClick={removeSelected}>
+              刪除這個節點
+            </button>
+          </section>
+        ) : (
+          <p className="empty">
+            <CursorClick weight="fill" aria-hidden />
+            選取一個節點來設定它
+          </p>
+        )}
+      </div>
 
       {conflict && (
         <div

@@ -158,6 +158,16 @@ test('loads a saved flow and saves it back unchanged with its revision', async (
   expect((puts(calls)[1].body as Sent).revision).toBe(4)
 })
 
+test('a hint stands where the settings go until a node is selected', async () => {
+  start()
+  await screen.findByText('開始')
+  expect(screen.getByText('選取一個節點來設定它')).toBeTruthy()
+
+  click('新增選擇節點')
+  await screen.findByRole('region', { name: '節點屬性' })
+  expect(screen.queryByText('選取一個節點來設定它')).toBeNull()
+})
+
 test('edits a choice node: prompt, labels, add and remove options, delete the node', async () => {
   const { routes, calls } = start()
   await screen.findByText('開始')

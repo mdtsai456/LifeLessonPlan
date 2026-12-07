@@ -21,6 +21,7 @@ import {
 } from './market-shopping.tsx'
 import type { MarketSettings } from './market-shopping.tsx'
 import { messageOf, useRequest } from './request.ts'
+import { useEditor } from './editor.ts'
 
 type Student = { id: number; code: string; display_name: string }
 type Summary = {
@@ -401,7 +402,7 @@ export function ConfigurationEditor() {
   const navigate = useNavigate()
   const configurationId = params.configurationId ? Number(params.configurationId) : null
   const [studentId, setStudentId] = useState(params.studentId ? Number(params.studentId) : null)
-  const [loaded, setLoaded] = useState(configurationId === null)
+  const { state, dispatch, run } = useEditor(configurationId === null ? 'editing' : 'loading')
   const asked = useSearchParams()[0].get('game') ?? ''
   const [gameType, setGameType] = useState(asked in GAME_NAMES ? asked : 'memory_match')
   const parkour = gameType === 'decision_parkour'
@@ -438,10 +439,6 @@ export function ConfigurationEditor() {
     slot?: string
     tag?: string
   } | null>(null)
-  const [conflict, setConflict] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false)
   const createKey = useRef<string | null>(null)
 
   function show(configuration: Configuration) {
@@ -478,15 +475,18 @@ export function ConfigurationEditor() {
     setOpening(configuration.opening_dialogue)
     setEnding(configuration.ending_dialogue)
     setRevision(configuration.revision)
-    setLoaded(true)
   }
 
   useEffect(() => {
     if (configurationId === null) return
-    api<Configuration>(`/api/configurations/${configurationId}`).then(show, (caught) =>
-      setError(messageOf(caught)),
+    api<Configuration>(`/api/configurations/${configurationId}`).then(
+      (configuration) => {
+        show(configuration)
+        dispatch({ type: 'loaded' })
+      },
+      (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
     )
-  }, [configurationId])
+  }, [configurationId, dispatch])
 
   const content = () => ({
     name,
@@ -519,58 +519,41 @@ export function ConfigurationEditor() {
               },
   })
 
-  async function run(action: () => Promise<void>) {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      await action()
-    } catch (caught) {
-      if (caught instanceof ApiError && caught.code === 'revision_conflict') setConflict(true)
-      else setError(messageOf(caught))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function put(withRevision: number) {
     const saved = await api<Configuration>(`/api/configurations/${configurationId}`, {
       method: 'PUT',
       body: { ...content(), revision: withRevision },
     })
     setRevision(saved.revision)
-    setConflict(false)
-    setNotice('已儲存')
+    return '已儲存'
   }
+
+  const refuse = (error: string) => dispatch({ type: 'refused', error })
 
   function save(event: FormEvent) {
     event.preventDefault()
     if (shopping && marketProblem(market)) {
-      setError(marketProblem(market))
+      refuse(marketProblem(market))
       return
     }
     if (vacuum && vacuumProblem(vacuumPairs, vacuumDistractors)) {
-      setError(vacuumProblem(vacuumPairs, vacuumDistractors))
+      refuse(vacuumProblem(vacuumPairs, vacuumDistractors))
       return
     }
     if (arena && categories.some((category) => category.materials.length === 0)) {
-      setError('每個分類至少要有一個模型')
+      refuse('每個分類至少要有一個模型')
       return
     }
     if (parkour && questions.some((question) => question.materials.includes(null))) {
-      setError('每一題的三個模型都要選好才能儲存')
+      refuse('每一題的三個模型都要選好才能儲存')
       return
     }
     if (!parkour && !arena && !vacuum && !shopping && [...pairs, ...distractors].includes(null)) {
-      setError('六張圖片都要選好才能儲存')
+      refuse('六張圖片都要選好才能儲存')
       return
     }
     run(async () => {
-      if (configurationId !== null) {
-        await put(revision)
-        return
-      }
+      if (configurationId !== null) return put(revision)
       createKey.current ??= crypto.randomUUID()
       try {
         await api(`/api/students/${studentId}/configurations`, {
@@ -626,8 +609,25 @@ export function ConfigurationEditor() {
     setSlots(slots.map((old, index) => (index === slot ? id : old)))
   }
 
-  if (!loaded)
-    return <main>{error ? <p role="alert">{error}</p> : <p className="loading">載入中…</p>}</main>
+  if (state.status === 'loading')
+    return (
+      <main>
+        <p className="loading">載入中…</p>
+      </main>
+    )
+  if (state.status === 'unavailable')
+    return (
+      <main>
+        <p role="alert">{state.error}</p>
+      </main>
+    )
+
+  const busy = state.status === 'saving' || state.status === 'resolving'
+  const conflict = state.status === 'conflict' || state.status === 'resolving'
+  const message = state.status === 'editing' ? state.message : null
+  const error =
+    state.status === 'conflict' ? state.error : message?.kind === 'error' ? message.text : null
+  const notice = message?.kind === 'notice' ? message.text : null
 
   // What the open picker may not offer: the other materials that must differ from this one.
   const pickingFrom =
@@ -768,12 +768,7 @@ export function ConfigurationEditor() {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    show(await latest())
-                    setConflict(false)
-                  })
-                }
+                onClick={() => run(async () => show(await latest()))}
               >
                 放棄並載入最新版
               </button>

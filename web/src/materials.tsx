@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Cube, Hourglass, ImagesSquare, Sparkle, UploadSimple } from '@phosphor-icons/react'
 import { api, ApiError, upload } from './api.ts'
 import { useArrival } from './arrival.ts'
 import { useAuth } from './auth.tsx'
 import { ModelPreview } from './model-preview.tsx'
+import { messageOf } from './request.ts'
 
 type Tag = {
   id: number
@@ -37,8 +38,45 @@ type Filters = { tagId: string; type: string; q: string; mine: boolean; page: nu
 
 const NO_FILTERS: Filters = { tagId: '', type: '', q: '', mine: false, page: 1 }
 
-function messageOf(error: unknown) {
-  return error instanceof ApiError ? error.message : '連線失敗，請再試一次'
+/**
+ * What the page is sending. The lists load on their own beside it.
+ *
+ *   idle ──started────────▶ working ───┐
+ *    │ ▲                               ├─succeeded / failed─▶ idle
+ *    │ └─loadFailed                    │
+ *    └────uploadStarted───▶ uploading ─┘
+ *                            ▲ └─progressed
+ *
+ * `idle` carries the error left by the last request or by a list that would not load.
+ * While something is being sent, a list that fails to load is not reported: the lists
+ * load again once it succeeds.
+ */
+export type Sending =
+  | { status: 'idle'; error: string | null }
+  | { status: 'working' }
+  | { status: 'uploading'; progress: number }
+
+export type SendingEvent =
+  | { type: 'started' }
+  | { type: 'uploadStarted' }
+  | { type: 'progressed'; progress: number }
+  | { type: 'succeeded' }
+  | { type: 'failed'; error: string }
+  | { type: 'loadFailed'; error: string }
+
+/** The next state. An event that does not belong to the current state changes nothing. */
+export function step(state: Sending, event: SendingEvent): Sending {
+  if (state.status === 'idle') {
+    if (event.type === 'started') return { status: 'working' }
+    if (event.type === 'uploadStarted') return { status: 'uploading', progress: 0 }
+    if (event.type === 'loadFailed') return { status: 'idle', error: event.error }
+    return state
+  }
+  if (event.type === 'succeeded') return { status: 'idle', error: null }
+  if (event.type === 'failed') return { status: 'idle', error: event.error }
+  if (event.type === 'progressed' && state.status === 'uploading')
+    return { status: 'uploading', progress: event.progress }
+  return state
 }
 
 /**
@@ -67,9 +105,7 @@ export function MaterialsPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState<Page | null>(null)
   const [version, setVersion] = useState(0)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [progress, setProgress] = useState<number | null>(null)
+  const [sending, dispatch] = useReducer(step, { status: 'idle', error: null })
   const [newTag, setNewTag] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [name, setName] = useState('')
@@ -93,7 +129,7 @@ export function MaterialsPage() {
   useEffect(() => {
     api<{ items: Tag[] }>('/api/tags').then(
       (result) => setTags(result.items),
-      (caught) => setError(messageOf(caught)),
+      (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
     )
   }, [version])
 
@@ -103,13 +139,15 @@ export function MaterialsPage() {
     if (filters.type) query.set('type', filters.type)
     if (filters.q) query.set('q', filters.q)
     if (filters.mine) query.set('mine', 'true')
-    api<Page>(`/api/materials?${query}`).then(setPage, (caught) => setError(messageOf(caught)))
+    api<Page>(`/api/materials?${query}`).then(setPage, (caught) =>
+      dispatch({ type: 'loadFailed', error: messageOf(caught) }),
+    )
   }, [filters, version])
 
   useEffect(() => {
     api<{ items: Generation[] }>('/api/generations').then(
       (result) => setGenerations(result.items),
-      (caught) => setError(messageOf(caught)),
+      (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
     )
   }, [version, tick])
 
@@ -122,18 +160,15 @@ export function MaterialsPage() {
   }, [generating])
 
   /** Runs one request at a time, reports its error, then reloads the lists. */
-  async function run(action: () => Promise<void>) {
-    if (busy) return
-    setBusy(true)
-    setError('')
+  async function run(action: () => Promise<void>, start: 'started' | 'uploadStarted' = 'started') {
+    if (sending.status !== 'idle') return
+    dispatch({ type: start })
     try {
       await action()
       setVersion((current) => current + 1)
+      dispatch({ type: 'succeeded' })
     } catch (caught) {
-      setError(messageOf(caught))
-    } finally {
-      setBusy(false)
-      setProgress(null)
+      dispatch({ type: 'failed', error: messageOf(caught) })
     }
   }
 
@@ -151,14 +186,17 @@ export function MaterialsPage() {
       form.set('tag_id', uploadTag)
       form.set('name', name)
       form.set('is_private', String(isPrivate))
-      setProgress(0)
-      await submitUpload((key) => upload('/api/materials', form, key, setProgress))
+      await submitUpload((key) =>
+        upload('/api/materials', form, key, (progress) =>
+          dispatch({ type: 'progressed', progress }),
+        ),
+      )
       setFile(null)
       setName('')
       setIsPrivate(false)
       if (fileInput.current) fileInput.current.value = ''
       setFilters({ ...filters, page: 1 })
-    })
+    }, 'uploadStarted')
   }
 
   function addTag(event: FormEvent) {
@@ -246,6 +284,9 @@ export function MaterialsPage() {
     run(() => api(`/api/generations/${generation.id}`, { method: 'DELETE' }))
   }
 
+  const busy = sending.status !== 'idle'
+  const error = sending.status === 'idle' ? sending.error : null
+  const progress = sending.status === 'uploading' ? sending.progress : null
   const tagName = (id: number) => tags.find((tag) => tag.id === id)?.name ?? ''
   const arrival = useArrival()
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1

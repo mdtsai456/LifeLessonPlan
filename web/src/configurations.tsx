@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Broom, Cards, PersonSimpleRun, ShoppingCart, SoccerBall } from '@phosphor-icons/react'
+import { Cards } from '@phosphor-icons/react'
 import { api, ApiError } from './api.ts'
+import { useArrival } from './arrival.ts'
+import { GAME_CARDS, GAME_ICONS, GAME_NAMES } from './games.ts'
 import { CopyPanel } from './copy.tsx'
 import { newQuestion, ParkourFields } from './decision-parkour.tsx'
 import type { Question, Slot } from './decision-parkour.tsx'
@@ -56,21 +58,6 @@ type MaterialPage = {
 }
 type Tag = { id: number; name: string }
 
-const GAME_NAMES: Record<string, string> = {
-  memory_match: '記憶配對',
-  decision_parkour: '決策跑酷',
-  sort_arena: '分類競技場',
-  pair_vacuum: '配對吸塵',
-  market_shopping: '超市購物',
-}
-// What the teacher picks from to start a configuration: one card for each game.
-const GAME_CARDS = [
-  { type: 'memory_match', Icon: Cards, hint: '記住位置，翻出相同的一對' },
-  { type: 'decision_parkour', Icon: PersonSimpleRun, hint: '邊跑邊選左、中、右跑道' },
-  { type: 'sort_arena', Icon: SoccerBall, hint: '把物品踢進正確的球門' },
-  { type: 'pair_vacuum', Icon: Broom, hint: '用吸塵器吸起成對的物品' },
-  { type: 'market_shopping', Icon: ShoppingCart, hint: '依清單和預算採買' },
-]
 const MAX_LINES = 20
 const MAX_LINE_LENGTH = 200
 
@@ -120,6 +107,7 @@ export function ConfigurationsPage() {
   }
 
   const student = students.find((candidate) => candidate.id === studentId)
+  const arrival = useArrival()
 
   return (
     <main>
@@ -146,11 +134,16 @@ export function ConfigurationsPage() {
       {!items ? (
         !error && <p className="loading">載入中…</p>
       ) : items.length === 0 ? (
-        <p className="empty">還沒有配置。</p>
+        <div className="empty">
+          <Cards weight="fill" aria-hidden />
+          <p>還沒有配置。</p>
+          <small>從上面選一個遊戲開始。</small>
+        </div>
       ) : (
-        <ul className="students">
+        <ul className="students" {...arrival}>
           {items.map((item) => (
-            <li key={item.id} className="row wrap">
+            <li key={item.id} className="row wrap" data-game={item.game_type}>
+              <GameChip type={item.game_type} />
               <span className="name">
                 {item.name}
                 <br />
@@ -181,6 +174,12 @@ export function ConfigurationsPage() {
       )}
     </main>
   )
+}
+
+/** The game's icon on a square of the game's colour; takes the colour from `data-game` above it. */
+function GameChip({ type }: { type: string }) {
+  const Icon = GAME_ICONS[type]
+  return <span className="chip">{Icon && <Icon weight="fill" aria-hidden />}</span>
 }
 
 function DialogueEditor(props: {

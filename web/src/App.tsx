@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router'
 import { AuthProvider, LoginForm, RequireAuth, useAuth } from './auth.tsx'
 import { ConfigurationEditor, ConfigurationsPage } from './configurations.tsx'
+import { GAME_CARDS, GAME_NAMES } from './games.ts'
 import { MaterialsPage } from './materials.tsx'
 import { StudentsPage } from './students.tsx'
 
@@ -43,9 +44,22 @@ function LoginPage() {
   if (teacher === undefined) return null
   if (teacher) return <Navigate to="/" replace />
   return (
-    <main className="card">
-      <h1>生活教案</h1>
-      <LoginForm />
+    <main className="login">
+      <div className="login-brand">
+        <h1>生活教案</h1>
+        {/* Decoration: the five games, which the form beside it does not depend on. */}
+        <ul className="plain" aria-hidden>
+          {GAME_CARDS.map(({ type, Icon }) => (
+            <li key={type} data-game={type}>
+              <Icon weight="fill" />
+              {GAME_NAMES[type]}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="login-side">
+        <LoginForm />
+      </div>
     </main>
   )
 }

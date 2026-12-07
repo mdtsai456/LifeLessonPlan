@@ -31,7 +31,7 @@ type ApiNode = {
 }
 type ApiEdge = { source: string; target: string; option_id?: string }
 type ApiFlow = { revision: number; nodes: ApiNode[]; edges: ApiEdge[] }
-type Summary = { id: number; name: string }
+type Summary = { id: number; name: string; game_type?: string }
 type Detail = { code: string; message: string; node_id?: string }
 
 const TYPE_NAMES: Record<string, string> = {
@@ -50,11 +50,11 @@ function messageOf(error: unknown) {
   return error instanceof ApiError ? error.message : '連線失敗，請再試一次'
 }
 
-function Box(props: NodeProps<FlowNode> & { children?: React.ReactNode }) {
+function Box(props: NodeProps<FlowNode> & { children?: React.ReactNode; game?: string }) {
   const { broken } = useContext(Editor)
   const classes = ['flow-node', props.type, broken.has(props.id) ? 'broken' : '']
   return (
-    <div className={classes.join(' ')}>
+    <div className={classes.join(' ')} data-game={props.game}>
       {props.type !== 'start' && <Handle type="target" position={Position.Top} />}
       <strong>{TYPE_NAMES[props.type]}</strong>
       {props.children}
@@ -69,7 +69,8 @@ function GameBox(props: NodeProps<FlowNode>) {
   const { configurations } = useContext(Editor)
   const chosen = configurations.find((item) => item.id === props.data.configuration_id)
   return (
-    <Box {...props}>
+    // A game node takes the colour of the game its configuration is for.
+    <Box {...props} game={chosen?.game_type}>
       <div>{chosen ? chosen.name : '尚未選擇配置'}</div>
     </Box>
   )

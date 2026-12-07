@@ -660,13 +660,16 @@ export function ConfigurationEditor() {
   const taken = pickingFrom.filter((id) => id !== null && id !== current) as number[]
 
   return (
-    <main>
+    <main data-game={gameType}>
       <p>
         <Link to={`/students/${studentId}/configurations`}>← 配置列表</Link>
       </p>
-      <h2>
-        {configurationId === null ? '新增' : '編輯'}
-        {GAME_NAMES[gameType]}配置
+      <h2 className="row">
+        <GameChip type={gameType} />
+        <span>
+          {configurationId === null ? '新增' : '編輯'}
+          {GAME_NAMES[gameType]}配置
+        </span>
       </h2>
       <form onSubmit={save} className="panel">
         <label>

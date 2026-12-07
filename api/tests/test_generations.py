@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import struct
@@ -143,6 +144,13 @@ def pending(client: TestClient) -> list[dict[str, Any]]:
     return items
 
 
+def sent_picture(arguments: dict[str, Any]) -> bytes:
+    """The picture the provider was sent, which travels inside the request."""
+    kind, _, encoded = arguments["image_url"].partition(";base64,")
+    assert kind.startswith("data:image/")
+    return base64.b64decode(encoded)
+
+
 def poll(engine: Engine, storage: FolderStorage, generator: FakeGenerator) -> None:
     generations.advance_all(engine, storage, generator)
 
@@ -161,7 +169,8 @@ def test_a_model_is_generated_previewed_and_confirmed_into_the_library(
     model, arguments = generator.submitted[0]
     assert model == "cheapest" and generator.keys == [MODEL_KEY]
     assert (generation["prompt"], generation["has_image"]) == ("紅蘋果", False)
-    assert arguments["image_url"].startswith("file://") and arguments["texture_size"] == 1024
+    assert sent_picture(arguments) == teacher.get(f"/api/materials/{picture}/file").content
+    assert arguments["texture_size"] == 1024
     assert arguments["mesh_simplify"] == 0.98
 
     poll(engine, storage, generator)
@@ -487,7 +496,7 @@ def test_from_text_alone_a_picture_is_generated_reviewed_and_turned_into_a_model
     assert teacher.post(f"{path}/model").status_code == 409
     model, arguments = generator.submitted[1]
     assert (model, generator.keys[1], len(generator.submitted)) == ("cheapest", MODEL_KEY, 2)
-    assert arguments["image_url"].startswith("file://") and "generated/" in arguments["image_url"]
+    assert sent_picture(arguments) == picture.content
     assert pending(teacher)[0]["status"] == "running"
 
     data = glb_file()
@@ -635,7 +644,7 @@ def test_a_picture_is_generated_from_a_library_picture_which_stays_as_it_was(
     model, arguments = generator.submitted[0]
     assert (model, generator.keys) == ("editor", [IMAGE_KEY])
     assert set(arguments) == {"prompt", "image_url"}
-    assert arguments["image_url"].startswith("file://") and "materials/" in arguments["image_url"]
+    assert sent_picture(arguments) == before
 
     generator.finish(png())
     poll(engine, storage, generator)

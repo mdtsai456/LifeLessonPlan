@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from httpx import Response
-from sqlalchemy import Engine, func, select, update
+from sqlalchemy import Engine, event, func, select, update
 from sqlalchemy.orm import Session
 
 from app import db
@@ -152,6 +152,29 @@ def test_create_needs_a_uuid_idempotency_key(teacher: TestClient) -> None:
 
     assert missing.status_code == malformed.status_code == 422
     assert teacher.get("/api/students").json()["items"] == []
+
+
+def test_a_request_never_holds_two_connections_at_once(teacher: TestClient, engine: Engine) -> None:
+    # A request that held one connection while waiting for a second would lock the pool
+    # up once enough of them arrived together.
+    held = 0
+    most = 0
+
+    @event.listens_for(engine, "checkout")
+    def taken(*_: object) -> None:
+        nonlocal held, most
+        held += 1
+        most = max(most, held)
+
+    @event.listens_for(engine, "checkin")
+    def returned(*_: object) -> None:
+        nonlocal held
+        held -= 1
+
+    assert add(teacher).status_code == 201
+    assert teacher.get("/api/students").status_code == 200
+
+    assert most == 1
 
 
 def test_concurrent_creates_respect_the_limit_and_never_share_a_code(

@@ -1,59 +1,44 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Student as StudentIcon, UsersThree } from '@phosphor-icons/react'
 import { api, ApiError } from './api.ts'
 import { useArrival } from './arrival.ts'
+import { useRequest } from './request.ts'
 
 type Student = { id: number; code: string; display_name: string }
 type Listing = { items: Student[]; max_students: number }
 
 const MAX_NAME_LENGTH = 50
 
-function messageOf(error: unknown) {
-  return error instanceof ApiError ? error.message : '連線失敗，請再試一次'
-}
-
 export function StudentsPage() {
-  const [listing, setListing] = useState<Listing | null>(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { state, run, refuse } = useRequest(() => api<Listing>('/api/students'))
   const [newName, setNewName] = useState('')
   const [editing, setEditing] = useState<{ id: number; name: string } | null>(null)
   // One key per submission: kept across retries after a network failure so the
   // server creates the student only once, and renewed once the server answers.
   const createKey = useRef<string | null>(null)
   const [pasted, setPasted] = useState('')
-  const [notice, setNotice] = useState('')
   const pasteKey = useRef<string | null>(null)
   const arrival = useArrival()
 
-  useEffect(() => {
-    api<Listing>('/api/students').then(setListing, (caught) => setError(messageOf(caught)))
-  }, [])
+  if (state.status === 'loading')
+    return (
+      <main>
+        <p className="loading">載入中…</p>
+      </main>
+    )
+  if (state.status === 'unavailable')
+    return (
+      <main>
+        <p role="alert">{state.error}</p>
+      </main>
+    )
 
-  /** Runs one request at a time and reports its error; returns whether it succeeded. */
-  async function run(action: () => Promise<void>) {
-    if (busy) return false
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      await action()
-      return true
-    } catch (caught) {
-      setError(messageOf(caught))
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (!listing)
-    return <main>{error ? <p role="alert">{error}</p> : <p className="loading">載入中…</p>}</main>
-
-  const { items, max_students } = listing
-  const setItems = (next: Student[]) => setListing({ items: next, max_students })
+  const busy = state.status === 'working'
+  const message = state.status === 'ready' ? state.message : null
+  const { items, max_students } = state.data
+  const withItems = (next: Student[]) => ({ data: { items: next, max_students } })
   const full = items.length >= max_students
 
   function create(event: FormEvent) {
@@ -67,8 +52,8 @@ export function StudentsPage() {
           idempotencyKey: createKey.current,
         })
         createKey.current = null
-        setItems([...items, student])
         setNewName('')
+        return withItems([...items, student])
       } catch (caught) {
         if (caught instanceof ApiError) createKey.current = null
         throw caught
@@ -85,8 +70,7 @@ export function StudentsPage() {
     event.preventDefault()
     const tooLong = pastedNames.findIndex((name) => name.length > MAX_NAME_LENGTH)
     if (tooLong !== -1) {
-      setNotice('')
-      setError(`第 ${tooLong + 1} 個名稱超過 ${MAX_NAME_LENGTH} 個字：${pastedNames[tooLong]}`)
+      refuse(`第 ${tooLong + 1} 個名稱超過 ${MAX_NAME_LENGTH} 個字：${pastedNames[tooLong]}`)
       return
     }
     run(async () => {
@@ -98,9 +82,11 @@ export function StudentsPage() {
           idempotencyKey: pasteKey.current,
         })
         pasteKey.current = null
-        setItems([...items, ...created.items])
         setPasted('')
-        setNotice(`已建立 ${created.items.length} 位學生`)
+        return {
+          ...withItems([...items, ...created.items]),
+          notice: `已建立 ${created.items.length} 位學生`,
+        }
       } catch (caught) {
         if (caught instanceof ApiError) pasteKey.current = null
         throw caught
@@ -116,8 +102,8 @@ export function StudentsPage() {
         method: 'PATCH',
         body: { display_name: editing.name },
       })
-      setItems(items.map((item) => (item.id === student.id ? student : item)))
       setEditing(null)
+      return withItems(items.map((item) => (item.id === student.id ? student : item)))
     })
   }
 
@@ -128,7 +114,7 @@ export function StudentsPage() {
     if (!sure) return
     run(async () => {
       await api(`/api/students/${student.id}`, { method: 'DELETE' })
-      setItems(items.filter((item) => item.id !== student.id))
+      return withItems(items.filter((item) => item.id !== student.id))
     })
   }
 
@@ -166,8 +152,8 @@ export function StudentsPage() {
         </form>
       </details>
       {full && <p>已達人數上限，刪除學生後才能新增。</p>}
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {message?.kind === 'error' && <p role="alert">{message.text}</p>}
+      {message?.kind === 'notice' && <p role="status">{message.text}</p>}
       {items.length === 0 && (
         <p className="empty">
           <UsersThree weight="fill" aria-hidden />

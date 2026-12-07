@@ -4,8 +4,8 @@ export type Slot = number | null
 /** One question: the correct model first, then the two distractors. */
 export type Question = { key: number; materials: Slot[] }
 
-export const MIN_QUESTIONS = 3
-export const MAX_QUESTIONS = 9
+const MIN_QUESTIONS = 3
+const MAX_QUESTIONS = 9
 const SLOT_NAMES = ['正確物件', '干擾物件 1', '干擾物件 2']
 
 let nextKey = 0

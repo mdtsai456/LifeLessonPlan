@@ -101,7 +101,9 @@ def list_materials(
     q: str | None = None,
     mine: bool = False,
     page: Annotated[int, Query(ge=1)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=100)] = 50,
+    page_size: Annotated[int, Query(ge=1, le=CONFIG["limits"]["materials_max_page_size"])] = CONFIG[
+        "limits"
+    ]["materials_page_size"],
 ) -> dict[str, Any]:
     conditions = [visible_to(teacher)]
     if tag_id is not None:

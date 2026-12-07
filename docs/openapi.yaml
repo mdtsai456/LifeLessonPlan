@@ -878,7 +878,7 @@ components:
       properties:
         code: { $ref: "#/components/schemas/ErrorCode" }
         message:
-          description: 給人看的繁體中文說明。程式依 `code` 判斷，不解析 `message`。
+          description: 給人看的繁體中文說明。程式依 `code` 判斷，不解析 `message`。`validation_error` 的說明會指出違反的是哪一條限制與限制的數值。
           type: string
         details:
           description: 只有 `validation_error` 與 `invalid_game_flow` 會帶，列出每個問題。Unity API 不使用。

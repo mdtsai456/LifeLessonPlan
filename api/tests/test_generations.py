@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import struct
+from collections.abc import Iterator
 from typing import Any
 from uuid import uuid4
 
@@ -14,7 +15,7 @@ from sqlalchemy import Engine
 from app import generations, glb
 from app.fal import IMAGE_KEY, MODEL_KEY, GenerationFailed, Submitted, image_url, model_url
 from app.storage import FolderStorage
-from tests.conftest import API, Clock
+from tests.conftest import API, Clock, one_event_loop
 from tests.test_materials import png, stored_files, upload
 
 
@@ -92,30 +93,33 @@ def teacher(
     storage: FolderStorage,
     teacher_hash: str,
     generator: FakeGenerator,
-) -> TestClient:
+) -> Iterator[TestClient]:
     from app.main import create_app
     from tests.conftest import add_teacher
 
     add_teacher(engine, "Teacher001", teacher_hash)
-    client = TestClient(
-        create_app(API / "no-dist", engine, storage, generator),
-        base_url="https://testserver",
-        headers={"X-CSRF-Protection": "1"},
-    )
-    client.post("/api/auth/login", json={"username": "Teacher001", "password": "correct-password"})
-    return client
+    app = create_app(API / "no-dist", engine, storage, generator)
+    with one_event_loop(
+        TestClient(app, base_url="https://testserver", headers={"X-CSRF-Protection": "1"})
+    ) as client:
+        client.post(
+            "/api/auth/login", json={"username": "Teacher001", "password": "correct-password"}
+        )
+        yield client
 
 
 @pytest.fixture
 def other(
     engine: Engine, teacher: TestClient, storage: FolderStorage, teacher_hash: str
-) -> TestClient:
+) -> Iterator[TestClient]:
     from tests.conftest import add_teacher, make_client
 
     add_teacher(engine, "Teacher002", teacher_hash)
-    client = make_client(engine, storage)
-    client.post("/api/auth/login", json={"username": "Teacher002", "password": "correct-password"})
-    return client
+    with one_event_loop(make_client(engine, storage)) as client:
+        client.post(
+            "/api/auth/login", json={"username": "Teacher002", "password": "correct-password"}
+        )
+        yield client
 
 
 @pytest.fixture
@@ -772,16 +776,17 @@ def test_the_key_is_in_no_response_and_no_log_even_when_the_provider_echoes_it(
     fal = Fal()
     fal.http = httpx.Client(transport=httpx.MockTransport(refuse))
     add_teacher(engine, "Teacher001", teacher_hash)
-    client = TestClient(
-        create_app(API / "no-dist", engine, storage, fal),
-        base_url="https://testserver",
-        headers={"X-CSRF-Protection": "1"},
-    )
-    client.post("/api/auth/login", json={"username": "Teacher001", "password": "correct-password"})
+    app = create_app(API / "no-dist", engine, storage, fal)
+    with one_event_loop(
+        TestClient(app, base_url="https://testserver", headers={"X-CSRF-Protection": "1"})
+    ) as client:
+        client.post(
+            "/api/auth/login", json={"username": "Teacher001", "password": "correct-password"}
+        )
 
-    with caplog.at_level("DEBUG"):
-        started = start_picture(client, None)
-        listed = client.get("/api/generations")
+        with caplog.at_level("DEBUG"):
+            started = start_picture(client, None)
+            listed = client.get("/api/generations")
 
     assert listed.json()["items"][0]["status"] == "failed"
     assert "401" in caplog.text  # the refusal itself is logged

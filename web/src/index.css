@@ -533,6 +533,83 @@ label.check input {
   background: var(--soft);
 }
 
+/* Game cards: where a configuration starts. Each game keeps one colour, and the darker
+   edge under a card is what makes it read as something to press. */
+
+.games {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+}
+
+.game {
+  display: grid;
+  gap: 0.15rem;
+  align-content: start;
+  padding: 0.9rem 1rem 1rem;
+  border-bottom: 4px solid var(--edge);
+  border-radius: 1rem;
+  background: var(--tint);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform var(--fast) var(--ease);
+}
+
+.game:hover {
+  transform: translateY(-2px);
+}
+
+.game:active {
+  transform: translateY(2px);
+}
+
+.game svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-bottom: 0.4rem;
+}
+
+.game strong {
+  font-size: 1.0625rem;
+}
+
+.game small {
+  color: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.game[data-game='memory_match'] {
+  --tint: #efeafc;
+  --edge: #cfc3f3;
+  --ink: #4a3596;
+}
+
+.game[data-game='decision_parkour'] {
+  --tint: #fdeee2;
+  --edge: #f6cfae;
+  --ink: #8a4310;
+}
+
+.game[data-game='sort_arena'] {
+  --tint: #e6f4ea;
+  --edge: #bcdfc6;
+  --ink: #256b3a;
+}
+
+.game[data-game='pair_vacuum'] {
+  --tint: #e1f1fd;
+  --edge: #b5d9f5;
+  --ink: #17598a;
+}
+
+.game[data-game='market_shopping'] {
+  --tint: #fbf1d3;
+  --edge: #efd58c;
+  --ink: #7a5200;
+}
+
 /* Material cards */
 
 .grid {

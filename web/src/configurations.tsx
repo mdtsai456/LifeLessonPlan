@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Broom, Cards, PersonSimpleRun, ShoppingCart, SoccerBall } from '@phosphor-icons/react'
 import { api, ApiError } from './api.ts'
 import { CopyPanel } from './copy.tsx'
 import { newQuestion, ParkourFields } from './decision-parkour.tsx'
@@ -62,6 +63,14 @@ const GAME_NAMES: Record<string, string> = {
   pair_vacuum: '配對吸塵',
   market_shopping: '超市購物',
 }
+// What the teacher picks from to start a configuration: one card for each game.
+const GAME_CARDS = [
+  { type: 'memory_match', Icon: Cards, hint: '記住位置，翻出相同的一對' },
+  { type: 'decision_parkour', Icon: PersonSimpleRun, hint: '邊跑邊選左、中、右跑道' },
+  { type: 'sort_arena', Icon: SoccerBall, hint: '把物品踢進正確的球門' },
+  { type: 'pair_vacuum', Icon: Broom, hint: '用吸塵器吸起成對的物品' },
+  { type: 'market_shopping', Icon: ShoppingCart, hint: '依清單和預算採買' },
+]
 const MAX_LINES = 20
 const MAX_LINE_LENGTH = 200
 
@@ -119,21 +128,21 @@ export function ConfigurationsPage() {
       </p>
       <h2>{student ? `${student.display_name} 的遊戲配置` : '遊戲配置'}</h2>
       {error && <p role="alert">{error}</p>}
-      <p className="row wrap">
-        <Link to={`/students/${studentId}/configurations/new`}>新增記憶配對配置</Link>
-        <Link to={`/students/${studentId}/configurations/new?game=decision_parkour`}>
-          新增決策跑酷配置
-        </Link>
-        <Link to={`/students/${studentId}/configurations/new?game=sort_arena`}>
-          新增分類競技場配置
-        </Link>
-        <Link to={`/students/${studentId}/configurations/new?game=pair_vacuum`}>
-          新增配對吸塵配置
-        </Link>
-        <Link to={`/students/${studentId}/configurations/new?game=market_shopping`}>
-          新增超市購物配置
-        </Link>
-      </p>
+      <nav className="games" aria-label="新增配置">
+        {GAME_CARDS.map(({ type, Icon, hint }) => (
+          <Link
+            key={type}
+            className="game"
+            data-game={type}
+            to={`/students/${studentId}/configurations/new?game=${type}`}
+            aria-label={`新增${GAME_NAMES[type]}配置`}
+          >
+            <Icon weight="fill" aria-hidden />
+            <strong>{GAME_NAMES[type]}</strong>
+            <small>{hint}</small>
+          </Link>
+        ))}
+      </nav>
       {!items ? (
         !error && <p className="loading">載入中…</p>
       ) : items.length === 0 ? (

@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -5,16 +6,18 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from app.main import create_app
+from tests.conftest import one_event_loop
 
 
 @pytest.fixture
-def client(tmp_path: Path, engine: Engine) -> TestClient:
+def client(tmp_path: Path, engine: Engine) -> Iterator[TestClient]:
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<html>index</html>")
     (dist / "assets" / "app.js").write_text("console.log(1)")
     (tmp_path / "secret.txt").write_text("secret")
-    return TestClient(create_app(dist, engine))
+    with one_event_loop(TestClient(create_app(dist, engine))) as client:
+        yield client
 
 
 def test_health(client: TestClient) -> None:
@@ -46,6 +49,6 @@ def test_cannot_read_files_outside_the_build(client: TestClient) -> None:
 
 
 def test_api_still_works_without_a_web_build(tmp_path: Path) -> None:
-    client = TestClient(create_app(tmp_path / "missing"))
-    assert client.get("/api/health").status_code == 200
-    assert client.get("/").status_code == 404
+    with one_event_loop(TestClient(create_app(tmp_path / "missing"))) as client:
+        assert client.get("/api/health").status_code == 200
+        assert client.get("/").status_code == 404

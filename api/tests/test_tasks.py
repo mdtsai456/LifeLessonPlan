@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app import db, tasks
 from app.storage import FolderStorage
 from app.tasks import back_up, clean_up, restore, restore_requested, run, snapshot_key
-from tests.conftest import Clock, make_client
+from tests.conftest import Clock, make_client, one_event_loop
 from tests.test_materials import png, upload
 from tests.test_students import add as add_student
 
@@ -135,12 +135,14 @@ def test_backup_then_restore_brings_back_the_database_and_the_files(
     assert restore(restored_path, storage, backup, TODAY) == {"materials_copied": 1}
 
     restored = db.make_engine(str(restored_path))
-    client = make_client(restored, storage)
-    client.post("/api/auth/login", json={"username": "Teacher001", "password": "correct-password"})
-    assert [item["code"] for item in client.get("/api/students").json()["items"]] == [
-        student["code"]
-    ]
-    assert client.get(f"/api/materials/{material['id']}/file").content == original
+    with one_event_loop(make_client(restored, storage)) as client:
+        client.post(
+            "/api/auth/login", json={"username": "Teacher001", "password": "correct-password"}
+        )
+        assert [item["code"] for item in client.get("/api/students").json()["items"]] == [
+            student["code"]
+        ]
+        assert client.get(f"/api/materials/{material['id']}/file").content == original
     restored.dispose()
 
 

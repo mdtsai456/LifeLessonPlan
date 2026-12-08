@@ -187,6 +187,11 @@ test('a rejected upload shows the reason; a network failure keeps the key for th
   act(() => uploads[2].respond(413, '<html>Request Entity Too Large</html>'))
   expect(await screen.findByRole('alert')).toHaveTextContent('上傳失敗，請確認檔案大小後再試一次')
 
+  send()
+  await waitFor(() => expect(uploads).toHaveLength(4))
+  act(() => uploads[3].respond(502, '<html>Bad Gateway</html>'))
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('上傳失敗，請再試一次'))
+
   const keys = uploads.map((upload) => upload.headers['Idempotency-Key'])
   expect(keys[1]).toBe(keys[0])
   expect(keys[2]).not.toBe(keys[1])
@@ -300,7 +305,12 @@ test('generates a model from a picture, follows it, and confirms it with a name'
   const pending = within(await screen.findByRole('region', { name: '待確認的生成結果' }))
   expect(pending.getByText('生成中…')).toBeInTheDocument()
   const post = calls.find((call) => call.method === 'POST')
-  expect(post?.body).toEqual({ prompt: '紅蘋果', source_material_id: 1, tag_id: 2 })
+  expect(post?.body).toEqual({
+    prompt: '紅蘋果',
+    source_material_id: 1,
+    tag_id: 2,
+    output: 'model',
+  })
   expect(post?.headers['Idempotency-Key']).toBeTruthy()
 
   routes['GET /api/generations'] = generationsOf(
@@ -360,6 +370,7 @@ test('generates from a description alone: the picture is reviewed before the mod
     prompt: '紅蘋果',
     source_material_id: null,
     tag_id: 2,
+    output: 'model',
   })
   expect(pending.getByAltText('生成的圖片')).toHaveAttribute('src', '/api/generations/7/image')
   expect(screen.getByLabelText('描述要生成的物品')).toHaveValue('')

@@ -247,7 +247,7 @@ export function MaterialsPage() {
             prompt,
             tag_id: Number(generationTag),
             source_material_id: source?.id ?? null,
-            ...(output === 'image' && { output }),
+            output,
           },
           idempotencyKey: key,
         }),

@@ -30,11 +30,8 @@ type Summary = {
   name: string
   revision: number
 }
-type MemoryMatch = {
-  memory_seconds?: number
-  pair_material_ids: number[]
-  distractor_material_ids: number[]
-}
+type PairVacuum = { pair_material_ids: number[]; distractor_material_ids: number[] }
+type MemoryMatch = PairVacuum & { memory_seconds: number }
 type DecisionParkour = {
   theme: string
   speed: number
@@ -44,13 +41,20 @@ type SortArena = { categories: { name: string; material_ids: number[] }[] }
 type Configuration = {
   id: number
   student_id: number
-  game_type?: string
   name: string
   revision: number
   opening_dialogue: string[]
   ending_dialogue: string[]
-  settings: MemoryMatch | DecisionParkour | SortArena | MarketSettings
-}
+} & (
+  | { game_type: 'memory_match'; settings: MemoryMatch }
+  | { game_type: 'pair_vacuum'; settings: PairVacuum }
+  | { game_type: 'decision_parkour'; settings: DecisionParkour }
+  | { game_type: 'sort_arena'; settings: SortArena }
+  | { game_type: 'market_shopping'; settings: MarketSettings }
+)
+type Line = { key: number; text: string }
+let nextLine = 0
+const newLine = (text = ''): Line => ({ key: nextLine++, text })
 type Material = { id: number; name: string; created_by: string }
 type MaterialPage = {
   items: Material[]
@@ -172,8 +176,8 @@ function GameChip({ type }: { type: string }) {
 
 function DialogueEditor(props: {
   title: string
-  lines: string[]
-  onChange: (lines: string[]) => void
+  lines: Line[]
+  onChange: (lines: Line[]) => void
 }) {
   const { title, lines, onChange } = props
   const move = (from: number, to: number) => {
@@ -188,14 +192,16 @@ function DialogueEditor(props: {
       </summary>
       {lines.length === 0 && <p>沒有句子時，遊戲會跳過這段對話。</p>}
       {lines.map((line, index) => (
-        <div key={index} className="row wrap">
+        <div key={line.key} className="row wrap">
           <textarea
             aria-label={`${title}第 ${index + 1} 句`}
-            value={line}
+            value={line.text}
             maxLength={MAX_LINE_LENGTH}
             rows={2}
             onChange={(event) =>
-              onChange(lines.map((old, at) => (at === index ? event.target.value : old)))
+              onChange(
+                lines.map((old) => (old === line ? { ...line, text: event.target.value } : old)),
+              )
             }
             required
           />
@@ -212,7 +218,7 @@ function DialogueEditor(props: {
           <button
             className="danger"
             type="button"
-            onClick={() => onChange(lines.filter((_, at) => at !== index))}
+            onClick={() => onChange(lines.filter((old) => old !== line))}
           >
             刪除
           </button>
@@ -221,7 +227,7 @@ function DialogueEditor(props: {
       <button
         type="button"
         disabled={lines.length >= MAX_LINES}
-        onClick={() => onChange([...lines, ''])}
+        onClick={() => onChange([...lines, newLine()])}
       >
         新增一句
       </button>
@@ -424,8 +430,8 @@ export function ConfigurationEditor() {
   const [seconds, setSeconds] = useState('5')
   const [pairs, setPairs] = useState<Slot[]>([null, null, null])
   const [distractors, setDistractors] = useState<Slot[]>([null, null, null])
-  const [opening, setOpening] = useState<string[]>([])
-  const [ending, setEnding] = useState<string[]>([])
+  const [opening, setOpening] = useState<Line[]>([])
+  const [ending, setEnding] = useState<Line[]>([])
   const [revision, setRevision] = useState(0)
   const [picking, setPicking] = useState<{
     group: 'pairs' | 'distractors' | number
@@ -438,35 +444,38 @@ export function ConfigurationEditor() {
   function show(configuration: Configuration) {
     setStudentId(configuration.student_id)
     setName(configuration.name)
-    const settings = configuration.settings
-    if ('slots' in settings) {
-      setGameType('market_shopping')
-      setMarket(marketFrom(settings))
-    } else if ('categories' in settings) {
-      setGameType('sort_arena')
-      setCategories(
-        settings.categories.map((category) => newCategory(category.name, category.material_ids)),
-      )
-    } else if ('questions' in settings) {
-      setGameType('decision_parkour')
-      setTheme(settings.theme)
-      setSpeed(String(settings.speed))
-      setQuestions(
-        settings.questions.map((question) =>
-          newQuestion([question.correct_material_id, ...question.distractor_material_ids]),
-        ),
-      )
-    } else if (configuration.game_type === 'pair_vacuum') {
-      setGameType('pair_vacuum')
-      setVacuumPairs(settings.pair_material_ids)
-      setVacuumDistractors(settings.distractor_material_ids)
-    } else {
-      setSeconds(String(settings.memory_seconds))
-      setPairs(settings.pair_material_ids)
-      setDistractors(settings.distractor_material_ids)
+    setGameType(configuration.game_type)
+    switch (configuration.game_type) {
+      case 'market_shopping':
+        setMarket(marketFrom(configuration.settings))
+        break
+      case 'sort_arena':
+        setCategories(
+          configuration.settings.categories.map((category) =>
+            newCategory(category.name, category.material_ids),
+          ),
+        )
+        break
+      case 'decision_parkour':
+        setTheme(configuration.settings.theme)
+        setSpeed(String(configuration.settings.speed))
+        setQuestions(
+          configuration.settings.questions.map((question) =>
+            newQuestion([question.correct_material_id, ...question.distractor_material_ids]),
+          ),
+        )
+        break
+      case 'pair_vacuum':
+        setVacuumPairs(configuration.settings.pair_material_ids)
+        setVacuumDistractors(configuration.settings.distractor_material_ids)
+        break
+      case 'memory_match':
+        setSeconds(String(configuration.settings.memory_seconds))
+        setPairs(configuration.settings.pair_material_ids)
+        setDistractors(configuration.settings.distractor_material_ids)
     }
-    setOpening(configuration.opening_dialogue)
-    setEnding(configuration.ending_dialogue)
+    setOpening(configuration.opening_dialogue.map(newLine))
+    setEnding(configuration.ending_dialogue.map(newLine))
     setRevision(configuration.revision)
   }
 
@@ -483,8 +492,8 @@ export function ConfigurationEditor() {
 
   const content = () => ({
     name,
-    opening_dialogue: opening,
-    ending_dialogue: ending,
+    opening_dialogue: opening.map((line) => line.text),
+    ending_dialogue: ending.map((line) => line.text),
     settings: shopping
       ? marketSettings(market)
       : vacuum

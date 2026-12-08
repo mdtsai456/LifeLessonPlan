@@ -19,7 +19,6 @@ import { api, ApiError } from './api.ts'
 import { CopyPanel } from './copy.tsx'
 import type { CopyTarget } from './copy.tsx'
 import { useEditor } from './editor.ts'
-import { messageOf } from './request.ts'
 
 type Option = { id: string; label: string }
 type NodeData = { configuration_id?: number | null; prompt?: string; options?: Option[] }
@@ -161,7 +160,7 @@ function GameFlowEditor() {
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
   const [revision, setRevision] = useState<number | null>(null)
-  const { state, dispatch, run } = useEditor<Detail>('loading', (caught) =>
+  const { state, loaded, loadFailed, refuse, run } = useEditor<Detail>('loading', (caught) =>
     caught instanceof ApiError && caught.code === 'invalid_game_flow'
       ? (caught.details as Detail[])
       : null,
@@ -188,15 +187,12 @@ function GameFlowEditor() {
       api<{ items: Summary[] }>(`/api/students/${studentId}/configurations`),
       latest(),
       api<{ items: CopyTarget[] }>('/api/students'),
-    ]).then(
-      ([list, flow, studentList]) => {
-        setConfigurations(list.items)
-        setStudents(studentList.items)
-        show(flow)
-        dispatch({ type: 'loaded' })
-      },
-      (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
-    )
+    ]).then(([list, flow, studentList]) => {
+      setConfigurations(list.items)
+      setStudents(studentList.items)
+      show(flow)
+      loaded()
+    }, loadFailed)
   })
 
   useEffect(() => {
@@ -213,14 +209,13 @@ function GameFlowEditor() {
       body: { revision: withRevision, ...toApi(nodes, edges) },
     })
     setRevision(saved.revision)
-    return '已儲存'
+    return { notice: '已儲存' }
   }
 
   function save() {
     const unset = nodes.filter((node) => node.type === 'game' && !node.data.configuration_id)
     if (unset.length > 0) {
-      dispatch({
-        type: 'refused',
+      refuse({
         problems: unset.map((node) => ({
           code: 'no_configuration',
           message: '還沒選擇配置',
@@ -237,7 +232,7 @@ function GameFlowEditor() {
     run(async () => {
       await api(path, { method: 'DELETE' })
       show(null)
-      return '已刪除流程'
+      return { notice: '已刪除流程' }
     })
   }
 

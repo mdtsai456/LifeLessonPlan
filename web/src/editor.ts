@@ -1,4 +1,4 @@
-import { useReducer } from 'react'
+import { useCallback, useReducer } from 'react'
 import { ApiError } from './api.ts'
 import { messageOf } from './request.ts'
 import type { Message } from './request.ts'
@@ -93,11 +93,18 @@ export function useEditor<Problem = never>(
     initial === 'loading' ? { status: 'loading' } : { status: 'editing', message: null },
   )
 
-  async function run(action: () => Promise<string | void>) {
+  const loaded = useCallback(() => dispatch({ type: 'loaded' }), [])
+  const loadFailed = useCallback(
+    (caught: unknown) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
+    [],
+  )
+  const refuse = (reason: Reason<Problem>) => dispatch({ type: 'refused', ...reason })
+
+  async function run(action: () => Promise<{ notice?: string } | void>) {
     if (state.status !== 'editing' && state.status !== 'conflict') return
     dispatch({ type: 'started' })
     try {
-      dispatch({ type: 'succeeded', notice: (await action()) || undefined })
+      dispatch({ type: 'succeeded', ...(await action()) })
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'revision_conflict') {
         dispatch({ type: 'conflicted' })
@@ -110,5 +117,5 @@ export function useEditor<Problem = never>(
     }
   }
 
-  return { state, dispatch, run }
+  return { state, loaded, loadFailed, refuse, run }
 }

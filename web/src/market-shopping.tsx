@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.ts'
 
-const AREAS: { id: string; name: string; slots: number; tag?: string }[] = [
+export const AREAS: { id: string; name: string; slots: number; tag?: string }[] = [
   { id: 'shelf', name: '普通貨架', slots: 21 },
   { id: 'vegetable_fridge', name: '蔬菜冷藏櫃', slots: 4, tag: '蔬菜類' },
   { id: 'fruit_stand', name: '水果陳列台', slots: 8, tag: '水果類' },
   { id: 'meat_fridge', name: '肉類冷藏櫃', slots: 4, tag: '肉類' },
   { id: 'milk_fridge', name: '牛奶冷藏櫃', slots: 2, tag: '牛奶類' },
 ]
-const MAX_STOCK = 10
-const MAX_PRICE = 10000
-const MAX_CONDITIONS = 10
-const MAX_VALUE = 100000
+export const MAX_STOCK = 10
+export const MAX_PRICE = 10000
+export const MAX_CONDITIONS = 10
+export const MAX_VALUE = 100000
 
 const MODES = {
   order_list: 'OrderList：依序買完購物清單',

@@ -30,6 +30,7 @@ const listOf = (...items: object[]) => ({ status: 200, body: { items } })
 const configuration = (extra: object = {}) => ({
   id: 7,
   student_id: 1,
+  game_type: 'memory_match',
   name: '水果翻牌',
   revision: 3,
   opening_dialogue: ['你好', '開始囉'],
@@ -287,8 +288,10 @@ test('edits an existing configuration: reorder and remove dialogue, then save', 
     screen.getAllByLabelText(/開場對話第/).map((area) => (area as HTMLTextAreaElement).value)
   expect(texts()).toEqual(['你好', '開始囉'])
 
+  const first = screen.getByLabelText('開場對話第 1 句')
   fireEvent.click(screen.getAllByRole('button', { name: '下移' })[0])
   expect(texts()).toEqual(['開始囉', '你好'])
+  expect(screen.getByLabelText('開場對話第 2 句')).toBe(first)
   fireEvent.click(screen.getAllByRole('button', { name: '上移' })[1])
   expect(texts()).toEqual(['你好', '開始囉'])
   fireEvent.click(screen.getAllByRole('button', { name: '刪除' })[0])
@@ -880,6 +883,14 @@ test('creates a MarketShopping configuration with a list and conditions', async 
       ],
     },
   })
+})
+
+test('says so when the categories for a condition cannot be loaded', async () => {
+  start('/configurations/11', {
+    'GET /api/tags': { status: 500, body: { code: 'internal_error', message: '伺服器發生錯誤' } },
+    'GET /api/configurations/11': { status: 200, body: market({ mode: 'budget' }) },
+  })
+  expect(await screen.findByRole('alert')).toHaveTextContent('分類載入失敗，請重新整理頁面後再試')
 })
 
 test('edits a MarketShopping configuration: a product taken off display leaves the list', async () => {

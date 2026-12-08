@@ -61,7 +61,9 @@ export function upload<T>(
       try {
         data = JSON.parse(xhr.responseText)
       } catch {
-        reject(new ApiError(xhr.status, 'unknown', '上傳失敗，請確認檔案大小後再試一次'))
+        const message =
+          xhr.status === 413 ? '上傳失敗，請確認檔案大小後再試一次' : '上傳失敗，請再試一次'
+        reject(new ApiError(xhr.status, 'unknown', message))
         return
       }
       if (xhr.status >= 200 && xhr.status < 300) {

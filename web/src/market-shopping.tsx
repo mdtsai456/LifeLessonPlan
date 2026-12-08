@@ -170,11 +170,11 @@ export function MarketFields(props: {
   onOpen: (slotId: string, tag?: string) => void
 }) {
   const { market, onChange } = props
-  const [tags, setTags] = useState<Tag[]>([])
+  const [tags, setTags] = useState<Tag[] | null>([])
   useEffect(() => {
     api<{ items: Tag[] }>('/api/tags').then(
       (result) => setTags(result.items),
-      () => {},
+      () => setTags(null),
     )
   }, [])
 
@@ -343,6 +343,7 @@ export function MarketFields(props: {
       {budgeted(market) && (
         <fieldset>
           <legend>結帳條件（{market.conditions.length} 個，全部都要滿足）</legend>
+          {tags === null && <p role="alert">分類載入失敗，請重新整理頁面後再試</p>}
           <ol className="plain questions">
             {market.conditions.map((condition, index) => (
               <li key={condition.key} className="row wrap">
@@ -367,7 +368,7 @@ export function MarketFields(props: {
                     required
                   >
                     <option value="">選擇分類</option>
-                    {tags.map((tag) => (
+                    {tags?.map((tag) => (
                       <option key={tag.id} value={tag.id}>
                         {tag.name}
                       </option>

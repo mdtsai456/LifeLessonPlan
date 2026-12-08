@@ -18,6 +18,11 @@ function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="app">
       <header>
+        {/* In one row there is room for the mark only. */}
+        <picture>
+          <source media="(max-width: 48rem)" srcSet="/itri-mark.png" />
+          <img className="logo" src="/itri-logo.png" alt="工業技術研究院" />
+        </picture>
         <h1>生活教案</h1>
         <nav>
           <NavLink to="/">
@@ -58,6 +63,7 @@ function LoginPage() {
         </ul>
       </div>
       <div className="login-side">
+        <img className="logo" src="/itri-logo.png" alt="工業技術研究院" />
         <LoginForm />
       </div>
     </main>

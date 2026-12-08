@@ -277,7 +277,10 @@ small {
   color: var(--muted);
 }
 
+/* A code is read out and typed, so its digits and letters must be easy to tell apart. The
+   faces are named because a Chinese page's default fixed-width face is a Ming one. */
 code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -553,8 +556,8 @@ fieldset {
   padding: 0.75rem 1rem 1rem;
 }
 
-/* A line of help under a group's name stays short enough to read across. */
-fieldset p {
+/* A line of help in small type stays short enough to read across. */
+p:has(> small) {
   max-width: 36em;
 }
 

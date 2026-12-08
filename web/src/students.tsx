@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Student as StudentIcon, UsersThree } from '@phosphor-icons/react'
-import { api, ApiError } from './api.ts'
+import { api } from './api.ts'
 import { useArrival } from './arrival.ts'
 import { useRequest } from './request.ts'
+import { useSubmissionKey } from './submission-key.ts'
 
 type Student = { id: number; code: string; display_name: string }
 type Listing = { items: Student[]; max_students: number }
@@ -15,9 +16,9 @@ export function StudentsPage() {
   const { state, run, refuse } = useRequest(() => api<Listing>('/api/students'))
   const [newName, setNewName] = useState('')
   const [editing, setEditing] = useState<{ id: number; name: string } | null>(null)
-  const createKey = useRef<string | null>(null)
+  const submitCreate = useSubmissionKey()
   const [pasted, setPasted] = useState('')
-  const pasteKey = useRef<string | null>(null)
+  const submitPaste = useSubmissionKey()
   const arrival = useArrival()
 
   if (state.status === 'loading')
@@ -42,20 +43,15 @@ export function StudentsPage() {
   function create(event: FormEvent) {
     event.preventDefault()
     run(async () => {
-      createKey.current ??= crypto.randomUUID()
-      try {
-        const student = await api<Student>('/api/students', {
+      const student = await submitCreate((key) =>
+        api<Student>('/api/students', {
           method: 'POST',
           body: { display_name: newName },
-          idempotencyKey: createKey.current,
-        })
-        createKey.current = null
-        setNewName('')
-        return withItems([...items, student])
-      } catch (caught) {
-        if (caught instanceof ApiError) createKey.current = null
-        throw caught
-      }
+          idempotencyKey: key,
+        }),
+      )
+      setNewName('')
+      return withItems([...items, student])
     })
   }
 
@@ -72,22 +68,17 @@ export function StudentsPage() {
       return
     }
     run(async () => {
-      pasteKey.current ??= crypto.randomUUID()
-      try {
-        const created = await api<{ items: Student[] }>('/api/students/batch', {
+      const created = await submitPaste((key) =>
+        api<{ items: Student[] }>('/api/students/batch', {
           method: 'POST',
           body: { display_names: pastedNames },
-          idempotencyKey: pasteKey.current,
-        })
-        pasteKey.current = null
-        setPasted('')
-        return {
-          ...withItems([...items, ...created.items]),
-          notice: `已建立 ${created.items.length} 位學生`,
-        }
-      } catch (caught) {
-        if (caught instanceof ApiError) pasteKey.current = null
-        throw caught
+          idempotencyKey: key,
+        }),
+      )
+      setPasted('')
+      return {
+        ...withItems([...items, ...created.items]),
+        notice: `已建立 ${created.items.length} 位學生`,
       }
     })
   }

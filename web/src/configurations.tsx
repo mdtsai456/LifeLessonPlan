@@ -6,7 +6,7 @@ import { api } from './api.ts'
 import { useArrival } from './arrival.ts'
 import { GAME_CARDS, GAME_ICONS, GAME_NAMES } from './games.ts'
 import { CopyPanel } from './copy.tsx'
-import { newQuestion, ParkourFields } from './decision-parkour.tsx'
+import { materialsOf, newQuestion, ParkourFields, withMaterial } from './decision-parkour.tsx'
 import type { Question, Slot } from './decision-parkour.tsx'
 import { ArenaFields, newCategory } from './sort-arena.tsx'
 import type { Category } from './sort-arena.tsx'
@@ -53,6 +53,12 @@ type Configuration = {
   | { game_type: 'sort_arena'; settings: SortArena }
   | { game_type: 'market_shopping'; settings: MarketSettings }
 )
+type Picking =
+  | { game: 'market_shopping'; slot: string; tagName?: string }
+  | { game: 'pair_vacuum'; group: 'pairs' | 'distractors' }
+  | { game: 'sort_arena'; category: number }
+  | { game: 'decision_parkour'; question: number; slot: number }
+  | { game: 'memory_match'; group: 'pairs' | 'distractors'; index: number }
 type Line = { key: number; text: string }
 let nextLine = 0
 const newLine = (text = ''): Line => ({ key: nextLine++, text })
@@ -440,12 +446,7 @@ export function ConfigurationEditor() {
   const [opening, setOpening] = useState<Line[]>([])
   const [ending, setEnding] = useState<Line[]>([])
   const [revision, setRevision] = useState(0)
-  const [picking, setPicking] = useState<{
-    group: 'pairs' | 'distractors' | number
-    index: number
-    slot?: string
-    tagName?: string
-  } | null>(null)
+  const [picking, setPicking] = useState<Picking | null>(null)
   const submitCreate = useSubmissionKey()
 
   function show(configuration: Configuration) {
@@ -468,7 +469,7 @@ export function ConfigurationEditor() {
         setSpeed(String(configuration.settings.speed))
         setQuestions(
           configuration.settings.questions.map((question) =>
-            newQuestion([question.correct_material_id, ...question.distractor_material_ids]),
+            newQuestion(question.correct_material_id, question.distractor_material_ids),
           ),
         )
         break
@@ -513,9 +514,9 @@ export function ConfigurationEditor() {
             ? {
                 theme,
                 speed: Number(speed),
-                questions: questions.map(({ materials }) => ({
-                  correct_material_id: materials[0],
-                  distractor_material_ids: materials.slice(1),
+                questions: questions.map((question) => ({
+                  correct_material_id: question.correct,
+                  distractor_material_ids: question.distractors,
                 })),
               }
             : {
@@ -542,7 +543,7 @@ export function ConfigurationEditor() {
         ? '每個分類至少要有一個模型'
         : null
     if (parkour)
-      return questions.some((question) => question.materials.includes(null))
+      return questions.some((question) => materialsOf(question).includes(null))
         ? '每一題的三個模型都要選好才能儲存'
         : null
     return [...pairs, ...distractors].includes(null) ? '六張圖片都要選好才能儲存' : null
@@ -572,40 +573,59 @@ export function ConfigurationEditor() {
 
   function pick(id: number) {
     if (!picking) return
-    const { group, index: slot } = picking
     setPicking(null)
-    if (picking.slot) {
-      setMarket(placed(market, picking.slot, id))
-      return
+    switch (picking.game) {
+      case 'market_shopping':
+        setMarket(placed(market, picking.slot, id))
+        break
+      case 'pair_vacuum':
+        if (picking.group === 'pairs') setVacuumPairs([...vacuumPairs, id])
+        else setVacuumDistractors([...vacuumDistractors, id])
+        break
+      case 'sort_arena':
+        setCategories(
+          categories.map((category, at) =>
+            at === picking.category
+              ? { ...category, materials: [...category.materials, id] }
+              : category,
+          ),
+        )
+        break
+      case 'decision_parkour':
+        setQuestions(
+          questions.map((question, at) =>
+            at === picking.question ? withMaterial(question, picking.slot, id) : question,
+          ),
+        )
+        break
+      case 'memory_match': {
+        const [slots, setSlots] =
+          picking.group === 'pairs' ? [pairs, setPairs] : [distractors, setDistractors]
+        setSlots(slots.map((old, at) => (at === picking.index ? id : old)))
+      }
     }
-    if (vacuum) {
-      if (group === 'pairs') setVacuumPairs([...vacuumPairs, id])
-      else setVacuumDistractors([...vacuumDistractors, id])
-      return
+  }
+
+  function alreadyUsed(picking: Picking): number[] {
+    const others = (all: Slot[], current: Slot) =>
+      all.filter((id): id is number => id !== null && id !== current)
+    switch (picking.game) {
+      case 'market_shopping':
+        return []
+      case 'pair_vacuum':
+        return [...vacuumPairs, ...vacuumDistractors]
+      case 'sort_arena':
+        return categories.flatMap((category) => category.materials)
+      case 'decision_parkour': {
+        const all = materialsOf(questions[picking.question])
+        return others(all, all[picking.slot])
+      }
+      case 'memory_match':
+        return others(
+          [...pairs, ...distractors],
+          (picking.group === 'pairs' ? pairs : distractors)[picking.index],
+        )
     }
-    if (arena) {
-      setCategories(
-        categories.map((category, at) =>
-          at === group ? { ...category, materials: [...category.materials, id] } : category,
-        ),
-      )
-      return
-    }
-    if (typeof group === 'number') {
-      setQuestions(
-        questions.map((question, at) =>
-          at === group
-            ? {
-                ...question,
-                materials: question.materials.map((old, i) => (i === slot ? id : old)),
-              }
-            : question,
-        ),
-      )
-      return
-    }
-    const [slots, setSlots] = group === 'pairs' ? [pairs, setPairs] : [distractors, setDistractors]
-    setSlots(slots.map((old, index) => (index === slot ? id : old)))
   }
 
   if (state.status === 'loading')
@@ -627,24 +647,6 @@ export function ConfigurationEditor() {
   const error =
     state.status === 'conflict' ? state.error : message?.kind === 'error' ? message.text : null
   const notice = message?.kind === 'notice' ? message.text : null
-
-  const pickingFrom =
-    !picking || shopping
-      ? []
-      : vacuum
-        ? [...vacuumPairs, ...vacuumDistractors]
-        : arena
-          ? categories.flatMap((category) => category.materials)
-          : typeof picking.group === 'number'
-            ? questions[picking.group].materials
-            : [...pairs, ...distractors]
-  const current =
-    !picking || arena || vacuum
-      ? null
-      : typeof picking.group === 'number'
-        ? questions[picking.group].materials[picking.index]
-        : (picking.group === 'pairs' ? pairs : distractors)[picking.index]
-  const taken = pickingFrom.filter((id) => id !== null && id !== current) as number[]
 
   return (
     <main data-game={gameType}>
@@ -672,7 +674,7 @@ export function ConfigurationEditor() {
           <MarketFields
             market={market}
             onChange={setMarket}
-            onOpen={(slot, tagName) => setPicking({ group: 0, index: 0, slot, tagName })}
+            onOpen={(slot, tagName) => setPicking({ game: 'market_shopping', slot, tagName })}
           />
         ) : vacuum ? (
           <VacuumFields
@@ -680,13 +682,13 @@ export function ConfigurationEditor() {
             distractors={vacuumDistractors}
             onPairs={setVacuumPairs}
             onDistractors={setVacuumDistractors}
-            onAdd={(group) => setPicking({ group, index: 0 })}
+            onAdd={(group) => setPicking({ game: 'pair_vacuum', group })}
           />
         ) : arena ? (
           <ArenaFields
             categories={categories}
             onChange={setCategories}
-            onAdd={(category) => setPicking({ group: category, index: 0 })}
+            onAdd={(category) => setPicking({ game: 'sort_arena', category })}
           />
         ) : parkour ? (
           <ParkourFields
@@ -696,7 +698,7 @@ export function ConfigurationEditor() {
             onTheme={setTheme}
             onSpeed={setSpeed}
             onQuestions={setQuestions}
-            onOpen={(question, slot) => setPicking({ group: question, index: slot })}
+            onOpen={(question, slot) => setPicking({ game: 'decision_parkour', question, slot })}
           />
         ) : (
           <>
@@ -715,13 +717,13 @@ export function ConfigurationEditor() {
               title="三組配對（每張圖會出現兩次）"
               label="配對"
               slots={pairs}
-              onOpen={(index) => setPicking({ group: 'pairs', index })}
+              onOpen={(index) => setPicking({ game: 'memory_match', group: 'pairs', index })}
             />
             <Slots
               title="三張干擾圖片"
               label="干擾"
               slots={distractors}
-              onOpen={(index) => setPicking({ group: 'distractors', index })}
+              onOpen={(index) => setPicking({ game: 'memory_match', group: 'distractors', index })}
             />
           </>
         )}
@@ -737,8 +739,8 @@ export function ConfigurationEditor() {
       {picking && (
         <MaterialPicker
           type={gameType === 'memory_match' ? 'image' : 'model'}
-          tagName={picking.tagName}
-          taken={taken}
+          tagName={picking.game === 'market_shopping' ? picking.tagName : undefined}
+          taken={alreadyUsed(picking)}
           onPick={pick}
           onClose={() => setPicking(null)}
         />

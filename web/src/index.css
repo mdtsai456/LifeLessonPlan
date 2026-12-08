@@ -452,11 +452,6 @@ button.primary {
   color: #fff;
 }
 
-button[type='submit']:hover:not(:disabled),
-button.primary:hover:not(:disabled) {
-  background: #1a7ed6;
-}
-
 /* Deleting stays quiet until it is pointed at, and red means nothing else. */
 button.danger,
 button.danger:hover:not(:disabled),
@@ -526,6 +521,11 @@ fieldset {
 fieldset {
   margin: 0;
   padding: 0.75rem 1rem 1rem;
+}
+
+/* A line of help under a group's name stays short enough to read across. */
+fieldset p {
+  max-width: 36em;
 }
 
 legend {
@@ -711,7 +711,6 @@ details.panel .plain + form {
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(0.5rem);
   }
 }
 
@@ -791,15 +790,12 @@ details.panel .plain + form {
   box-shadow: 0 var(--edge) 0 var(--line);
   transition:
     border-color var(--fast) var(--ease),
-    box-shadow var(--fast) var(--ease),
-    transform var(--fast) var(--ease);
+    box-shadow var(--fast) var(--ease);
 }
 
-/* A material card lifts a little under the pointer. */
 .grid li:hover {
   border-color: var(--line-strong);
-  box-shadow: 0 calc(var(--edge) + 2px) 0 var(--line-strong);
-  transform: translateY(-2px);
+  box-shadow: 0 var(--edge) 0 var(--line-strong);
 }
 
 .grid img,
@@ -809,6 +805,10 @@ details.panel .plain + form {
   aspect-ratio: 1;
   object-fit: contain;
   border-radius: 0.5rem;
+}
+
+.slot img,
+.pick img {
   background: #fff;
 }
 
@@ -838,7 +838,6 @@ details.panel .plain + form {
   color: var(--info);
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
 }
 
 /* A picture with a clear background shows on a tint, so its outline can be seen. */
@@ -1210,8 +1209,7 @@ details.panel:not([open]) {
   button:hover:not(:disabled),
   button:active:not(:disabled),
   .game:hover,
-  .game:active,
-  .grid li:hover {
+  .game:active {
     transform: none;
   }
 }
@@ -1242,12 +1240,9 @@ model-viewer.preview {
 }
 
 .slot.correct {
+  position: relative;
   border-color: var(--ok);
   border-style: solid;
-}
-
-.slot.correct {
-  position: relative;
 }
 
 .slot.correct::after {

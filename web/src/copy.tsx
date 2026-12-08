@@ -90,7 +90,7 @@ export function CopyPanel(props: {
       ) : results ? (
         <>
           <p role="status">
-            成功 {results.length - failed.length} 位、失敗 {failed.length} 位
+            複製成功 {results.length - failed.length} 位、失敗 {failed.length} 位
           </p>
           <ul className="plain">
             {failed.map((result) => (

@@ -137,7 +137,7 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   await panel.getByLabel(`${name}甲`).check()
   await panel.getByLabel(`${name}乙`).check()
   await panel.getByRole('button', { name: '複製給 2 位學生' }).click()
-  await expect(panel.getByRole('status')).toHaveText('成功 2 位、失敗 0 位')
+  await expect(panel.getByRole('status')).toHaveText('複製成功 2 位、失敗 0 位')
 
   const copied = await (
     await request.get(`/api/unity/students/${classmateCode}/game-flow`, { headers: UNITY })

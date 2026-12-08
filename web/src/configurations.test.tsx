@@ -130,7 +130,7 @@ test('copies to the ticked students and reloads the list on closing', async () =
   }
   fireEvent.click(send())
 
-  expect((await panel.findByRole('status')).textContent).toBe('成功 1 位、失敗 0 位')
+  expect((await panel.findByRole('status')).textContent).toBe('複製成功 1 位、失敗 0 位')
   const posts = sent(calls, 'POST')
   expect(posts.map((call) => call.body)).toEqual([
     { target_student_ids: [2] },

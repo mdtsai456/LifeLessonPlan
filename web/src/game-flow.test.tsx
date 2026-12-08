@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import { connected, GameFlowPage } from './game-flow.tsx'
+import { rewired, GameFlowPage } from './game-flow.tsx'
 import { fakeServer } from './test-server.ts'
 import type { Call } from './test-server.ts'
 
@@ -94,7 +94,7 @@ test('a new connection replaces the one already leaving the same handle', () => 
     { id: '2', source: 'c1', sourceHandle: 'b', target: 'y' },
     { id: '3', source: 'g1', target: 'c1' },
   ]
-  const result = connected(edges, {
+  const result = rewired(edges, {
     source: 'c1',
     sourceHandle: 'a',
     target: 'z',

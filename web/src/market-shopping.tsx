@@ -36,7 +36,7 @@ type Condition = {
   material: number | null
   tag: string
 }
-export type Market = {
+export type MarketDraft = {
   mode: Mode
   slots: Record<string, { material: number; stock: string }>
   prices: Record<number, string>
@@ -68,7 +68,7 @@ const newCondition = (): Condition => ({
   tag: '',
 })
 
-export const newMarket = (): Market => ({
+export const newMarket = (): MarketDraft => ({
   mode: 'order_list',
   slots: {},
   prices: {},
@@ -76,7 +76,7 @@ export const newMarket = (): Market => ({
   conditions: [],
 })
 
-export const marketFrom = (settings: MarketSettings): Market => ({
+export const marketFrom = (settings: MarketSettings): MarketDraft => ({
   mode: settings.mode,
   slots: Object.fromEntries(
     settings.slots.map((slot) => [
@@ -102,14 +102,14 @@ const slotIds = AREAS.flatMap((area) =>
   Array.from({ length: area.slots }, (_, index) => `${area.id}-${index + 1}`),
 )
 
-const products = (market: Market) => [
+const products = (market: MarketDraft) => [
   ...new Set(slotIds.flatMap((id) => (market.slots[id] ? [market.slots[id].material] : []))),
 ]
 
-const ordered = (market: Market) => market.mode !== 'budget'
-const budgeted = (market: Market) => market.mode !== 'order_list'
+const ordered = (market: MarketDraft) => market.mode !== 'budget'
+const budgeted = (market: MarketDraft) => market.mode !== 'order_list'
 
-export const marketSettings = (market: Market): MarketSettings => ({
+export const marketSettings = (market: MarketDraft): MarketSettings => ({
   mode: market.mode,
   slots: slotIds
     .filter((id) => market.slots[id])
@@ -133,7 +133,7 @@ export const marketSettings = (market: Market): MarketSettings => ({
     : [],
 })
 
-export function marketProblem(market: Market) {
+export function marketProblem(market: MarketDraft) {
   if (products(market).length === 0) return '超市裡至少要放一個商品'
   if (ordered(market) && market.order.length === 0) return '購物清單至少要有一項'
   if (budgeted(market)) {
@@ -144,12 +144,12 @@ export function marketProblem(market: Market) {
   return null
 }
 
-export const placed = (market: Market, slotId: string, material: number): Market => ({
+export const placed = (market: MarketDraft, slotId: string, material: number): MarketDraft => ({
   ...market,
   slots: { ...market.slots, [slotId]: { material, stock: market.slots[slotId]?.stock ?? '1' } },
 })
 
-function emptied(market: Market, slotId: string): Market {
+function unshelved(market: MarketDraft, slotId: string): MarketDraft {
   const { [slotId]: gone, ...slots } = market.slots
   const next = { ...market, slots }
   if (products(next).includes(gone.material)) return next
@@ -165,9 +165,9 @@ function emptied(market: Market, slotId: string): Market {
 const Thumbnail = ({ id }: { id: number }) => <img src={`/api/materials/${id}/thumbnail`} alt="" />
 
 export function MarketFields(props: {
-  market: Market
-  onChange: (market: Market) => void
-  onOpen: (slotId: string, tag?: string) => void
+  market: MarketDraft
+  onChange: (market: MarketDraft) => void
+  onOpen: (slotId: string, tagName?: string) => void
 }) {
   const { market, onChange } = props
   const [tags, setTags] = useState<Tag[] | null>([])
@@ -222,7 +222,7 @@ export function MarketFields(props: {
                     className="slot"
                     aria-label={`清空${label}（素材 ${slot.material}）`}
                     title="按一下清空"
-                    onClick={() => onChange(emptied(market, slotId))}
+                    onClick={() => onChange(unshelved(market, slotId))}
                   >
                     <Thumbnail id={slot.material} />
                   </button>

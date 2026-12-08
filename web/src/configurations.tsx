@@ -172,7 +172,11 @@ export function ConfigurationsPage() {
 
 function GameChip({ type }: { type: string }) {
   const Icon = GAME_ICONS[type]
-  return <span className="chip">{Icon && <Icon weight="fill" aria-hidden />}</span>
+  return (
+    <span className="chip" data-game={type}>
+      {Icon && <Icon weight="fill" aria-hidden />}
+    </span>
+  )
 }
 
 function DialogueEditor(props: {
@@ -238,7 +242,7 @@ function DialogueEditor(props: {
 
 function MaterialPicker(props: {
   type: 'image' | 'model'
-  tag?: string
+  tagName?: string
   taken: number[]
   onPick: (id: number) => void
   onClose: () => void
@@ -263,14 +267,14 @@ function MaterialPicker(props: {
       page: String(pageNumber),
       type: props.type,
     })
-    const only = props.tag ? tags.find((tag) => tag.name === props.tag)?.id : tagId
-    if (props.tag && !only) return
+    const only = props.tagName ? tags.find((tag) => tag.name === props.tagName)?.id : tagId
+    if (props.tagName && !only) return
     if (only) query.set('tag_id', String(only))
     if (q) query.set('q', q)
     api<MaterialPage>(`/api/materials?${query}`).then(setPage, (caught) =>
       setError(messageOf(caught)),
     )
-  }, [pageNumber, tagId, q, props.type, props.tag, tags])
+  }, [pageNumber, tagId, q, props.type, props.tagName, tags])
 
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
 
@@ -283,8 +287,8 @@ function MaterialPicker(props: {
     >
       <div className="card wide">
         <div className="row wrap">
-          {props.tag ? (
-            <span>只顯示「{props.tag}」</span>
+          {props.tagName ? (
+            <span>只顯示「{props.tagName}」</span>
           ) : (
             <select
               aria-label="依種類篩選"
@@ -440,7 +444,7 @@ export function ConfigurationEditor() {
     group: 'pairs' | 'distractors' | number
     index: number
     slot?: string
-    tag?: string
+    tagName?: string
   } | null>(null)
   const submitCreate = useSubmissionKey()
 
@@ -668,7 +672,7 @@ export function ConfigurationEditor() {
           <MarketFields
             market={market}
             onChange={setMarket}
-            onOpen={(slot, tag) => setPicking({ group: 0, index: 0, slot, tag })}
+            onOpen={(slot, tagName) => setPicking({ group: 0, index: 0, slot, tagName })}
           />
         ) : vacuum ? (
           <VacuumFields
@@ -733,7 +737,7 @@ export function ConfigurationEditor() {
       {picking && (
         <MaterialPicker
           type={gameType === 'memory_match' ? 'image' : 'model'}
-          tag={picking.tag}
+          tagName={picking.tagName}
           taken={taken}
           onPick={pick}
           onClose={() => setPicking(null)}

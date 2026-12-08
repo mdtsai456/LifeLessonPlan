@@ -64,7 +64,6 @@ export type SendingEvent =
   | { type: 'failed'; error: string }
   | { type: 'loadFailed'; error: string }
 
-/** The next state. An event that does not belong to the current state changes nothing. */
 export function step(state: Sending, event: SendingEvent): Sending {
   if (state.status === 'idle') {
     if (event.type === 'started') return { status: 'working' }
@@ -79,10 +78,6 @@ export function step(state: Sending, event: SendingEvent): Sending {
   return state
 }
 
-/**
- * One idempotency key per submission: kept across retries after a network
- * failure, and renewed once the server has answered.
- */
 function useSubmissionKey() {
   const key = useRef<string | null>(null)
   return async function submit<T>(send: (key: string) => Promise<T>): Promise<T> {
@@ -125,7 +120,6 @@ export function MaterialsPage() {
   const [tick, setTick] = useState(0)
   const [previewing, setPreviewing] = useState<number | null>(null)
 
-  // `version` goes up after every change, which reloads both lists.
   useEffect(() => {
     api<{ items: Tag[] }>('/api/tags').then(
       (result) => setTags(result.items),
@@ -151,7 +145,6 @@ export function MaterialsPage() {
     )
   }, [version, tick])
 
-  // While something is being generated, ask again every few seconds.
   const generating = generations.some((generation) => generation.status === 'running')
   useEffect(() => {
     if (!generating) return
@@ -159,7 +152,6 @@ export function MaterialsPage() {
     return () => clearInterval(timer)
   }, [generating])
 
-  /** Runs one request at a time, reports its error, then reloads the lists. */
   async function run(action: () => Promise<void>, start: 'started' | 'uploadStarted' = 'started') {
     if (sending.status !== 'idle') return
     dispatch({ type: start })
@@ -255,7 +247,6 @@ export function MaterialsPage() {
             prompt,
             tag_id: Number(generationTag),
             source_material_id: source?.id ?? null,
-            // The API makes a model unless told otherwise.
             ...(output === 'image' && { output }),
           },
           idempotencyKey: key,

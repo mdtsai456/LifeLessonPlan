@@ -75,7 +75,6 @@ export function ConfigurationsPage() {
     return { students: studentList.items, items: list.items }
   }
   const { state, run } = useRequest(load)
-  /** A request that loads both lists again. */
   const reload = async () => ({ data: await load() })
 
   function remove(item: Summary) {
@@ -166,7 +165,6 @@ export function ConfigurationsPage() {
   )
 }
 
-/** The game's icon on a square of the game's colour; takes the colour from `data-game` above it. */
 function GameChip({ type }: { type: string }) {
   const Icon = GAME_ICONS[type]
   return <span className="chip">{Icon && <Icon weight="fill" aria-hidden />}</span>
@@ -190,7 +188,6 @@ function DialogueEditor(props: {
       </summary>
       {lines.length === 0 && <p>沒有句子時，遊戲會跳過這段對話。</p>}
       {lines.map((line, index) => (
-        // Lines have no identity of their own, so their position is the key.
         <div key={index} className="row wrap">
           <textarea
             aria-label={`${title}第 ${index + 1} 句`}
@@ -234,7 +231,6 @@ function DialogueEditor(props: {
 
 function MaterialPicker(props: {
   type: 'image' | 'model'
-  /** When given, only materials with this Tag are offered. */
   tag?: string
   taken: number[]
   onPick: (id: number) => void
@@ -261,7 +257,7 @@ function MaterialPicker(props: {
       type: props.type,
     })
     const only = props.tag ? tags.find((tag) => tag.name === props.tag)?.id : tagId
-    if (props.tag && !only) return // wait for the Tags to learn the id
+    if (props.tag && !only) return
     if (only) query.set('tag_id', String(only))
     if (q) query.set('q', q)
     api<MaterialPage>(`/api/materials?${query}`).then(setPage, (caught) =>
@@ -431,8 +427,6 @@ export function ConfigurationEditor() {
   const [opening, setOpening] = useState<string[]>([])
   const [ending, setEnding] = useState<string[]>([])
   const [revision, setRevision] = useState(0)
-  // `group` is a question's position in DecisionParkour and a category's in SortArena.
-  // MarketShopping names the slot being filled, and the Tag it is limited to, instead.
   const [picking, setPicking] = useState<{
     group: 'pairs' | 'distractors' | number
     index: number
@@ -463,7 +457,6 @@ export function ConfigurationEditor() {
         ),
       )
     } else if (configuration.game_type === 'pair_vacuum') {
-      // Told apart by the game's name because its settings have MemoryMatch's two lists.
       setGameType('pair_vacuum')
       setVacuumPairs(settings.pair_material_ids)
       setVacuumDistractors(settings.distractor_material_ids)
@@ -629,9 +622,8 @@ export function ConfigurationEditor() {
     state.status === 'conflict' ? state.error : message?.kind === 'error' ? message.text : null
   const notice = message?.kind === 'notice' ? message.text : null
 
-  // What the open picker may not offer: the other materials that must differ from this one.
   const pickingFrom =
-    !picking || shopping // the same product may fill several slots
+    !picking || shopping
       ? []
       : vacuum
         ? [...vacuumPairs, ...vacuumDistractors]

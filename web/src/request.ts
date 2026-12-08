@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react'
+import { useEffect, useEffectEvent, useReducer } from 'react'
 import { ApiError } from './api.ts'
 
 /**
@@ -27,7 +27,6 @@ export type RequestEvent<Data> =
   | { type: 'failed'; error: string }
   | { type: 'refused'; error: string }
 
-/** The next state. An event that does not belong to the current state changes nothing. */
 export function step<Data>(state: Request<Data>, event: RequestEvent<Data>): Request<Data> {
   switch (state.status) {
     case 'loading':
@@ -62,23 +61,18 @@ export function messageOf(error: unknown) {
   return error instanceof ApiError ? error.message : '連線失敗，請再試一次'
 }
 
-/** Loads the page's data once, then runs one request at a time. */
 export function useRequest<Data>(load: () => Promise<Data>) {
   const [state, dispatch] = useReducer(step<Data>, { status: 'loading' })
 
+  const loadOnce = useEffectEvent(load)
+
   useEffect(() => {
-    load().then(
+    loadOnce().then(
       (data) => dispatch({ type: 'loaded', data }),
       (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
     )
-    // Loads once; the page passes a new function on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /**
-   * Sends a request, one at a time. The action returns the data to show afterwards, with a
-   * notice if the teacher should be told.
-   */
   async function run(action: () => Promise<{ data: Data; notice?: string }>) {
     if (state.status !== 'ready') return
     dispatch({ type: 'started' })

@@ -1,4 +1,3 @@
-/** One goal: its name and the models that belong in it. */
 export type Category = { key: number; name: string; materials: number[] }
 
 const MIN_GOALS = 3

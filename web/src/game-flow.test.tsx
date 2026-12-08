@@ -119,7 +119,7 @@ test('a student without a flow starts with only the start node', async () => {
   expect(puts(calls)).toHaveLength(0)
 
   fireEvent.change(screen.getByLabelText('配置'), { target: { value: '15' } })
-  expect(await screen.findAllByText('翻牌乙')).toHaveLength(2) // the node and the menu
+  expect(await screen.findAllByText('翻牌乙')).toHaveLength(2)
   click('新增結束節點')
 
   routes[`PUT ${PATH}`] = {
@@ -275,7 +275,6 @@ test('copies the whole set to chosen students, then replaces existing flows on r
   await screen.findByText('接下來呢？')
   click('整套複製給其他學生')
   const panel = within(screen.getByRole('region'))
-  // The student whose flow this is cannot be a target.
   expect(panel.queryByLabelText(/小明/)).toBeNull()
 
   fireEvent.click(panel.getByLabelText('全選'))

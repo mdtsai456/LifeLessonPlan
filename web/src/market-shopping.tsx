@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.ts'
 
-// The supermarket's fixed slots; the same table as api/config.toml.
 const AREAS: { id: string; name: string; slots: number; tag?: string }[] = [
   { id: 'shelf', name: '普通貨架', slots: 21 },
   { id: 'vegetable_fridge', name: '蔬菜冷藏櫃', slots: 4, tag: '蔬菜類' },
@@ -37,7 +36,6 @@ type Condition = {
   material: number | null
   tag: string
 }
-/** The editor's working copy; inputs keep what was typed, as text. */
 export type Market = {
   mode: Mode
   slots: Record<string, { material: number; stock: string }>
@@ -104,7 +102,6 @@ const slotIds = AREAS.flatMap((area) =>
   Array.from({ length: area.slots }, (_, index) => `${area.id}-${index + 1}`),
 )
 
-/** The different products on display, in the order of their first slot. */
 const products = (market: Market) => [
   ...new Set(slotIds.flatMap((id) => (market.slots[id] ? [market.slots[id].material] : []))),
 ]
@@ -112,7 +109,6 @@ const products = (market: Market) => [
 const ordered = (market: Market) => market.mode !== 'budget'
 const budgeted = (market: Market) => market.mode !== 'order_list'
 
-/** Only what the chosen mode uses is sent; the rest stays in the editor. */
 export const marketSettings = (market: Market): MarketSettings => ({
   mode: market.mode,
   slots: slotIds
@@ -137,7 +133,6 @@ export const marketSettings = (market: Market): MarketSettings => ({
     : [],
 })
 
-/** Why the settings cannot be saved yet, or nothing when they can. */
 export function marketProblem(market: Market) {
   if (products(market).length === 0) return '超市裡至少要放一個商品'
   if (ordered(market) && market.order.length === 0) return '購物清單至少要有一項'
@@ -154,7 +149,6 @@ export const placed = (market: Market, slotId: string, material: number): Market
   slots: { ...market.slots, [slotId]: { material, stock: market.slots[slotId]?.stock ?? '1' } },
 })
 
-/** Emptying a product's last slot also takes it off the list and out of the conditions. */
 function emptied(market: Market, slotId: string): Market {
   const { [slotId]: gone, ...slots } = market.slots
   const next = { ...market, slots }
@@ -173,13 +167,11 @@ const Thumbnail = ({ id }: { id: number }) => <img src={`/api/materials/${id}/th
 export function MarketFields(props: {
   market: Market
   onChange: (market: Market) => void
-  /** Asks for a model for this slot; `tag` is the only Tag the slot accepts. */
   onOpen: (slotId: string, tag?: string) => void
 }) {
   const { market, onChange } = props
   const [tags, setTags] = useState<Tag[]>([])
   useEffect(() => {
-    // Without the Tags the category conditions cannot be chosen; the rest still works.
     api<{ items: Tag[] }>('/api/tags').then(
       (result) => setTags(result.items),
       () => {},
@@ -309,7 +301,6 @@ export function MarketFields(props: {
           <legend>購物清單（{market.order.length} 項，學生要依序購買）</legend>
           <ol className="row wrap plain">
             {market.order.map((id, index) => (
-              // The same product can be listed twice, so its position is the key.
               <li key={index}>
                 <button
                   type="button"

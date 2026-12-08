@@ -8,7 +8,6 @@ import { GAME_CARDS, GAME_NAMES } from './games.ts'
 import { MaterialsPage } from './materials.tsx'
 import { StudentsPage } from './students.tsx'
 
-// The flow editor brings the largest library with it, so it is fetched when first opened.
 const GameFlowPage = lazy(() =>
   import('./game-flow.tsx').then((module) => ({ default: module.GameFlowPage })),
 )
@@ -18,7 +17,6 @@ function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="app">
       <header>
-        {/* In one row there is room for the mark only. */}
         <picture>
           <source media="(max-width: 48rem)" srcSet="/itri-mark.png" />
           <img className="logo" src="/itri-logo.png" alt="工業技術研究院" />
@@ -52,7 +50,6 @@ function LoginPage() {
     <main className="login">
       <div className="login-brand">
         <h1>生活教案</h1>
-        {/* Decoration: the five games, which the form beside it does not depend on. */}
         <ul className="plain" aria-hidden>
           {GAME_CARDS.map(({ type, Icon }) => (
             <li key={type} data-game={type}>

@@ -41,7 +41,6 @@ function Models(props: {
   )
 }
 
-/** Why the settings cannot be saved yet, or nothing when they can. */
 export function vacuumProblem(pairs: number[], distractors: number[]) {
   if (pairs.length < MIN) return `配對至少要 ${MIN} 組`
   if (distractors.length < MIN) return `干擾物至少要 ${MIN} 個`

@@ -14,7 +14,6 @@ export class ApiError extends Error {
 
 let onUnauthenticated = () => {}
 
-/** Called whenever the server says the session is missing or expired. */
 export function setUnauthenticatedHandler(handler: () => void) {
   onUnauthenticated = handler
 }
@@ -41,7 +40,7 @@ export async function api<T>(
   return data
 }
 
-/** POST a form with a file. Uses XMLHttpRequest because fetch cannot report upload progress. */
+/** Uses XMLHttpRequest because fetch cannot report upload progress. */
 export function upload<T>(
   path: string,
   form: FormData,
@@ -62,7 +61,6 @@ export function upload<T>(
       try {
         data = JSON.parse(xhr.responseText)
       } catch {
-        // Not from our API, for example a proxy refusing an oversized request.
         reject(new ApiError(xhr.status, 'unknown', '上傳失敗，請確認檔案大小後再試一次'))
         return
       }

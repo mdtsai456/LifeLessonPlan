@@ -3,10 +3,6 @@ import { vi } from 'vitest'
 type Reply = { status: number; body?: unknown }
 export type Call = { method: string; path: string; headers: Record<string, string>; body: unknown }
 
-/**
- * Replaces fetch with a fake server. `routes` maps "METHOD /path" to a reply
- * and can be changed during a test. Returns the list of calls made so far.
- */
 export function fakeServer(routes: Record<string, Reply>): Call[] {
   const calls: Call[] = []
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
@@ -40,7 +36,6 @@ type Upload = {
   fail: () => void
 }
 
-/** Replaces XMLHttpRequest. Each upload waits until the test answers it. */
 export function fakeUploads(): Upload[] {
   const uploads: Upload[] = []
   class FakeXhr {

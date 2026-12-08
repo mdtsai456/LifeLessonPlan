@@ -637,6 +637,12 @@ details.panel .plain + form {
   margin-bottom: 1rem;
 }
 
+/* The search field moves to a line of its own before it gets too narrow to type in. */
+.filters > input,
+.card.wide > .row > input {
+  flex-basis: 10rem;
+}
+
 /* Lists of students and configurations: one card per row. */
 
 .students {

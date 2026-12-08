@@ -201,7 +201,7 @@ test('a pasted list is sent as one request without blank lines', async () => {
   expect(await screen.findByText('Teacher001Student003')).toBeInTheDocument()
   expect(screen.getByRole('heading')).toHaveTextContent('學生（3 / 40）')
   expect(box).toHaveValue('')
-  expect(screen.getByRole('status')).toHaveTextContent('已建立 2 位學生')
+  expect(screen.getByRole('status')).toHaveTextContent('已新增 2 位學生')
   const post = calls.find((call) => call.method === 'POST')
   expect(post?.body).toEqual({ display_names: ['小華', '小美'] })
   expect(post?.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)

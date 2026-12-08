@@ -67,8 +67,8 @@ test('shows thumbnails with name, tag and creator, and marks private ones', asyn
   const image = await screen.findByRole('img', { name: '蘋果' })
   expect(image).toHaveAttribute('src', '/api/materials/1/thumbnail')
   const cards = screen.getAllByRole('listitem').filter((item) => within(item).queryByRole('img'))
-  await waitFor(() => expect(cards[0]).toHaveTextContent('水果類・Teacher001'))
-  expect(cards[1]).toHaveTextContent('水果類・Teacher002')
+  await waitFor(() => expect(cards[0]).toHaveTextContent('水果類（Teacher001）'))
+  expect(cards[1]).toHaveTextContent('水果類（Teacher002）')
   expect(cards[2]).toHaveTextContent('只有我能用')
 })
 
@@ -308,7 +308,7 @@ test('generates a model from a picture, follows it, and confirms it with a name'
     generation(9, 'ready', { size_bytes: 2621440, triangles: 1234 }),
   )
   await act(() => vi.advanceTimersByTimeAsync(5000))
-  expect(await pending.findByText('1234 個三角面・2.5 MB')).toBeInTheDocument()
+  expect(await pending.findByText('1234 個三角面，2.5 MB')).toBeInTheDocument()
   expect(pending.getByRole('link', { name: '下載模型' })).toHaveAttribute(
     'href',
     '/api/generations/9/file',

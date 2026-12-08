@@ -294,7 +294,7 @@ test('copies the whole set to chosen students, then replaces existing flows on r
   }
   fireEvent.click(panel.getByRole('button', { name: '複製給 2 位學生' }))
 
-  expect((await panel.findByRole('status')).textContent).toBe('成功 1 位、失敗 1 位')
+  expect((await panel.findByRole('status')).textContent).toBe('複製成功 1 位、失敗 1 位')
   expect(panel.getByText('小美：這位學生已有遊戲流程')).toBeInTheDocument()
   const posts = () => calls.filter((call) => call.method === 'POST')
   expect(posts()[0].body).toEqual({ target_student_ids: [2, 3] })
@@ -304,7 +304,9 @@ test('copies the whole set to chosen students, then replaces existing flows on r
     body: { results: [{ student_id: 3, ok: true }] },
   }
   fireEvent.click(panel.getByRole('button', { name: '取代這 1 位的既有流程' }))
-  await waitFor(() => expect(panel.getByRole('status').textContent).toBe('成功 1 位、失敗 0 位'))
+  await waitFor(() =>
+    expect(panel.getByRole('status').textContent).toBe('複製成功 1 位、失敗 0 位'),
+  )
   expect(posts()[1].body).toEqual({ target_student_ids: [3], replace_existing: true })
   expect(posts()[1].headers['Idempotency-Key']).not.toBe(posts()[0].headers['Idempotency-Key'])
 

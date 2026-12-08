@@ -462,7 +462,7 @@ export function MaterialsPage() {
                     {generation.output !== 'image' && (
                       <>
                         <small>
-                          {generation.triangles} 個三角面・
+                          {generation.triangles} 個三角面，
                           {(generation.size_bytes / 1024 / 1024).toFixed(1)} MB
                         </small>
                         <button
@@ -621,8 +621,8 @@ export function MaterialsPage() {
                   </span>
                 )}
                 <small>
-                  {tagName(material.tag_id)}・{material.created_by}
-                  {material.is_private && '・只有我能用'}
+                  {tagName(material.tag_id)}（{material.created_by}）
+                  {material.is_private && '，只有我能用'}
                 </small>
                 {material.type === 'image' && (
                   <>

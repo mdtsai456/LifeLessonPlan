@@ -100,6 +100,20 @@ header {
   background: var(--surface);
 }
 
+/* The institute's logo keeps its own colours and proportions; only its height is set. */
+.logo {
+  display: block;
+  width: auto;
+}
+
+header picture {
+  margin: 0 0.5rem 0.25rem;
+}
+
+header .logo {
+  height: 2.75rem;
+}
+
 header h1 {
   margin: 0 0.5rem 0.75rem;
   color: var(--brand);
@@ -170,6 +184,15 @@ main {
     padding: 0.5rem 0.75rem;
     border-right: 0;
     border-bottom: 2px solid var(--line);
+  }
+
+  header picture {
+    flex: none;
+    margin: 0;
+  }
+
+  header .logo {
+    height: 1.75rem;
   }
 
   header h1 {
@@ -969,10 +992,15 @@ progress {
 
 .login-side {
   display: grid;
+  gap: 2rem;
   align-content: center;
   justify-items: center;
   padding: 2rem;
   background: var(--surface);
+}
+
+.login-side .logo {
+  height: 3.5rem;
 }
 
 .login-side .login-form {

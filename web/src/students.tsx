@@ -85,7 +85,7 @@ export function StudentsPage() {
         setPasted('')
         return {
           ...withItems([...items, ...created.items]),
-          notice: `已新增 ${created.items.length} 位學生`,
+          notice: `已建立 ${created.items.length} 位學生`,
         }
       } catch (caught) {
         if (caught instanceof ApiError) pasteKey.current = null
@@ -157,7 +157,7 @@ export function StudentsPage() {
       {items.length === 0 && (
         <p className="empty">
           <UsersThree weight="fill" aria-hidden />
-          還沒有學生。在上方輸入名稱新增一位，或用「貼上名單」一次新增全班。
+          還沒有學生。在上方輸入名稱新增一位，或用「貼上名單」一次建立全班。
         </p>
       )}
       <ul className="students" {...arrival}>

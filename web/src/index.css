@@ -452,6 +452,13 @@ button.primary {
   color: #fff;
 }
 
+/* It keeps its colour under the pointer: the pale hover of a plain button would hide the
+   white text. */
+button[type='submit']:hover:not(:disabled),
+button.primary:hover:not(:disabled) {
+  background: var(--brand);
+}
+
 /* Deleting stays quiet until it is pointed at, and red means nothing else. */
 button.danger,
 button.danger:hover:not(:disabled),

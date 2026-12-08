@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Cards } from '@phosphor-icons/react'
-import { api, ApiError } from './api.ts'
+import { api } from './api.ts'
 import { useArrival } from './arrival.ts'
 import { GAME_CARDS, GAME_ICONS, GAME_NAMES } from './games.ts'
 import { CopyPanel } from './copy.tsx'
@@ -22,6 +22,7 @@ import {
 import type { MarketSettings } from './market-shopping.tsx'
 import { messageOf, useRequest } from './request.ts'
 import { useEditor } from './editor.ts'
+import { useSubmissionKey } from './submission-key.ts'
 
 type Student = { id: number; code: string; display_name: string }
 type Summary = {
@@ -439,7 +440,7 @@ export function ConfigurationEditor() {
     slot?: string
     tag?: string
   } | null>(null)
-  const createKey = useRef<string | null>(null)
+  const submitCreate = useSubmissionKey()
 
   function show(configuration: Configuration) {
     setStudentId(configuration.student_id)
@@ -556,17 +557,13 @@ export function ConfigurationEditor() {
     }
     run(async () => {
       if (configurationId !== null) return put(revision)
-      createKey.current ??= crypto.randomUUID()
-      try {
-        await api(`/api/students/${studentId}/configurations`, {
+      await submitCreate((key) =>
+        api(`/api/students/${studentId}/configurations`, {
           method: 'POST',
           body: { ...content(), game_type: gameType },
-          idempotencyKey: createKey.current,
-        })
-      } catch (caught) {
-        if (caught instanceof ApiError) createKey.current = null
-        throw caught
-      }
+          idempotencyKey: key,
+        }),
+      )
       navigate(`/students/${studentId}/configurations`)
     })
   }

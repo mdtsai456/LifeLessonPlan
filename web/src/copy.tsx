@@ -1,6 +1,7 @@
-import { useReducer, useRef, useState } from 'react'
-import { api, ApiError } from './api.ts'
+import { useReducer, useState } from 'react'
+import { api } from './api.ts'
 import { messageOf } from './request.ts'
+import { useSubmissionKey } from './submission-key.ts'
 
 export type CopyTarget = { id: number; code: string; display_name: string }
 type Result = { student_id: number; ok: boolean; error?: { code: string; message: string } }
@@ -45,21 +46,20 @@ export function CopyPanel(props: {
 }) {
   const [chosen, setChosen] = useState<number[]>([])
   const [copy, dispatch] = useReducer(step, { status: 'choosing', error: null })
-  const key = useRef<string | null>(null)
+  const submit = useSubmissionKey()
 
   async function send(targets: number[], replace: boolean) {
     dispatch({ type: 'started' })
-    key.current ??= crypto.randomUUID()
     try {
-      const answer = await api<{ results: Result[] }>(props.path, {
-        method: 'POST',
-        body: { target_student_ids: targets, ...(replace ? { replace_existing: true } : {}) },
-        idempotencyKey: key.current,
-      })
-      key.current = null
+      const answer = await submit((key) =>
+        api<{ results: Result[] }>(props.path, {
+          method: 'POST',
+          body: { target_student_ids: targets, ...(replace ? { replace_existing: true } : {}) },
+          idempotencyKey: key,
+        }),
+      )
       dispatch({ type: 'succeeded', results: answer.results })
     } catch (caught) {
-      if (caught instanceof ApiError) key.current = null
       dispatch({ type: 'failed', error: messageOf(caught) })
     }
   }

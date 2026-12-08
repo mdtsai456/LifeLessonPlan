@@ -1,11 +1,12 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Cube, Hourglass, ImagesSquare, Sparkle, UploadSimple } from '@phosphor-icons/react'
-import { api, ApiError, upload } from './api.ts'
+import { api, upload } from './api.ts'
 import { useArrival } from './arrival.ts'
 import { teacherOf, useAuth } from './auth.tsx'
 import { ModelPreview } from './model-preview.tsx'
 import { messageOf } from './request.ts'
+import { useSubmissionKey } from './submission-key.ts'
 
 type Tag = {
   id: number
@@ -76,21 +77,6 @@ export function step(state: Sending, event: SendingEvent): Sending {
   if (event.type === 'progressed' && state.status === 'uploading')
     return { status: 'uploading', progress: event.progress }
   return state
-}
-
-function useSubmissionKey() {
-  const key = useRef<string | null>(null)
-  return async function submit<T>(send: (key: string) => Promise<T>): Promise<T> {
-    key.current ??= crypto.randomUUID()
-    try {
-      const result = await send(key.current)
-      key.current = null
-      return result
-    } catch (error) {
-      if (error instanceof ApiError) key.current = null
-      throw error
-    }
-  }
 }
 
 export function MaterialsPage() {

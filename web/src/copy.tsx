@@ -23,7 +23,6 @@ export type Copy =
 export type CopyEvent =
   { type: 'started' } | { type: 'succeeded'; results: Result[] } | { type: 'failed'; error: string }
 
-/** The next state. An event that does not belong to the current state changes nothing. */
 export function step(state: Copy, event: CopyEvent): Copy {
   if (state.status !== 'copying') {
     if (event.type === 'started')
@@ -38,10 +37,6 @@ export function step(state: Copy, event: CopyEvent): Copy {
   return state
 }
 
-/**
- * Choose target students, send one copy request, and show what happened to each.
- * Targets that already have a game flow can be sent again to replace it.
- */
 export function CopyPanel(props: {
   title: string
   path: string
@@ -50,7 +45,6 @@ export function CopyPanel(props: {
 }) {
   const [chosen, setChosen] = useState<number[]>([])
   const [copy, dispatch] = useReducer(step, { status: 'choosing', error: null })
-  // Kept across retries after a network failure, renewed once the server answers.
   const key = useRef<string | null>(null)
 
   async function send(targets: number[], replace: boolean) {

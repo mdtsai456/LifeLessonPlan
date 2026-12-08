@@ -29,7 +29,6 @@ export type Editor<Problem = never> =
 
 type Problems<Problem> = { kind: 'problems'; problems: Problem[] }
 
-/** Why content was not saved: one error, or a list of problems. */
 type Reason<Problem> = { error: string } | { problems: Problem[] }
 
 export type EditorEvent<Problem = never> =
@@ -51,7 +50,6 @@ function told<Problem>(reason: Reason<Problem>): Editor<Problem> {
   }
 }
 
-/** The next state. An event that does not belong to the current state changes nothing. */
 export function step<Problem = never>(
   state: Editor<Problem>,
   event: EditorEvent<Problem>,
@@ -86,10 +84,6 @@ export function step<Problem = never>(
   }
 }
 
-/**
- * Runs the editor's requests one at a time. The page loads its content and says when.
- * `problemsOf` picks the list of problems out of a failure that has one.
- */
 export function useEditor<Problem = never>(
   initial: 'loading' | 'editing',
   problemsOf?: (caught: unknown) => Problem[] | null,
@@ -99,10 +93,6 @@ export function useEditor<Problem = never>(
     initial === 'loading' ? { status: 'loading' } : { status: 'editing', message: null },
   )
 
-  /**
-   * Sends a save, or a choice made in the conflict. The action returns a notice if the teacher
-   * should be told. A save the server turns down as out of date opens the conflict.
-   */
   async function run(action: () => Promise<string | void>) {
     if (state.status !== 'editing' && state.status !== 'conflict') return
     dispatch({ type: 'started' })

@@ -15,8 +15,6 @@ export function StudentsPage() {
   const { state, run, refuse } = useRequest(() => api<Listing>('/api/students'))
   const [newName, setNewName] = useState('')
   const [editing, setEditing] = useState<{ id: number; name: string } | null>(null)
-  // One key per submission: kept across retries after a network failure so the
-  // server creates the student only once, and renewed once the server answers.
   const createKey = useRef<string | null>(null)
   const [pasted, setPasted] = useState('')
   const pasteKey = useRef<string | null>(null)

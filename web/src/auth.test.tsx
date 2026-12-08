@@ -8,7 +8,6 @@ import { fakeServer, UNAUTHENTICATED } from './test-server.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 
-/** A page with unsaved input, standing in for the editors of later issues. */
 function Editor() {
   const [text, setText] = useState('')
   const [saved, setSaved] = useState(false)

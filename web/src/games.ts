@@ -8,7 +8,6 @@ export const GAME_NAMES: Record<string, string> = {
   market_shopping: '超市購物',
 }
 
-// The five games in the order they are offered, each with its icon and what it is.
 export const GAME_CARDS = [
   { type: 'memory_match', Icon: Cards, hint: '記住位置，翻出相同的一對' },
   { type: 'decision_parkour', Icon: PersonSimpleRun, hint: '邊跑邊選左、中、右跑道' },

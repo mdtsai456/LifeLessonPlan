@@ -13,7 +13,7 @@ import {
 import type { Connection, Edge, Node, NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { CursorClick } from '@phosphor-icons/react'
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useEffectEvent, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError } from './api.ts'
 import { CopyPanel } from './copy.tsx'
@@ -68,7 +68,6 @@ function GameBox(props: NodeProps<FlowNode>) {
   const { configurations } = useContext(Editor)
   const chosen = configurations.find((item) => item.id === props.data.configuration_id)
   return (
-    // A game node takes the colour of the game its configuration is for.
     <Box {...props} game={chosen?.game_type}>
       <div>{chosen ? chosen.name : '尚未選擇配置'}</div>
     </Box>
@@ -93,7 +92,6 @@ function ChoiceBox(props: NodeProps<FlowNode>) {
 
 const NODE_TYPES = { start: Box, game: GameBox, choice: ChoiceBox, end: Box }
 
-/** A new connection replaces whatever already left the same handle: one way out per handle. */
 export function connected(edges: Edge[], connection: Connection): Edge[] {
   const others = edges.filter(
     (edge) =>
@@ -169,7 +167,6 @@ function GameFlowEditor() {
       : null,
   )
 
-  /** The saved flow, or null when the student has none. */
   async function latest(): Promise<ApiFlow | null> {
     try {
       return await api<ApiFlow>(path)
@@ -186,7 +183,7 @@ function GameFlowEditor() {
     setRevision(flow ? flow.revision : null)
   }
 
-  useEffect(() => {
+  const load = useEffectEvent(() => {
     Promise.all([
       api<{ items: Summary[] }>(`/api/students/${studentId}/configurations`),
       latest(),
@@ -200,11 +197,12 @@ function GameFlowEditor() {
       },
       (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
     )
-    // Runs once per student; latest and show only use that student's path.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  })
+
+  useEffect(() => {
+    load()
   }, [studentId])
 
-  // Keep the whole flow in view as nodes come and go.
   useEffect(() => {
     fitView({ maxZoom: 1 })
   }, [nodes.length, fitView])
@@ -259,7 +257,6 @@ function GameFlowEditor() {
     const node: FlowNode = {
       id: crypto.randomUUID(),
       type,
-      // Below everything else, shifted sideways so that lines between nodes stay apart.
       position: {
         x: 200 + ((nodes.length % 3) - 1) * 180,
         y: Math.max(...nodes.map((old) => old.position.y)) + 120,

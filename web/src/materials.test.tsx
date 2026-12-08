@@ -288,7 +288,6 @@ test('generates a model from a picture, follows it, and confirms it with a name'
     pageOf([material(1, '蘋果'), material(2, '蘋果模型', { type: 'model' })]),
   )
   await screen.findByText('蘋果')
-  // Only pictures can be turned into models.
   expect(screen.getAllByRole('button', { name: '用這張圖生成模型' })).toHaveLength(1)
   expect(screen.queryByRole('region', { name: '待確認的生成結果' })).toBeNull()
 
@@ -313,7 +312,6 @@ test('generates a model from a picture, follows it, and confirms it with a name'
     'href',
     '/api/generations/9/file',
   )
-  // The model can be looked at in the page before it is confirmed.
   fireEvent.click(pending.getByRole('button', { name: '預覽模型' }))
   expect(document.querySelector('model-viewer')).toHaveAttribute('src', '/api/generations/9/file')
   fireEvent.click(pending.getByRole('button', { name: '收起預覽' }))
@@ -321,7 +319,6 @@ test('generates a model from a picture, follows it, and confirms it with a name'
 
   routes['POST /api/generations/9/confirm'] = { status: 201, body: material(3, '蘋果模型') }
   routes['GET /api/generations'] = generationsOf()
-  // The description is offered as the name.
   expect(pending.getByLabelText('模型名稱')).toHaveValue('紅蘋果')
   fireEvent.change(pending.getByLabelText('模型名稱'), { target: { value: '蘋果模型' } })
   fireEvent.click(pending.getByRole('button', { name: '確認加入素材庫' }))
@@ -394,7 +391,6 @@ test('generates a picture from text, and one from a picture in the library', asy
     tag_id: 2,
     output: 'image',
   })
-  // The picture is the result: it is shown, named and confirmed, with nothing about models.
   expect(pending.getByAltText('生成的圖片')).toHaveAttribute('src', '/api/generations/8/image')
   expect(pending.queryByRole('button', { name: '預覽模型' })).toBeNull()
   expect(pending.queryByRole('button', { name: '用這張圖生成模型' })).toBeNull()

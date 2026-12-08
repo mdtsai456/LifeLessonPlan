@@ -26,7 +26,6 @@ export type SessionEvent =
   | { type: 'loggedIn'; teacher: Teacher }
   | { type: 'loggedOut' }
 
-/** The next state. An event that does not belong to the current state changes nothing. */
 export function step(state: Session, event: SessionEvent): Session {
   switch (event.type) {
     case 'checked':
@@ -43,7 +42,6 @@ export function step(state: Session, event: SessionEvent): Session {
   }
 }
 
-/** The teacher of a session that has one: signed in, or expired while working. */
 export function teacherOf(session: Session): Teacher | null {
   return session.status === 'signedIn' || session.status === 'expired' ? session.teacher : null
 }
@@ -93,7 +91,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={auth}>
       {children}
       {session.status === 'expired' && (
-        // Shown on top of the page, which stays mounted and keeps its unsaved state.
         <div role="dialog" aria-modal="true" aria-labelledby="relogin-title" className="overlay">
           <div className="card">
             <h2 id="relogin-title">登入已過期，請重新登入</h2>
@@ -109,7 +106,6 @@ export function LoginForm({ fixedUsername }: { fixedUsername?: string }) {
   const { login } = useAuth()
   const [username, setUsername] = useState(fixedUsername ?? '')
   const [password, setPassword] = useState('')
-  // On success the form goes away, so there is no state after `submitting` but a failure.
   const [form, setForm] = useState<
     { status: 'idle'; error: string | null } | { status: 'submitting' }
   >({ status: 'idle', error: null })

@@ -3,12 +3,10 @@
   --surface: #fff;
   --line: #dde6ef;
   --line-strong: #bccadb;
-  /* The edge of a field: dark enough to find against the page. */
   --control: #8093a8;
   --ink: #23303f;
   --muted: #5b6877;
   --strong: #14202e;
-  /* Ocean blue: the main button, the page you are on, links and the focus ring. */
   --brand: #1672c4;
   --brand-edge: #0f5596;
   --brand-soft: #e3f1fc;
@@ -21,16 +19,13 @@
   --ok-soft: #e4f6e9;
   --info: var(--brand-edge);
   --info-soft: var(--brand-soft);
-  /* Only what floats over the page casts a soft shadow; the rest stands on a solid edge. */
   --shadow: 0 6px 16px #14202e1f;
   --radius-s: 0.75rem;
-  /* How thick the solid edge under a button or a card is. */
   --edge: 3px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --fast: 0.18s;
 }
 
-/* One colour for each game, wherever the game shows up. */
 [data-game='memory_match'] {
   --game-tint: #efeafc;
   --game-edge: #cfc3f3;
@@ -80,8 +75,6 @@ body {
   background: var(--brand-line);
 }
 
-/* Page frame: a sidebar beside the page. */
-
 .app {
   display: grid;
   grid-template-columns: 13rem minmax(0, 1fr);
@@ -100,7 +93,6 @@ header {
   background: var(--surface);
 }
 
-/* The institute's logo keeps its own colours and proportions; only its height is set. */
 .logo {
   display: block;
   width: auto;
@@ -150,7 +142,6 @@ header nav a:hover {
   background: var(--soft);
 }
 
-/* The page you are on: a blue block. */
 header nav a.active {
   border-color: var(--brand-line);
   background: var(--brand-soft);
@@ -166,7 +157,6 @@ header span {
 main {
   width: 100%;
   max-width: 60rem;
-  /* Centred in the space beside the sidebar, so both edges are equal. */
   margin-inline: auto;
   padding: 2rem 2rem 4rem;
 }
@@ -211,7 +201,6 @@ main {
     white-space: nowrap;
   }
 
-  /* In one row there is room for the words only. */
   header nav a {
     padding: 0.4rem 0.5rem;
   }
@@ -220,7 +209,6 @@ main {
     display: none;
   }
 
-  /* The account name gives way first on a narrow screen. */
   header span {
     overflow: hidden;
     min-width: 0;
@@ -231,8 +219,6 @@ main {
     padding: 1rem;
   }
 }
-
-/* Text */
 
 h2 {
   margin: 0 0 1.25rem;
@@ -261,7 +247,6 @@ h3 svg {
   color: var(--brand);
 }
 
-/* A link is blue and bold, and keeps its underline so colour is not the only mark. */
 a {
   color: var(--brand-edge);
   font-weight: 700;
@@ -277,8 +262,7 @@ small {
   color: var(--muted);
 }
 
-/* A code is read out and typed, so its digits and letters must be easy to tell apart. The
-   faces are named because a Chinese page's default fixed-width face is a Ming one. */
+/* The faces are named because a Chinese page's default fixed-width face is a Ming one. */
 code {
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   color: var(--muted);
@@ -295,7 +279,6 @@ code {
   color: var(--danger);
 }
 
-/* Something went through: the message pops in once. */
 [role='status'] {
   animation: pop 0.25s var(--ease);
   margin: 0 0 0.75rem;
@@ -307,8 +290,6 @@ code {
   color: var(--ok);
 }
 
-/* A page's message stays in view while the page is scrolled, so it is seen from the form or
-   card that caused it. */
 main > [role='alert'],
 main > [role='status'] {
   position: sticky;
@@ -317,7 +298,6 @@ main > [role='status'] {
   box-shadow: var(--shadow);
 }
 
-/* Nothing here yet: says so, and what to do next. */
 .empty {
   margin: 0 0 1rem;
   padding: 2rem 1.5rem;
@@ -342,7 +322,6 @@ main > [role='status'] {
   color: var(--brand);
 }
 
-/* While loading: the words, then three rows the shape of what is coming. */
 .loading {
   color: var(--muted);
 }
@@ -366,8 +345,6 @@ main > [role='status'] {
       0 0;
   }
 }
-
-/* Controls */
 
 input,
 select,
@@ -436,8 +413,6 @@ input[type='file']:focus-visible {
   outline-offset: 2px;
 }
 
-/* A button stands on a solid edge: it rises a little under the pointer and sinks onto the
-   edge when pressed. */
 button {
   --button-edge: var(--line-strong);
   padding: 0.5rem 1rem;
@@ -478,14 +453,11 @@ button.primary {
   color: #fff;
 }
 
-/* It keeps its colour under the pointer: the pale hover of a plain button would hide the
-   white text. */
 button[type='submit']:hover:not(:disabled),
 button.primary:hover:not(:disabled) {
   background: var(--brand);
 }
 
-/* Deleting stays quiet until it is pointed at, and red means nothing else. */
 button.danger,
 button.danger:hover:not(:disabled),
 button.danger:active:not(:disabled) {
@@ -498,8 +470,6 @@ button.danger:active:not(:disabled) {
 button.danger:hover:not(:disabled) {
   background: var(--danger-soft);
 }
-
-/* Layout pieces */
 
 .row {
   display: flex;
@@ -537,7 +507,6 @@ fieldset {
 
 .panel {
   display: grid;
-  /* A long label must wrap and not push the fields past the panel's edge. */
   grid-template-columns: minmax(0, 1fr);
   gap: 0.875rem;
   margin-bottom: 1.25rem;
@@ -556,7 +525,6 @@ fieldset {
   padding: 0.75rem 1rem 1rem;
 }
 
-/* A line of help in small type stays short enough to read across. */
 p:has(> small) {
   max-width: 36em;
 }
@@ -569,8 +537,6 @@ legend {
   font-weight: 700;
 }
 
-/* A configuration's editor wears its game's colour: on the title, the form's top edge and
-   the name of each group of fields. */
 h2 .chip {
   width: 2.75rem;
   height: 2.75rem;
@@ -622,7 +588,6 @@ label.check input {
   list-style: none;
 }
 
-/* The list of categories: each one on its own line, with a rule between them. */
 details.panel .plain .row {
   min-height: 2.75rem;
   border-bottom: 1px solid var(--line);
@@ -637,13 +602,10 @@ details.panel .plain + form {
   margin-bottom: 1rem;
 }
 
-/* The search field moves to a line of its own before it gets too narrow to type in. */
 .filters > input,
 .card.wide > .row > input {
   flex-basis: 10rem;
 }
-
-/* Lists of students and configurations: one card per row. */
 
 .students {
   display: grid;
@@ -668,7 +630,6 @@ details.panel .plain + form {
   box-shadow: 0 var(--edge) 0 var(--line-strong);
 }
 
-/* On a narrow screen the name takes a line of its own and the actions wrap under it. */
 .students .row {
   flex-wrap: wrap;
 }
@@ -682,7 +643,6 @@ details.panel .plain + form {
   overflow-wrap: anywhere;
 }
 
-/* The links on a row are blue pills: where the row leads. */
 .students li a {
   padding: 0.35rem 0.8rem;
   border-radius: var(--radius-s);
@@ -696,7 +656,6 @@ details.panel .plain + form {
   background: var(--brand-line);
 }
 
-/* What a row is about: a student, or a configuration's game in the game's colour. */
 .avatar,
 .chip {
   display: grid;
@@ -726,7 +685,6 @@ details.panel .plain + form {
   font-weight: 700;
 }
 
-/* The first time a list shows, its rows come in one after another, all within 0.2s. */
 [data-arriving] > li {
   animation: arrive 0.12s var(--ease) backwards;
 }
@@ -759,9 +717,6 @@ details.panel .plain + form {
     transform: scale(0.96);
   }
 }
-
-/* Game cards: where a configuration starts. Each game keeps one colour, and the darker
-   edge under a card is what makes it read as something to press. */
 
 .games {
   display: grid;
@@ -807,8 +762,6 @@ details.panel .plain + form {
   line-height: 1.4;
 }
 
-/* Material cards */
-
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
@@ -819,7 +772,6 @@ details.panel .plain + form {
 
 .grid li {
   display: grid;
-  /* Wide enough that one button's edge does not touch the next button. */
   gap: 0.45rem;
   align-content: start;
   padding: 0.6rem;
@@ -879,7 +831,6 @@ details.panel .plain + form {
   font-weight: 700;
 }
 
-/* A picture with a clear background shows on a tint, so its outline can be seen. */
 .grid img {
   background: var(--soft);
 }
@@ -888,7 +839,6 @@ details.panel .plain + form {
   flex-wrap: wrap;
 }
 
-/* Under the cards: which page this is, between the two buttons. */
 .pages {
   justify-content: center;
   margin-top: 1.25rem;
@@ -904,8 +854,6 @@ progress {
   font-size: 0.875rem;
 }
 
-/* A place for one material: an empty tile, or the material's picture. It has no solid edge
-   of its own, also while it is pointed at or pressed. */
 .slot {
   --button-edge: transparent;
   width: 7rem;
@@ -933,8 +881,6 @@ progress {
   font-weight: 400;
 }
 
-/* Login and dialogs */
-
 .card {
   max-width: 22rem;
   margin: 15vh auto 0;
@@ -942,7 +888,6 @@ progress {
   box-shadow: var(--shadow);
 }
 
-/* A panel inside a panel leaves the spacing to the outer one. */
 .panel .panel {
   margin-bottom: 0;
 }
@@ -957,7 +902,6 @@ progress {
   font-size: 1.5rem;
 }
 
-/* Login: the name and the five games on a blue half, the form on the other. */
 .login {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1063,14 +1007,10 @@ progress {
   font-weight: 600;
 }
 
-/* Game flow */
-
 .flow-page {
   max-width: 72rem;
 }
 
-/* The canvas with the selected node's settings beside it. The side keeps its place when
-   nothing is selected, so the canvas never moves. */
 .flow-editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 20rem;
@@ -1088,7 +1028,6 @@ progress {
   overflow-y: auto;
 }
 
-/* Too narrow for two columns: the settings go back under the canvas. */
 @media (max-width: 56rem) {
   .flow-editor {
     grid-template-columns: minmax(0, 1fr);
@@ -1109,8 +1048,6 @@ progress {
   background: var(--surface);
 }
 
-/* A node stands on a solid edge like a card. Start and end are filled, a choice is blue,
-   and a game takes its game's colour once a configuration is chosen. */
 .flow-node {
   --node-edge: var(--line-strong);
   min-width: 7rem;
@@ -1146,7 +1083,6 @@ progress {
   color: var(--game-ink);
 }
 
-/* The second line of the ring is a shadow, so selecting a node does not resize it. */
 .flow-node.selected,
 .react-flow__node.selected .flow-node {
   border-color: var(--brand);
@@ -1188,7 +1124,6 @@ details.panel:not([open]) {
   display: block;
 }
 
-/* React Flow draws its own small buttons. */
 .react-flow__controls-button {
   padding: 4px;
   border: 0;
@@ -1198,7 +1133,6 @@ details.panel:not([open]) {
   background: #fff;
 }
 
-/* One result waiting for the teacher: a card of its own inside the panel. */
 .generation {
   padding: 0.75rem;
   border: 2px solid var(--line);
@@ -1241,7 +1175,6 @@ details.panel:not([open]) {
   background: #fff;
 }
 
-/* People who ask for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1266,14 +1199,12 @@ model-viewer.preview {
   border-radius: var(--radius-s);
 }
 
-/* On a narrow screen the result's form gets a line of its own instead of a thin column. */
 @media (max-width: 48rem) {
   .generation form.name {
     flex-basis: 100%;
   }
 }
 
-/* DecisionParkour questions: one row each, the correct object marked. */
 .questions li {
   padding-block: 0.5rem;
   border-bottom: 1px solid var(--line);
@@ -1302,12 +1233,10 @@ model-viewer.preview {
   font-weight: 700;
 }
 
-/* SortArena: a category's models sit on their own line under its name. */
 .models {
   flex-basis: 100%;
 }
 
-/* MarketShopping: a filled slot with its number underneath, and smaller product buttons. */
 .shelf {
   width: 7rem;
 }
@@ -1333,7 +1262,6 @@ model-viewer.preview {
   border-width: 3px;
 }
 
-/* A condition's number stays readable when its row is squeezed on a phone. */
 .questions input[type='number'] {
   min-width: 5rem;
 }

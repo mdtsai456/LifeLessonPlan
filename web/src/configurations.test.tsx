@@ -122,7 +122,6 @@ test('copies to the ticked students and reloads the list on closing', async () =
   fireEvent.click(panel.getByLabelText('全選'))
   fireEvent.click(panel.getByLabelText(/小明/))
   fireEvent.click(send())
-  // The network fails first: the retry must carry the same key.
   expect((await panel.findByRole('alert')).textContent).toBe('連線失敗，請再試一次')
   routes['POST /api/configurations/7/copy'] = {
     status: 200,
@@ -312,7 +311,6 @@ test('edits an existing configuration: reorder and remove dialogue, then save', 
     },
   })
 
-  // The next save carries the revision the server just returned.
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   await waitFor(() => expect(sent(calls, 'PUT')).toHaveLength(2))
   expect((sent(calls, 'PUT')[1].body as { revision: number }).revision).toBe(4)
@@ -381,8 +379,6 @@ test('shows an error when the configuration cannot be loaded', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe('找不到這份配置')
 })
 
-// DecisionParkour
-
 const MODELS = {
   status: 200,
   body: {
@@ -431,7 +427,6 @@ test('the list offers both games and names the game of each configuration', asyn
   expect((await screen.findByText('水果跑酷')).closest('li')).toHaveTextContent('決策跑酷')
   const card = screen.getByRole('link', { name: '新增決策跑酷配置' })
   expect(card.getAttribute('href')).toBe('/students/1/configurations/new?game=decision_parkour')
-  // Each game is a card that says what the game is, not a bare link.
   expect(card).toHaveTextContent('邊跑邊選左、中、右跑道')
   expect(screen.getAllByRole('link', { name: /^新增.+配置$/ })).toHaveLength(5)
 })
@@ -448,7 +443,6 @@ test('creates a DecisionParkour configuration from models, in the order set', as
   fireEvent.change(screen.getByLabelText(/主題/), { target: { value: '哪一個是水果？' } })
   fireEvent.change(screen.getByLabelText('前進速度'), { target: { value: '2.5' } })
 
-  // Three questions to start with, and no fewer.
   expect(screen.getAllByRole('listitem')).toHaveLength(3)
   expect((screen.getByRole('button', { name: '刪除第 1 題' }) as HTMLButtonElement).disabled).toBe(
     true,
@@ -466,7 +460,6 @@ test('creates a DecisionParkour configuration from models, in the order set', as
     await pickModel(`第 ${number} 題干擾物件 2`, `模型${models[2]}`)
   }
 
-  // Within one question a model can be used once; another question may use it again.
   fireEvent.click(screen.getByRole('button', { name: '第 1 題正確物件：素材 1' }))
   const dialog = await screen.findByRole('dialog')
   expect(
@@ -478,7 +471,6 @@ test('creates a DecisionParkour configuration from models, in the order set', as
   ).toBe(false)
   fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
 
-  // A fourth question, moved to the front, then the old second one removed.
   fireEvent.click(screen.getByRole('button', { name: '新增一題' }))
   await pickModel('第 4 題正確物件', '模型4')
   await pickModel('第 4 題干擾物件 1', '模型1')
@@ -540,8 +532,6 @@ test('edits a DecisionParkour configuration: drag a question, then save', async 
   })
 })
 
-// SortArena
-
 const arena = (extra: object = {}) => ({
   id: 9,
   student_id: 1,
@@ -584,7 +574,6 @@ test('creates a SortArena configuration: name the goals and put models in them',
       target: { value: name },
     })
 
-  // Three goals to start with, and no fewer.
   expect(
     (screen.getByRole('button', { name: '刪除第 1 個分類' }) as HTMLButtonElement).disabled,
   ).toBe(true)
@@ -593,7 +582,6 @@ test('creates a SortArena configuration: name the goals and put models in them',
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(screen.getByRole('alert').textContent).toBe('每個分類至少要有一個模型')
 
-  // A model already in any category cannot be picked again.
   fireEvent.click(screen.getByRole('button', { name: '在第 3 個分類加入模型' }))
   const dialog = await screen.findByRole('dialog')
   expect(
@@ -603,7 +591,6 @@ test('creates a SortArena configuration: name the goals and put models in them',
   fireEvent.click(within(dialog).getByRole('button', { name: '模型4' }))
   await addModel(1, '模型2')
 
-  // Put one in the wrong goal, then take it out again.
   fireEvent.click(screen.getByRole('button', { name: '從第 1 個分類移除素材 2' }))
   await addModel(1, '模型2')
 
@@ -637,7 +624,6 @@ test('three to five goals, and no more models than three per goal', async () => 
   expect(await screen.findByRole('heading', { name: '編輯分類競技場配置' })).toBeTruthy()
   const addToFirst = () =>
     screen.getByRole('button', { name: '在第 1 個分類加入模型' }) as HTMLButtonElement
-  // Nine models fill three goals.
   expect(addToFirst().disabled).toBe(true)
 
   const addGoal = screen.getByRole('button', { name: '新增球門' }) as HTMLButtonElement
@@ -677,8 +663,6 @@ test('edits a SortArena configuration and saves it', async () => {
     },
   })
 })
-
-// PairVacuum
 
 const SIX_MODELS = {
   status: 200,
@@ -724,7 +708,6 @@ test('creates a PairVacuum configuration from pair and distractor models', async
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(screen.getByRole('alert').textContent).toBe('干擾物至少要 3 個')
 
-  // A pair model cannot also be a distractor.
   fireEvent.click(screen.getByRole('button', { name: '加入干擾模型' }))
   const dialog = await screen.findByRole('dialog')
   expect(
@@ -783,8 +766,6 @@ test('edits a PairVacuum configuration: no more than nine of each', async () => 
   })
 })
 
-// MarketShopping
-
 const market = (settings: object = {}) => ({
   id: 11,
   student_id: 1,
@@ -830,7 +811,6 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   expect(alertText()).toBe('超市裡至少要放一個商品')
 
   await put('普通貨架第 1 格', '模型1')
-  // The fruit stand only offers fruit, and the same product may fill a second slot.
   fireEvent.click(screen.getByRole('button', { name: '水果陳列台第 1 格：空的' }))
   const dialog = await screen.findByRole('dialog')
   expect(within(dialog).getByText('只顯示「水果類」')).toBeTruthy()
@@ -842,7 +822,6 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   save()
   expect(alertText()).toBe('購物清單至少要有一項')
   fireEvent.click(screen.getByRole('button', { name: '把素材 2 加入購物清單' }))
-  // Two of product 1 are on display, so it can be listed twice and no more.
   const add = screen.getByRole('button', { name: '把素材 1 加入購物清單' }) as HTMLButtonElement
   fireEvent.click(add)
   fireEvent.click(add)
@@ -910,7 +889,6 @@ test('edits a MarketShopping configuration: a product taken off display leaves t
   })
   expect(await screen.findByRole('heading', { name: '編輯超市購物配置' })).toBeTruthy()
   expect((screen.getByLabelText('遊戲模式') as HTMLSelectElement).value).toBe('order_list')
-  // OrderList has no prices and no conditions to fill in.
   expect(screen.queryByText('商品價格（新臺幣）')).toBeNull()
   expect(screen.queryByRole('button', { name: '新增條件' })).toBeNull()
 

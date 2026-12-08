@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 
 export type Slot = number | null
-/** One question: the correct model first, then the two distractors. */
 export type Question = { key: number; materials: Slot[] }
 
 const MIN_QUESTIONS = 3

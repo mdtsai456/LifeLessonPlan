@@ -91,7 +91,7 @@ function ChoiceBox(props: NodeProps<FlowNode>) {
 
 const NODE_TYPES = { start: Box, game: GameBox, choice: ChoiceBox, end: Box }
 
-export function connected(edges: Edge[], connection: Connection): Edge[] {
+export function rewired(edges: Edge[], connection: Connection): Edge[] {
   const others = edges.filter(
     (edge) =>
       edge.source !== connection.source ||
@@ -99,6 +99,16 @@ export function connected(edges: Edge[], connection: Connection): Edge[] {
   )
   return addEdge(connection, others)
 }
+
+const COLUMNS = 3
+const MIDDLE_COLUMN_X = 200
+const COLUMN_GAP = 180
+const ROW_GAP = 120
+
+const positionOfNext = (nodes: FlowNode[]) => ({
+  x: MIDDLE_COLUMN_X + ((nodes.length % COLUMNS) - 1) * COLUMN_GAP,
+  y: Math.max(...nodes.map((node) => node.position.y)) + ROW_GAP,
+})
 
 const START: FlowNode = {
   id: 'start',
@@ -252,10 +262,7 @@ function GameFlowEditor() {
     const node: FlowNode = {
       id: crypto.randomUUID(),
       type,
-      position: {
-        x: 200 + ((nodes.length % 3) - 1) * 180,
-        y: Math.max(...nodes.map((old) => old.position.y)) + 120,
-      },
+      position: positionOfNext(nodes),
       data,
       selected: true,
     }
@@ -382,7 +389,7 @@ function GameFlowEditor() {
               nodeTypes={NODE_TYPES}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
-              onConnect={(connection) => setEdges((current) => connected(current, connection))}
+              onConnect={(connection) => setEdges((current) => rewired(current, connection))}
               fitView
               fitViewOptions={{ maxZoom: 1 }}
             >

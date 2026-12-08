@@ -85,7 +85,7 @@ export function MaterialsPage() {
   const [filters, setFilters] = useState(NO_FILTERS)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState<Page | null>(null)
-  const [version, setVersion] = useState(0)
+  const [reloads, setReloads] = useState(0)
   const [sending, dispatch] = useReducer(step, { status: 'idle', error: null })
   const [newTag, setNewTag] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -111,7 +111,7 @@ export function MaterialsPage() {
       (result) => setTags(result.items),
       (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
     )
-  }, [version])
+  }, [reloads])
 
   useEffect(() => {
     const query = new URLSearchParams({ page: String(filters.page) })
@@ -122,14 +122,14 @@ export function MaterialsPage() {
     api<Page>(`/api/materials?${query}`).then(setPage, (caught) =>
       dispatch({ type: 'loadFailed', error: messageOf(caught) }),
     )
-  }, [filters, version])
+  }, [filters, reloads])
 
   useEffect(() => {
     api<{ items: Generation[] }>('/api/generations').then(
       (result) => setGenerations(result.items),
       (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
     )
-  }, [version, tick])
+  }, [reloads, tick])
 
   const generating = generations.some((generation) => generation.status === 'running')
   useEffect(() => {
@@ -143,7 +143,7 @@ export function MaterialsPage() {
     dispatch({ type: start })
     try {
       await action()
-      setVersion((current) => current + 1)
+      setReloads((current) => current + 1)
       dispatch({ type: 'succeeded' })
     } catch (caught) {
       dispatch({ type: 'failed', error: messageOf(caught) })

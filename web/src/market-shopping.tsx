@@ -141,7 +141,7 @@ export function marketProblem(market: Market) {
     if (market.conditions.some((c) => c.type === 'product_quantity' && c.material === null))
       return '商品數量條件要選一個商品'
   }
-  return ''
+  return null
 }
 
 export const placed = (market: Market, slotId: string, material: number): Market => ({

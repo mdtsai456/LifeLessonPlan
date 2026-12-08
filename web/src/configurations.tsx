@@ -405,7 +405,9 @@ export function ConfigurationEditor() {
   const navigate = useNavigate()
   const configurationId = params.configurationId ? Number(params.configurationId) : null
   const [studentId, setStudentId] = useState(params.studentId ? Number(params.studentId) : null)
-  const { state, dispatch, run } = useEditor(configurationId === null ? 'editing' : 'loading')
+  const { state, loaded, loadFailed, refuse, run } = useEditor(
+    configurationId === null ? 'editing' : 'loading',
+  )
   const asked = useSearchParams()[0].get('game') ?? ''
   const [gameType, setGameType] = useState(asked in GAME_NAMES ? asked : 'memory_match')
   const parkour = gameType === 'decision_parkour'
@@ -482,14 +484,11 @@ export function ConfigurationEditor() {
 
   useEffect(() => {
     if (configurationId === null) return
-    api<Configuration>(`/api/configurations/${configurationId}`).then(
-      (configuration) => {
-        show(configuration)
-        dispatch({ type: 'loaded' })
-      },
-      (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
-    )
-  }, [configurationId, dispatch])
+    api<Configuration>(`/api/configurations/${configurationId}`).then((configuration) => {
+      show(configuration)
+      loaded()
+    }, loadFailed)
+  }, [configurationId, loaded, loadFailed])
 
   const content = () => ({
     name,
@@ -528,31 +527,28 @@ export function ConfigurationEditor() {
       body: { ...content(), revision: withRevision },
     })
     setRevision(saved.revision)
-    return '已儲存'
+    return { notice: '已儲存' }
   }
 
-  const refuse = (error: string) => dispatch({ type: 'refused', error })
+  function problem() {
+    if (shopping) return marketProblem(market)
+    if (vacuum) return vacuumProblem(vacuumPairs, vacuumDistractors)
+    if (arena)
+      return categories.some((category) => category.materials.length === 0)
+        ? '每個分類至少要有一個模型'
+        : null
+    if (parkour)
+      return questions.some((question) => question.materials.includes(null))
+        ? '每一題的三個模型都要選好才能儲存'
+        : null
+    return [...pairs, ...distractors].includes(null) ? '六張圖片都要選好才能儲存' : null
+  }
 
   function save(event: FormEvent) {
     event.preventDefault()
-    if (shopping && marketProblem(market)) {
-      refuse(marketProblem(market))
-      return
-    }
-    if (vacuum && vacuumProblem(vacuumPairs, vacuumDistractors)) {
-      refuse(vacuumProblem(vacuumPairs, vacuumDistractors))
-      return
-    }
-    if (arena && categories.some((category) => category.materials.length === 0)) {
-      refuse('每個分類至少要有一個模型')
-      return
-    }
-    if (parkour && questions.some((question) => question.materials.includes(null))) {
-      refuse('每一題的三個模型都要選好才能儲存')
-      return
-    }
-    if (!parkour && !arena && !vacuum && !shopping && [...pairs, ...distractors].includes(null)) {
-      refuse('六張圖片都要選好才能儲存')
+    const error = problem()
+    if (error) {
+      refuse({ error })
       return
     }
     run(async () => {

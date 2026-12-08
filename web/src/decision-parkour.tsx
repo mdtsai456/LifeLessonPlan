@@ -1,17 +1,27 @@
 import { useRef } from 'react'
 
 export type Slot = number | null
-export type Question = { key: number; materials: Slot[] }
+export type Question = { key: number; correct: Slot; distractors: Slot[] }
 
 const MIN_QUESTIONS = 3
 const MAX_QUESTIONS = 9
 const SLOT_NAMES = ['正確物件', '干擾物件 1', '干擾物件 2']
 
 let nextKey = 0
-export const newQuestion = (materials: Slot[] = [null, null, null]): Question => ({
-  key: nextKey++,
-  materials,
-})
+export const newQuestion = (
+  correct: Slot = null,
+  distractors: Slot[] = [null, null],
+): Question => ({ key: nextKey++, correct, distractors })
+
+export const materialsOf = (question: Question) => [question.correct, ...question.distractors]
+
+export const withMaterial = (question: Question, slot: number, id: number): Question =>
+  slot === 0
+    ? { ...question, correct: id }
+    : {
+        ...question,
+        distractors: question.distractors.map((old, at) => (at === slot - 1 ? id : old)),
+      }
 
 export function ParkourFields(props: {
   theme: string
@@ -76,7 +86,7 @@ export function ParkourFields(props: {
               }}
             >
               <strong>第 {index + 1} 題</strong>
-              {question.materials.map((id, slot) => (
+              {materialsOf(question).map((id, slot) => (
                 <button
                   key={slot}
                   type="button"

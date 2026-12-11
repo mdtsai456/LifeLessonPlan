@@ -831,7 +831,7 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   expect(add.disabled).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: '從購物清單移除第 3 項（素材 1）' }))
 
-  fireEvent.change(screen.getByLabelText('遊戲模式'), { target: { value: 'order_list_budget' } })
+  fireEvent.click(screen.getByLabelText('清單加條件：先買完清單，再滿足條件'))
   fireEvent.change(screen.getByLabelText('素材 1 的價格'), { target: { value: '35' } })
   fireEvent.change(screen.getByLabelText('素材 2 的價格'), { target: { value: '20' } })
   save()
@@ -899,7 +899,9 @@ test('edits a MarketShopping configuration: a product taken off display leaves t
     'GET /api/configurations/11': { status: 200, body: market() },
   })
   expect(await screen.findByRole('heading', { name: '編輯超市購物配置' })).toBeTruthy()
-  expect((screen.getByLabelText('遊戲模式') as HTMLSelectElement).value).toBe('order_list')
+  expect((screen.getByLabelText('照清單買：依序買完購物清單') as HTMLInputElement).checked).toBe(
+    true,
+  )
   expect(screen.queryByText('商品價格（新臺幣）')).toBeNull()
   expect(screen.queryByRole('button', { name: '新增條件' })).toBeNull()
 

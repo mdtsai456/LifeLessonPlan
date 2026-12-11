@@ -353,7 +353,7 @@ button {
   font: inherit;
 }
 
-input:not([type='checkbox'], [type='file']),
+input:not([type='checkbox'], [type='radio'], [type='file']),
 select,
 textarea {
   padding: 0.5rem 0.75rem;
@@ -366,13 +366,13 @@ textarea {
     box-shadow var(--fast) var(--ease);
 }
 
-input:not([type='checkbox'], [type='file']):hover,
+input:not([type='checkbox'], [type='radio'], [type='file']):hover,
 select:hover,
 textarea:hover {
   border-color: var(--muted);
 }
 
-input:not([type='checkbox'], [type='file']):focus-visible,
+input:not([type='checkbox'], [type='radio'], [type='file']):focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   border-color: var(--brand);
@@ -408,6 +408,7 @@ button:focus-visible,
 a:focus-visible,
 summary:focus-visible,
 input[type='checkbox']:focus-visible,
+input[type='radio']:focus-visible,
 input[type='file']:focus-visible {
   outline: 3px solid var(--brand);
   outline-offset: 2px;
@@ -522,6 +523,7 @@ fieldset {
 
 fieldset {
   margin: 0;
+  border-radius: var(--radius-s);
   padding: 0.75rem 1rem 1rem;
 }
 
@@ -602,6 +604,17 @@ details.panel .plain + form {
   margin-bottom: 1rem;
 }
 
+.filters button[type='submit'] {
+  --button-edge: var(--line-strong);
+  border-color: var(--button-edge);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.filters button[type='submit']:hover:not(:disabled) {
+  background: var(--soft);
+}
+
 .filters > input,
 .card.wide > .row > input {
   flex-basis: 10rem;
@@ -620,14 +633,6 @@ details.panel .plain + form {
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 0 var(--edge) 0 var(--line);
-  transition:
-    border-color var(--fast) var(--ease),
-    box-shadow var(--fast) var(--ease);
-}
-
-.students li:hover {
-  border-color: var(--line-strong);
-  box-shadow: 0 var(--edge) 0 var(--line-strong);
 }
 
 .students .row {
@@ -779,14 +784,6 @@ details.panel .plain + form {
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 0 var(--edge) 0 var(--line);
-  transition:
-    border-color var(--fast) var(--ease),
-    box-shadow var(--fast) var(--ease);
-}
-
-.grid li:hover {
-  border-color: var(--line-strong);
-  box-shadow: 0 var(--edge) 0 var(--line-strong);
 }
 
 .grid img,
@@ -795,7 +792,7 @@ details.panel .plain + form {
   width: 100%;
   aspect-ratio: 1;
   object-fit: contain;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-s);
 }
 
 .slot img,
@@ -815,7 +812,7 @@ details.panel .plain + form {
 
 .grid li > button {
   padding: 0.3rem 0.5rem;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .badge {
@@ -824,7 +821,7 @@ details.panel .plain + form {
   gap: 0.25rem;
   justify-self: start;
   padding: 0.05rem 0.5rem;
-  border-radius: 1rem;
+  border-radius: var(--radius);
   background: var(--info-soft);
   color: var(--info);
   font-size: 0.75rem;
@@ -1170,7 +1167,7 @@ details.panel:not([open]) {
 .generation img {
   width: 4rem;
   height: 4rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-s);
   object-fit: contain;
   background: #fff;
 }
@@ -1226,7 +1223,7 @@ model-viewer.preview {
   top: 0.25rem;
   left: 0.25rem;
   padding: 0 0.4rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-s);
   background: var(--ok-soft);
   color: var(--ok);
   font-size: 0.75rem;

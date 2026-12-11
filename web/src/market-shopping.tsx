@@ -14,9 +14,9 @@ export const MAX_CONDITIONS = 10
 export const MAX_VALUE = 100000
 
 const MODES = {
-  order_list: 'OrderList：依序買完購物清單',
-  budget: 'BudgetMode：自由購買，結帳時滿足條件',
-  order_list_budget: 'OrderList + BudgetMode：先買清單，再滿足條件',
+  order_list: '照清單買：依序買完購物清單',
+  budget: '自由購買：結帳時滿足條件',
+  order_list_budget: '清單加條件：先買完清單，再滿足條件',
 }
 const TYPES = {
   product_quantity: '某個商品的數量',
@@ -191,19 +191,20 @@ export function MarketFields(props: {
 
   return (
     <>
-      <label>
-        遊戲模式
-        <select
-          value={market.mode}
-          onChange={(event) => onChange({ ...market, mode: event.target.value as Mode })}
-        >
-          {Object.entries(MODES).map(([mode, label]) => (
-            <option key={mode} value={mode}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <fieldset>
+        <legend>遊戲模式</legend>
+        {Object.entries(MODES).map(([mode, label]) => (
+          <label key={mode} className="check">
+            <input
+              type="radio"
+              name="mode"
+              checked={market.mode === mode}
+              onChange={() => onChange({ ...market, mode: mode as Mode })}
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
 
       {AREAS.map((area) => (
         <fieldset key={area.id}>

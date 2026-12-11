@@ -24,6 +24,10 @@
   --edge: 3px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --fast: 0.18s;
+  --on-color: #fff;
+  --placeholder: #6b7887;
+  --overlay: #14202e80;
+  --shine: #fff9;
 }
 
 [data-game='memory_match'] {
@@ -332,8 +336,8 @@ main > [role='status'] {
   margin-top: 0.75rem;
   border-radius: var(--radius);
   background:
-    linear-gradient(100deg, #fff0 30%, #fff9 50%, #fff0 70%) 0 0 / 200% 100%,
-    repeating-linear-gradient(var(--soft) 0 3rem, #0000 3rem 3.75rem);
+    linear-gradient(100deg, transparent 30%, var(--shine) 50%, transparent 70%) 0 0 / 200% 100%,
+    repeating-linear-gradient(var(--soft) 0 3rem, transparent 3rem 3.75rem);
   content: '';
   animation: shimmer 1.4s linear infinite;
 }
@@ -359,7 +363,7 @@ textarea {
   padding: 0.5rem 0.75rem;
   border: 2px solid var(--control);
   border-radius: var(--radius-s);
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   transition:
     border-color var(--fast) var(--ease),
@@ -381,7 +385,7 @@ textarea:focus-visible {
 }
 
 ::placeholder {
-  color: #6b7887;
+  color: var(--placeholder);
 }
 
 input[type='file'] {
@@ -451,7 +455,7 @@ button.primary {
   --button-edge: var(--brand-edge);
   border-color: var(--brand);
   background: var(--brand);
-  color: #fff;
+  color: var(--on-color);
 }
 
 button[type='submit']:hover:not(:disabled),
@@ -577,6 +581,10 @@ label.check {
   font-weight: 400;
 }
 
+fieldset > label.check + label.check {
+  margin-top: 0.25rem;
+}
+
 label.check input {
   flex: none;
   width: 1.25rem;
@@ -596,6 +604,11 @@ details.panel .plain .row {
 }
 
 /* The panel's gap does not reach inside an open <details>. */
+details.panel > .row,
+details.panel > .row + button {
+  margin-top: 0.5rem;
+}
+
 details.panel .plain + form {
   margin-top: 0.875rem;
 }
@@ -797,7 +810,7 @@ details.panel .plain + form {
 
 .slot img,
 .pick img {
-  background: #fff;
+  background: var(--surface);
 }
 
 .grid strong {
@@ -894,6 +907,10 @@ progress {
   margin-top: 5vh;
 }
 
+.card.wide > .row:first-child {
+  margin-bottom: 1rem;
+}
+
 .card h1 {
   margin: 0 0 1rem;
   font-size: 1.5rem;
@@ -917,7 +934,7 @@ progress {
 
 .login-brand h1 {
   margin: 0;
-  color: #fff;
+  color: var(--on-color);
   font-size: 3rem;
   font-weight: 800;
   line-height: 1.2;
@@ -990,7 +1007,7 @@ progress {
   inset: 0;
   z-index: 10;
   overflow: auto;
-  background: #14202e80;
+  background: var(--overlay);
 }
 
 .login-form {
@@ -1051,7 +1068,7 @@ progress {
   padding: 0.5rem 0.75rem;
   border: 2px solid var(--node-edge);
   border-radius: var(--radius-s);
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 var(--edge) 0 var(--node-edge);
   text-align: center;
 }
@@ -1059,13 +1076,13 @@ progress {
 .flow-node.start {
   --node-edge: var(--brand-edge);
   background: var(--brand);
-  color: #fff;
+  color: var(--on-color);
 }
 
 .flow-node.end {
   --node-edge: var(--strong);
   background: var(--ink);
-  color: #fff;
+  color: var(--on-color);
 }
 
 .flow-node.choice {
@@ -1127,7 +1144,7 @@ details.panel:not([open]) {
   border-bottom: 1px solid var(--line);
   --button-edge: transparent;
   border-radius: 0;
-  background: #fff;
+  background: var(--surface);
 }
 
 .generation {
@@ -1169,7 +1186,7 @@ details.panel:not([open]) {
   height: 4rem;
   border-radius: var(--radius-s);
   object-fit: contain;
-  background: #fff;
+  background: var(--surface);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1205,6 +1222,10 @@ model-viewer.preview {
 .questions li {
   padding-block: 0.5rem;
   border-bottom: 1px solid var(--line);
+}
+
+.questions + button {
+  margin-top: 0.75rem;
 }
 
 .questions li[draggable] {

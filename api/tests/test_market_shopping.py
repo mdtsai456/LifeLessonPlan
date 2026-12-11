@@ -232,8 +232,8 @@ def test_what_each_mode_must_and_must_not_have(
     teacher: TestClient, student: int, goods: dict[str, int]
 ) -> None:
     a_condition = [condition("total_quantity", "gte", 1)]
-    list_message = "購物清單在有清單的模式至少一項，在 BudgetMode 必須是空的"
-    condition_message = "條件在有預算的模式至少一個，在 OrderList 模式必須是空的"
+    list_message = "購物清單在有清單的模式至少一項，在「自由購買」必須是空的"
+    condition_message = "條件在有預算的模式至少一個，在「照清單買」必須是空的"
     price_message = "有預算的模式中，每個商品都要設定價格"
     mixed = budget(goods, mode="order_list_budget", order_list=[goods["apple"]])
 

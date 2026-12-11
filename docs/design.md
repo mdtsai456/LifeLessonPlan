@@ -21,6 +21,10 @@
 | `--danger`、`--danger-soft` | 只用於刪除與錯誤 |
 | `--ok`、`--ok-soft` | 只用於成功 |
 | `--info`、`--info-soft` | 提示與標籤，就是主色的淺藍 |
+| `--on-color` | 放在主色或深色底上的白字 |
+| `--placeholder` | 輸入框裡的提示文字 |
+| `--overlay` | 對話框後面蓋住頁面的半透明底 |
+| `--shine` | 載入中骨架掃過的亮光 |
 
 五個遊戲各有一個代表色。在元素上加 `data-game="<game_type>"`，就能用 `--game-tint`（底色）、`--game-edge`（邊）、`--game-ink`（文字與圖示）：
 

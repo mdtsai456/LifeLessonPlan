@@ -13,6 +13,7 @@ import os
 import sqlite3
 import tempfile
 from collections.abc import Callable, Sequence
+from contextlib import closing
 from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -60,6 +61,7 @@ def clean_up(engine: Engine, storage: Storage) -> dict[str, int]:
     with Session(engine) as session:
         referenced = set(session.scalars(select(db.Material.object_key)))
         referenced.update(session.scalars(select(db.Material.thumbnail_key)))
+    referenced.update(set_aside_files(Path(str(engine.url.database))))
     orphans = [key for key in candidates if key not in referenced]
     for key in orphans:
         storage.delete(key)
@@ -69,6 +71,23 @@ def clean_up(engine: Engine, storage: Storage) -> dict[str, int]:
         "orphan_files": len(orphans),
         "generations": discard_old(engine, storage),
     }
+
+
+def set_aside_files(database: Path) -> set[str]:
+    """The files of the database a restore set aside, which undoing the restore needs back."""
+    kept = database.with_name(f"{database.name}.before-restore")
+    if not kept.exists():
+        return set()
+    with closing(sqlite3.connect(kept)) as connection:
+        rows = connection.execute("SELECT object_key, thumbnail_key FROM materials")
+        return {key for row in rows for key in row}
+
+
+def restored_on(database: Path) -> date | None:
+    """The Taipei day of the latest restore, from the marker files it leaves."""
+    markers = database.parent.glob(f"{database.name}.restored-*")
+    times = [marker.stat().st_mtime for marker in markers]
+    return datetime.fromtimestamp(max(times), TAIPEI).date() if times else None
 
 
 def snapshot_key(day: date) -> str:
@@ -169,9 +188,12 @@ def database_path() -> Path:
 
 async def loop(engine: Engine, storage: Storage, backup: Storage | None) -> None:
     """Wakes every minute. Cleanup runs at start-up and then on its interval; the backup runs
-    once on each Taipei calendar day, at the configured hour or as soon after it as possible."""
+    once on each Taipei calendar day, at the configured hour or as soon after it as possible.
+
+    Not on the day of a restore: that day's snapshot holds the data from before the restore,
+    and backing up again would put the older restored data in its place."""
     next_cleanup = db.now()
-    backed_up: date | None = None
+    backed_up = restored_on(database_path())
     while True:
         now = db.now()
         if now >= next_cleanup:

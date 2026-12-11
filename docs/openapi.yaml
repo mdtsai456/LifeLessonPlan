@@ -911,8 +911,8 @@ components:
         | `student_limit_reached` | 409 | 會超過每位老師的學生人數上限 |
         | `student_code_exhausted` | 409 | 這位老師的流水號已發到上限 |
         | `tag_name_taken` | 409 | 已有同名的 Tag |
-        | `tag_not_empty` | 409 | Tag 底下還有素材 |
-        | `material_in_use` | 409 | 素材仍被配置引用 |
+        | `tag_not_empty` | 409 | Tag 底下還有素材，或還有生成結果要放進這個 Tag |
+        | `material_in_use` | 409 | 素材仍被配置或生成結果引用 |
         | `configuration_in_use` | 409 | 配置仍被 Game Flow 引用 |
         | `student_not_found` | 404 | Unity API：沒有這個 Student Code |
         | `game_flow_not_found` | 404 | 學生還沒有 Game Flow |

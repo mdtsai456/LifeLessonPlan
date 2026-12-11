@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import sqlite3
 import struct
 from collections.abc import Iterator
 from typing import Any
@@ -10,13 +11,15 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 from PIL import Image
-from sqlalchemy import Engine
+from sqlalchemy import Engine, delete
+from sqlalchemy.orm import Session
 
-from app import generations, glb
+from app import db, generations, glb
 from app.fal import IMAGE_KEY, MODEL_KEY, GenerationFailed, Submitted, image_url, model_url
 from app.storage import FolderStorage
 from tests.conftest import API, Clock, one_event_loop
 from tests.test_materials import png, stored_files, upload
+from tests.test_tags import add_tag
 
 
 def glb_file(triangles: int = 100, texture: int = 64, padding: int = 0) -> bytes:
@@ -198,6 +201,8 @@ def test_a_model_is_generated_previewed_and_confirmed_into_the_library(
     assert (material["is_private"], material["content_type"]) == (True, "model/gltf-binary")
     assert material["size_bytes"] == len(data)
     assert pending(teacher) == []
+    # A resend finds nothing left to confirm.
+    assert teacher.post(f"{path}/confirm", json={"name": "蘋果模型"}).status_code == 404
     assert teacher.get(f"/api/materials/{material['id']}/file").content == data
     thumbnail = teacher.get(f"/api/materials/{material['id']}/thumbnail")
     assert thumbnail.headers["content-type"] == "image/jpeg"
@@ -211,6 +216,79 @@ def test_a_model_is_generated_previewed_and_confirmed_into_the_library(
         "thumbnails",
     ]
     assert teacher.get("/api/materials?type=model").json()["total"] == 1
+
+
+def writes_are_free(engine: Engine) -> bool:
+    """Whether another writer could start right now, instead of waiting for the lock."""
+    writer = sqlite3.connect(str(engine.url.database), timeout=0, isolation_level=None)
+    try:
+        writer.execute("BEGIN IMMEDIATE")
+        writer.execute("ROLLBACK")
+        return True
+    except sqlite3.OperationalError:
+        return False
+    finally:
+        writer.close()
+
+
+def test_confirming_copies_the_files_while_others_can_still_write(
+    teacher: TestClient,
+    picture: int,
+    engine: Engine,
+    storage: FolderStorage,
+    generator: FakeGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Storage can be slow, and a save that waits for the write lock gives up after 5 seconds."""
+    model = start(teacher, picture).json()["id"]
+    generator.finish(glb_file())
+    poll(engine, storage, generator)
+    image = start_picture(teacher, None).json()["id"]
+    generator.finish(png())
+    poll(engine, storage, generator)
+    free = []
+    put = storage.put
+
+    def watched(key: str, data: bytes, content_type: str) -> None:
+        free.append(writes_are_free(engine))
+        put(key, data, content_type)
+
+    monkeypatch.setattr(storage, "put", watched)
+    for generation in (model, image):
+        response = teacher.post(f"/api/generations/{generation}/confirm", json={"name": "成品"})
+        assert response.status_code == 201
+    assert free == [True] * 4
+
+
+def test_a_generation_gone_while_its_files_are_copied_is_not_confirmed(
+    teacher: TestClient,
+    picture: int,
+    engine: Engine,
+    storage: FolderStorage,
+    generator: FakeGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    generation = start(teacher, picture).json()["id"]
+    generator.finish(glb_file())
+    poll(engine, storage, generator)
+    put = storage.put
+
+    def cancelled_meanwhile(key: str, data: bytes, content_type: str) -> None:
+        put(key, data, content_type)
+        with Session(engine) as session:
+            session.execute(delete(db.Generation).where(db.Generation.id == generation))
+            session.commit()
+
+    monkeypatch.setattr(storage, "put", cancelled_meanwhile)
+    response = teacher.post(f"/api/generations/{generation}/confirm", json={"name": "蘋果"})
+    assert response.status_code == 404
+    assert teacher.get("/api/materials?type=model").json()["total"] == 0
+    # The picture, and the generated file the test left behind; none of the copies.
+    assert sorted(path.parent.name for path in stored_files(storage)) == [
+        "generated",
+        "materials",
+        "thumbnails",
+    ]
 
 
 def test_resending_the_request_asks_the_provider_once(
@@ -358,6 +436,22 @@ def test_cancelling_removes_the_result_and_its_file(
     assert teacher.delete(f"/api/generations/{ready}").status_code == 204
     assert len(stored_files(storage)) == 2
     assert teacher.delete(f"/api/generations/{ready}").status_code == 404
+
+
+def test_the_picture_and_tag_of_a_generation_cannot_be_deleted_until_it_is_gone(
+    teacher: TestClient, picture: int
+) -> None:
+    tag = add_tag(teacher, "生成用").json()["id"]
+    generation = start(teacher, picture, tag_id=tag).json()["id"]
+
+    refused = teacher.delete(f"/api/materials/{picture}")
+    assert (refused.status_code, refused.json()["code"]) == (409, "material_in_use")
+    refused = teacher.delete(f"/api/tags/{tag}")
+    assert (refused.status_code, refused.json()["code"]) == (409, "tag_not_empty")
+
+    assert teacher.delete(f"/api/generations/{generation}").status_code == 204
+    assert teacher.delete(f"/api/materials/{picture}").status_code == 204
+    assert teacher.delete(f"/api/tags/{tag}").status_code == 204
 
 
 def test_unconfirmed_results_are_discarded_after_a_day(

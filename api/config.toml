@@ -40,6 +40,7 @@ max_distractors = 9
 
 [images]
 max_upload_bytes = 10485760   # 10 MB
+max_pixels = 60000000         # 長 × 寬，超過就拒收：檔案再小，解碼也要每個像素的記憶體
 max_long_edge = 2048          # 像素，超過時縮小
 thumbnail_size = 256          # 像素
 jpeg_quality = 90             # 暫定

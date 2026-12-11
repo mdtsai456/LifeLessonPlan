@@ -290,95 +290,77 @@ def generation_file(
 
 @router.post("/{generation_id}/confirm", status_code=201)
 def confirm_generation(
-    generation_id: int, body: Confirmation, request: Request, teacher: Teacher, session: WriteDb
+    generation_id: int, body: Confirmation, request: Request, teacher: Teacher
 ) -> dict[str, Any]:
-    generation = own_generation(session, teacher, generation_id)
-    if generation.status != "ready":
-        raise ApiError(409, "generation_not_ready", "這個生成結果還不能使用")
+    engine: Engine = request.app.state.engine
     storage: Storage = request.app.state.storage
+    with Session(engine) as session:
+        generation = own_generation(session, teacher, generation_id)
+        if generation.status != "ready":
+            raise ApiError(409, "generation_not_ready", "這個生成結果還不能使用")
+        library_picture = (
+            None
+            if generation.source_material_id is None
+            else session.get_one(db.Material, generation.source_material_id).thumbnail_key
+        )
+
+    stem = uuid.uuid4().hex
+    made: dict[str, Any]
     if generation.output == "image":
-        return confirm_picture(generation, body, storage, teacher, session)
-    # The picture the model was made from stands in for a rendering of the model.
-    if generation.source_material_id is None:
-        thumbnail = process(storage.get(generation.image_key)).thumbnail
-        picture = generation.image_key
+        # The generated picture becomes an image material, as an uploaded one would.
+        image = process(storage.get(generation.image_key))
+        made = {
+            "type": "image",
+            "object_key": f"materials/{stem}.{image.extension}",
+            "thumbnail_key": f"thumbnails/{stem}.{image.extension}",
+            "content_type": image.content_type,
+            "size_bytes": len(image.data),
+        }
+        files = [(image.data, image.content_type), (image.thumbnail, image.content_type)]
     else:
-        picture = session.get_one(db.Material, generation.source_material_id).thumbnail_key
-        thumbnail = storage.get(picture)
+        # The picture the model was made from stands in for a rendering of the model.
+        if library_picture is None:
+            picture = generation.image_key
+            thumbnail = process(storage.get(picture)).thumbnail
+        else:
+            picture = library_picture
+            thumbnail = storage.get(picture)
+        made = {
+            "type": "model",
+            "object_key": f"materials/{stem}.glb",
+            "thumbnail_key": f"thumbnails/{stem}.{picture.rsplit('.', 1)[1]}",
+            "content_type": GLB,
+            "size_bytes": generation.size_bytes,
+        }
+        files = [(storage.get(generation.object_key), GLB), (thumbnail, picture_type(picture))]
 
-    # Files first, as with uploads: a material row never points at a missing file.
-    stem = uuid.uuid4().hex
-    object_key = f"materials/{stem}.glb"
-    thumbnail_key = f"thumbnails/{stem}.{picture.rsplit('.', 1)[1]}"
+    # Files first and outside any transaction, as with uploads: a material row never points at
+    # a missing file, and nobody else's save waits for storage.
+    keys = (made["object_key"], made["thumbnail_key"])
     try:
-        storage.put(object_key, storage.get(generation.object_key), GLB)
-        storage.put(thumbnail_key, thumbnail, picture_type(picture))
-        now = db.now()
-        material = db.Material(
-            tag_id=generation.tag_id,
-            type="model",
-            name=body.name,
-            is_private=body.is_private,
-            created_by=teacher.id,
-            object_key=object_key,
-            thumbnail_key=thumbnail_key,
-            content_type=GLB,
-            size_bytes=generation.size_bytes,
-            created_at=now,
-            updated_at=now,
-        )
-        session.add(material)
-        temporary = (generation.object_key, generation.image_key)
-        session.delete(generation)
-        session.flush()
-        result = material_json(material, teacher.username)
-        session.commit()
+        for key, (data, content_type) in zip(keys, files, strict=True):
+            storage.put(key, data, content_type)
+        with db.write_session(engine) as session:
+            # A 404 here when it was confirmed, cancelled or discarded in the meantime.
+            session.delete(own_generation(session, teacher, generation_id))
+            now = db.now()
+            material = db.Material(
+                tag_id=generation.tag_id,
+                name=body.name,
+                is_private=body.is_private,
+                created_by=teacher.id,
+                created_at=now,
+                updated_at=now,
+                **made,
+            )
+            session.add(material)
+            session.flush()
+            result = material_json(material, teacher.username)
+            session.commit()
     except BaseException:
-        delete_files(storage, object_key, thumbnail_key)
+        delete_files(storage, *keys)
         raise
-    delete_files(storage, *filter(None, temporary))
-    return result
-
-
-def confirm_picture(
-    generation: db.Generation,
-    body: Confirmation,
-    storage: Storage,
-    teacher: db.Teacher,
-    session: Session,
-) -> dict[str, Any]:
-    """The generated picture becomes an image material, as an uploaded one would."""
-    image = process(storage.get(generation.image_key))
-    stem = uuid.uuid4().hex
-    object_key = f"materials/{stem}.{image.extension}"
-    thumbnail_key = f"thumbnails/{stem}.{image.extension}"
-    try:
-        storage.put(object_key, image.data, image.content_type)
-        storage.put(thumbnail_key, image.thumbnail, image.content_type)
-        now = db.now()
-        material = db.Material(
-            tag_id=generation.tag_id,
-            type="image",
-            name=body.name,
-            is_private=body.is_private,
-            created_by=teacher.id,
-            object_key=object_key,
-            thumbnail_key=thumbnail_key,
-            content_type=image.content_type,
-            size_bytes=len(image.data),
-            created_at=now,
-            updated_at=now,
-        )
-        session.add(material)
-        temporary = generation.image_key
-        session.delete(generation)
-        session.flush()
-        result = material_json(material, teacher.username)
-        session.commit()
-    except BaseException:
-        delete_files(storage, object_key, thumbnail_key)
-        raise
-    delete_files(storage, temporary)
+    delete_files(storage, *filter(None, (generation.object_key, generation.image_key)))
     return result
 
 

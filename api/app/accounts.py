@@ -82,11 +82,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.command == "seed":
             print(f"已建立 {seed_teachers(session)} 個帳號", file=sys.stderr)
             return
-        if args.mode == "random" and not args.out:
+        if args.mode == "same":
+            created = create_teachers(session, same_as_username=True)
+        elif not args.out:
             parser.error("--mode random 需要 --out")
-        created = create_teachers(session, same_as_username=args.mode == "same")
-        if args.mode == "random":
+        else:
+            # Opened before any account exists, so no password is made that cannot be written.
             with open(args.out, "x", newline="", encoding="utf-8") as file:
+                created = create_teachers(session, same_as_username=False)
                 writer = csv.writer(file)
                 writer.writerow(["username", "password"])
                 writer.writerows(created)

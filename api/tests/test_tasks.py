@@ -4,12 +4,14 @@ import logging
 import os
 import sqlite3
 import sys
+import time
+from contextlib import closing
 from datetime import UTC, date, timedelta
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, delete, func, select
 from sqlalchemy.orm import Session
 
 from app import db, tasks
@@ -104,6 +106,28 @@ def test_cleanup_deletes_unreferenced_files_only_after_the_grace_period(
     clock.advance(minutes=2)
     assert clean_up(engine, storage)["orphan_files"] == 2
     assert stored_files(storage) == material_files | {"other/keep.txt"}
+
+
+def test_cleanup_keeps_the_files_of_the_database_a_restore_set_aside(
+    engine: Engine, teacher: TestClient, storage: FolderStorage, clock: Clock
+) -> None:
+    """Undoing a restore puts that database back, and it needs its files to still be there."""
+    upload(teacher, png())
+    material_files = stored_files(storage)
+    for key in material_files:
+        age(storage, key, clock, days=1)
+    kept = database().with_name("test.db.before-restore")
+    with closing(sqlite3.connect(database())) as source, closing(sqlite3.connect(kept)) as target:
+        source.backup(target)
+    with Session(engine) as session:  # the restored snapshot is older than the upload
+        session.execute(delete(db.Material))
+        session.commit()
+
+    assert clean_up(engine, storage)["orphan_files"] == 0
+    assert stored_files(storage) == material_files
+
+    kept.unlink()  # the restore is not going to be undone
+    assert clean_up(engine, storage)["orphan_files"] == 2
 
 
 # Backup and restore
@@ -290,6 +314,40 @@ def test_the_loop_cleans_up_at_start_and_backs_up_once_a_day(
         asyncio.run(tasks.loop(engine, storage, backup))
 
     assert ran == ["cleanup", "backup"]  # three ticks, each task once
+
+
+def test_the_loop_does_not_back_up_again_on_the_day_of_a_restore(
+    engine: Engine,
+    storage: FolderStorage,
+    backup: FolderStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """That day's snapshot holds what was there before; another backup would put older data in
+    its place."""
+    ran: list[str] = []
+
+    def record(name: str, task: object) -> bool:
+        ran.append(name)
+        return True
+
+    async def sleep(_: float) -> None:
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(tasks, "run", record)
+    monkeypatch.setitem(tasks.TASKS, "backup_hour_taipei", 0)
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    marker = database().with_name(f"test.db.restored-{TODAY.isoformat()}")
+    marker.touch()
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(tasks.loop(engine, storage, backup))
+    assert ran == ["cleanup"]
+
+    yesterday = time.time() - 24 * 60 * 60
+    os.utime(marker, (yesterday, yesterday))
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(tasks.loop(engine, storage, backup))
+    assert ran == ["cleanup", "cleanup", "backup"]
 
 
 def test_the_loop_skips_the_backup_without_a_backup_bucket(

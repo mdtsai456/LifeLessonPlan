@@ -898,6 +898,10 @@ progress {
   margin-top: 5vh;
 }
 
+.card.wide > .row:first-child {
+  margin-bottom: 1rem;
+}
+
 .card h1 {
   margin: 0 0 1rem;
   font-size: 1.5rem;

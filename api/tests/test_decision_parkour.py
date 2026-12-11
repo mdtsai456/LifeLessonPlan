@@ -13,8 +13,7 @@ from sqlalchemy.orm import Session
 from app import db
 from tests.test_configurations import images, key, save
 from tests.test_contracts import validator
-from tests.test_students import add as add_student
-from tests.test_unity import CODE, KEY, configuration
+from tests.test_unity import CODE, configuration
 
 
 def models(engine: Engine, count: int = 4, **options: Any) -> list[int]:
@@ -69,15 +68,7 @@ def create(client: TestClient, student_id: int, ids: list[int], **settings: Any)
     return response
 
 
-@pytest.fixture(autouse=True)
-def unity_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("UNITY_API_KEY", KEY)
-
-
-@pytest.fixture
-def student(teacher: TestClient) -> int:
-    student_id: int = add_student(teacher).json()["id"]
-    return student_id
+pytestmark = pytest.mark.usefixtures("unity_key")
 
 
 @pytest.fixture

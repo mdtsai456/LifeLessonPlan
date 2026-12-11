@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from app import unity
+from tests.conftest import UNITY_KEY as KEY
 from tests.conftest import Clock
 from tests.test_configurations import create, images
 from tests.test_contracts import DOCS, validator
@@ -16,7 +17,6 @@ from tests.test_game_flows import put, tree
 from tests.test_materials import png, upload
 from tests.test_students import add as add_student
 
-KEY = "test-unity-key"
 HEADERS = {"X-Unity-Key": KEY, "X-Probe": "02750963"}
 CODE = "Teacher001Student001"
 ERROR_CODES = yaml.safe_load((DOCS / "openapi.yaml").read_text(encoding="utf-8"))["components"][
@@ -24,9 +24,7 @@ ERROR_CODES = yaml.safe_load((DOCS / "openapi.yaml").read_text(encoding="utf-8")
 ]["ErrorCode"]["enum"]
 
 
-@pytest.fixture(autouse=True)
-def unity_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("UNITY_API_KEY", KEY)
+pytestmark = pytest.mark.usefixtures("unity_key")
 
 
 @pytest.fixture

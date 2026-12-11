@@ -56,12 +56,6 @@ def codes(response: Response) -> set[tuple[str, str | None]]:
 
 
 @pytest.fixture
-def student(teacher: TestClient) -> int:
-    student_id: int = add_student(teacher).json()["id"]
-    return student_id
-
-
-@pytest.fixture
 def configurations(teacher: TestClient, student: int) -> list[int]:
     ids = images(teacher)
     return [create(teacher, student, ids, name=f"配置{n}").json()["id"] for n in range(2)]

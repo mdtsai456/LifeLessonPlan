@@ -6,7 +6,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from tests.test_configurations import create, images
-from tests.test_market_shopping import budget, goods, slot, student  # noqa: F401 - fixtures
+from tests.test_market_shopping import budget, goods, slot  # noqa: F401 - fixtures
 from tests.test_market_shopping import create as create_market
 from tests.test_students import add as add_student
 

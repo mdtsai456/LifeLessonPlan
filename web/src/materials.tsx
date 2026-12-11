@@ -504,16 +504,21 @@ export function MaterialsPage() {
                 {tag.name}（{tag.material_count} 個素材）
               </span>
               <small>{tag.is_system ? '系統' : tag.created_by}</small>
-              {!tag.is_system && tag.created_by === me && (
-                <button
-                  type="button"
-                  disabled={busy || tag.material_count > 0}
-                  title={tag.material_count > 0 ? '底下還有素材，不能刪除' : undefined}
-                  onClick={() => removeTag(tag)}
-                >
-                  刪除 {tag.name}
-                </button>
-              )}
+              {!tag.is_system &&
+                tag.created_by === me &&
+                (tag.material_count > 0 ? (
+                  <small>還有素材，不能刪除</small>
+                ) : (
+                  <button
+                    className="danger"
+                    type="button"
+                    aria-label={`刪除 ${tag.name}`}
+                    disabled={busy}
+                    onClick={() => removeTag(tag)}
+                  >
+                    刪除
+                  </button>
+                ))}
             </li>
           ))}
         </ul>

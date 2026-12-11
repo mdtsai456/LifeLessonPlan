@@ -242,7 +242,8 @@ test('tags: add one, and delete only my own empty tags after confirming', async 
   await screen.findByText('文具（0 個素材）')
 
   expect(screen.getByRole('button', { name: '刪除 文具' })).toBeEnabled()
-  expect(screen.getByRole('button', { name: '刪除 玩具' })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: '刪除 玩具' })).toBeNull()
+  expect(screen.getByText('還有素材，不能刪除')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '刪除 別人的' })).toBeNull()
   expect(screen.queryByRole('button', { name: '刪除 水果類' })).toBeNull()
 

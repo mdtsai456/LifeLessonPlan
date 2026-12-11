@@ -86,13 +86,15 @@ export function CopyPanel(props: {
           <p role="status">
             複製成功 {results.length - failed.length} 位、失敗 {failed.length} 位
           </p>
-          <ul className="plain">
-            {failed.map((result) => (
-              <li key={result.student_id}>
-                {nameOf(result.student_id)}：{result.error?.message}
-              </li>
-            ))}
-          </ul>
+          {failed.length > 0 && (
+            <ul className="plain">
+              {failed.map((result) => (
+                <li key={result.student_id}>
+                  {nameOf(result.student_id)}：{result.error?.message}
+                </li>
+              ))}
+            </ul>
+          )}
           {replaceable.length > 0 && (
             <button className="primary" type="button" onClick={() => send(replaceable, true)}>
               取代這 {replaceable.length} 位的既有流程

@@ -599,7 +599,7 @@ label.check input {
 }
 
 details.panel .plain .row {
-  min-height: 2.75rem;
+  min-height: 3rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1214,7 +1214,9 @@ model-viewer.preview {
 }
 
 @media (max-width: 48rem) {
-  .generation form.name {
+  .generation form.name,
+  .generation .running,
+  .generation .failed {
     flex-basis: 100%;
   }
 }

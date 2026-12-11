@@ -391,7 +391,7 @@ test('generates a picture from text, and one from a picture in the library', asy
     generation(8, 'ready', { ...picture, has_image: true, size_bytes: 1024 }),
   )
 
-  fireEvent.change(screen.getByLabelText('要生成什麼'), { target: { value: 'image' } })
+  fireEvent.click(screen.getByRole('radio', { name: '圖片' }))
   fireEvent.change(screen.getByLabelText('描述要生成的物品'), { target: { value: '戴帽子的貓' } })
   fireEvent.change(screen.getByLabelText('圖片的種類'), { target: { value: '2' } })
   fireEvent.click(screen.getByRole('button', { name: '開始生成' }))

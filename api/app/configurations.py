@@ -274,9 +274,9 @@ class MarketShoppingSettings(Settings):
         ordered = self.mode != "budget"
         budgeted = self.mode != "order_list"
         if ordered != bool(self.order_list):
-            raise ValueError("購物清單在有清單的模式至少一項，在 BudgetMode 必須是空的")
+            raise ValueError("購物清單在有清單的模式至少一項，在「自由購買」必須是空的")
         if budgeted != bool(self.conditions):
-            raise ValueError("條件在有預算的模式至少一個，在 OrderList 模式必須是空的")
+            raise ValueError("條件在有預算的模式至少一個，在「照清單買」必須是空的")
         if budgeted and set(priced) != set(stock):
             raise ValueError("有預算的模式中，每個商品都要設定價格")
         for material_id in stock:

@@ -31,3 +31,7 @@ storage/
 # Playwright
 test-results/
 playwright-report/
+
+# 個人安裝的 agent skills
+.agents/
+skills-lock.json

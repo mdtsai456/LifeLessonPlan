@@ -22,23 +22,20 @@
 
 ## 2. 資料表
 
-通用規則：
+通用規則。主鍵不重用、每條連線的 `PRAGMA`、寫入用寫入交易、建立資料的 POST 帶 `Idempotency-Key`，這四項由 `api/tests/test_conventions.py` 檢查，不在這裡重寫。
 
-- 主鍵 `id` 為 `INTEGER PRIMARY KEY AUTOINCREMENT`。
 - 時間欄位存 UTC。`created_at` 於新增時寫入，`updated_at` 於每次修改時更新。
 - 布林存 0 或 1。JSON 存為 `TEXT`。
-- 每條連線都執行 `PRAGMA foreign_keys = ON`、`journal_mode = WAL`、`busy_timeout = 5000`。
 - 外鍵除了下面標示「連帶刪除」的以外，一律使用預設的 `NO ACTION`：被引用的資料列刪不掉。應用程式先自行檢查並回傳清楚的錯誤，外鍵是最後一道防線。
 
 ## 3. 交易
 
-- 每個寫入請求使用一個以 `BEGIN IMMEDIATE` 開始的交易。檢查與寫入都在這個交易裡，不分兩段。
+- 寫入的路由用 `db.write_db`，讀取的用 `db.read_db`。檢查與寫入都在同一個交易裡，不分兩段。
 - 交易中不呼叫外部服務。Bucket 的讀寫都在交易之外。
-- 讀取請求不開寫入交易。
 
 ## 4. 防止重複提交
 
-所有會建立資料的 POST 都使用 `app/idempotency.py` 的共用機制。
+會建立資料的 POST 用 `app/idempotency.py` 的 `run_once`。重送本來就安全的例外，連同理由列在 `api/tests/test_conventions.py`。
 
 ## 5. SQLite 與 Bucket 的一致性
 

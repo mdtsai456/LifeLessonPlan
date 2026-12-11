@@ -394,7 +394,7 @@ function GameFlowEditor() {
               fitViewOptions={{ maxZoom: 1 }}
             >
               <Background />
-              <Controls />
+              <Controls position="top-left" />
             </ReactFlow>
           </Editor>
         </div>

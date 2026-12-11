@@ -101,31 +101,33 @@ export function ParkourFields(props: {
                   )}
                 </button>
               ))}
-              <button
-                type="button"
-                aria-label={`第 ${index + 1} 題上移`}
-                disabled={index === 0}
-                onClick={() => move(index, index - 1)}
-              >
-                上移
-              </button>
-              <button
-                type="button"
-                aria-label={`第 ${index + 1} 題下移`}
-                disabled={index === questions.length - 1}
-                onClick={() => move(index, index + 1)}
-              >
-                下移
-              </button>
-              <button
-                className="danger"
-                type="button"
-                aria-label={`刪除第 ${index + 1} 題`}
-                disabled={questions.length <= MIN_QUESTIONS}
-                onClick={() => onQuestions(questions.filter((_, at) => at !== index))}
-              >
-                刪除
-              </button>
+              <span className="row">
+                <button
+                  type="button"
+                  aria-label={`第 ${index + 1} 題上移`}
+                  disabled={index === 0}
+                  onClick={() => move(index, index - 1)}
+                >
+                  上移
+                </button>
+                <button
+                  type="button"
+                  aria-label={`第 ${index + 1} 題下移`}
+                  disabled={index === questions.length - 1}
+                  onClick={() => move(index, index + 1)}
+                >
+                  下移
+                </button>
+                <button
+                  className="danger"
+                  type="button"
+                  aria-label={`刪除第 ${index + 1} 題`}
+                  disabled={questions.length <= MIN_QUESTIONS}
+                  onClick={() => onQuestions(questions.filter((_, at) => at !== index))}
+                >
+                  刪除
+                </button>
+              </span>
             </li>
           ))}
         </ol>

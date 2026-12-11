@@ -209,23 +209,25 @@ function DialogueEditor(props: {
             }
             required
           />
-          <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)}>
-            上移
-          </button>
-          <button
-            type="button"
-            disabled={index === lines.length - 1}
-            onClick={() => move(index, index + 1)}
-          >
-            下移
-          </button>
-          <button
-            className="danger"
-            type="button"
-            onClick={() => onChange(lines.filter((old) => old !== line))}
-          >
-            刪除
-          </button>
+          <span className="row">
+            <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)}>
+              上移
+            </button>
+            <button
+              type="button"
+              disabled={index === lines.length - 1}
+              onClick={() => move(index, index + 1)}
+            >
+              下移
+            </button>
+            <button
+              className="danger"
+              type="button"
+              onClick={() => onChange(lines.filter((old) => old !== line))}
+            >
+              刪除
+            </button>
+          </span>
         </div>
       ))}
       <button

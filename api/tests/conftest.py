@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 import anyio.from_thread
 import pytest
@@ -17,6 +18,7 @@ from app.main import create_app
 from app.storage import FolderStorage, Storage
 
 API = Path(__file__).resolve().parents[1]
+UNITY_KEY = "test-unity-key"
 
 # Hashing at production cost takes most of the suite's time; tests only need it to work.
 auth.hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
@@ -126,3 +128,19 @@ def other(
             "/api/auth/login", json={"username": "Teacher002", "password": "correct-password"}
         )
         yield client
+
+
+@pytest.fixture
+def student(teacher: TestClient) -> int:
+    """The ID of a student of Teacher001."""
+    response = teacher.post(
+        "/api/students", json={"display_name": "小明"}, headers={"Idempotency-Key": str(uuid4())}
+    )
+    student_id: int = response.json()["id"]
+    return student_id
+
+
+@pytest.fixture
+def unity_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sets the key the Unity API accepts. A test module asks for it with `pytestmark`."""
+    monkeypatch.setenv("UNITY_API_KEY", UNITY_KEY)

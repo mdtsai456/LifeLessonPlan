@@ -326,16 +326,20 @@ export function MaterialsPage() {
           <Sparkle weight="fill" aria-hidden />
           生成模型或圖片
         </h3>
-        <label>
-          要生成什麼
-          <select
-            value={output}
-            onChange={(event) => setOutput(event.target.value as 'model' | 'image')}
-          >
-            <option value="model">模型</option>
-            <option value="image">圖片</option>
-          </select>
-        </label>
+        <fieldset>
+          <legend>要生成什麼</legend>
+          {(['model', 'image'] as const).map((kind) => (
+            <label key={kind} className="check">
+              <input
+                type="radio"
+                name="output"
+                checked={output === kind}
+                onChange={() => setOutput(kind)}
+              />
+              {kind === 'model' ? '模型' : '圖片'}
+            </label>
+          ))}
+        </fieldset>
         <label>
           描述要生成的物品
           <input

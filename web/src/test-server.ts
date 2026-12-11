@@ -23,16 +23,22 @@ export function fakeServer(routes: Record<string, Reply>): Call[] {
 }
 
 /**
- * Holds back the replies to one path until the returned function is called. Call it after
- * fakeServer, and call the function inside act: it returns once the page has had the replies.
+ * Holds back the reply to the next request for one path until the returned function is called.
+ * The reply is what the server said when asked, as a slow network would deliver it. Call it after
+ * fakeServer, and call the function inside act: it returns once the page has had the reply.
  */
 export function holdReply(path: string): () => Promise<void> {
   const answer = globalThis.fetch
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
+  let waiting = true
   vi.stubGlobal('fetch', async (requested: string, init?: RequestInit) => {
-    if (requested === path) await held
-    return answer(requested, init)
+    const reply = answer(requested, init)
+    if (requested === path && waiting) {
+      waiting = false
+      await held
+    }
+    return reply
   })
   return async () => {
     release()

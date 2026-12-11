@@ -388,6 +388,29 @@ test('a failed generation shows why and can be removed', async () => {
   expect(paths(calls)).toContain('DELETE /api/generations/4')
 })
 
+test('a pending list that arrives after a newer one does not bring a removed row back', async () => {
+  const { routes } = start(undefined, [
+    generation(4, 'failed', { error: '第一個失敗' }),
+    generation(5, 'failed', { error: '第二個失敗' }),
+  ])
+  routes['DELETE /api/generations/4'] = { status: 204 }
+  routes['DELETE /api/generations/5'] = { status: 204 }
+  const pending = within(await screen.findByRole('region', { name: '待確認的生成結果' }))
+  const cancel = (error: string) =>
+    within(pending.getByText(error).closest('li')!).getByRole('button', { name: '取消' })
+
+  routes['GET /api/generations'] = generationsOf(generation(5, 'failed', { error: '第二個失敗' }))
+  const letGo = holdReply('/api/generations')
+  fireEvent.click(cancel('第一個失敗'))
+  await waitFor(() => expect(cancel('第二個失敗')).toBeEnabled())
+  routes['GET /api/generations'] = generationsOf()
+  fireEvent.click(cancel('第二個失敗'))
+  await waitFor(() => expect(screen.queryByRole('region', { name: '待確認的生成結果' })).toBeNull())
+  await act(letGo)
+
+  expect(screen.queryByRole('region', { name: '待確認的生成結果' })).toBeNull()
+})
+
 test('generates from a description alone: the picture is reviewed before the model', async () => {
   const { routes, calls } = start()
   await screen.findByText('文具（0 個素材）')

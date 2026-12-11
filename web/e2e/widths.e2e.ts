@@ -1,7 +1,13 @@
 import { expect, test } from '@playwright/test'
+import { deleteNamed } from './clean-up.ts'
 
 // The widths every page is checked at: desktop, small laptop, tablet, phone.
 const WIDTHS = [1440, 1024, 768, 390]
+
+// A long name is what pushes a row or a card past the edge.
+const name = `名字很長的測試學生${Date.now()}`
+
+test.afterEach(({ page }) => deleteNamed(page, name))
 
 test('no page is wider than the screen at any supported width', async ({ page }) => {
   await page.goto('/')
@@ -9,8 +15,6 @@ test('no page is wider than the screen at any supported width', async ({ page })
   await page.getByLabel('密碼').fill('Teacher001')
   await page.getByRole('button', { name: '登入' }).click()
 
-  // A long name is what pushes a row or a card past the edge.
-  const name = `名字很長的測試學生${Date.now()}`
   await page.getByLabel('新學生的顯示名稱').fill(name)
   await page.getByRole('button', { name: '新增學生' }).click()
   const row = page.getByRole('listitem').filter({ has: page.getByText(name, { exact: true }) })

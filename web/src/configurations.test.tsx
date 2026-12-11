@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ConfigurationEditor, ConfigurationsPage } from './configurations.tsx'
-import { fakeServer } from './test-server.ts'
+import { fakeServer, holdReply } from './test-server.ts'
 import type { Call } from './test-server.ts'
 
 afterEach(() => {
@@ -267,6 +267,27 @@ test('the picker filters by tag, searches and pages', async () => {
   fireEvent.click(screen.getByRole('button', { name: '搜尋' }))
   expect(await screen.findByText('沒有符合的圖片。請先到素材庫上傳。')).toBeTruthy()
   expect(calls.at(-1)!.path).toBe('/api/materials?page=1&type=image&tag_id=2&q=%E8%98%8B')
+})
+
+test('the picker ignores materials that arrive after a newer filter was chosen', async () => {
+  start('/students/1/configurations/new', {
+    'GET /api/tags': TAGS,
+    'GET /api/materials?page=1&type=image': MATERIALS,
+    'GET /api/materials?page=1&type=image&tag_id=2': {
+      status: 200,
+      body: { items: [], total: 0, page: 1, page_size: 50 },
+    },
+  })
+  const letGo = holdReply('/api/materials?page=1&type=image')
+  fireEvent.click(screen.getByRole('button', { name: '配對 1：尚未選擇' }))
+  await screen.findByRole('option', { name: '水果類' })
+
+  fireEvent.change(screen.getByLabelText('依種類篩選'), { target: { value: '2' } })
+  expect(await screen.findByText('沒有符合的圖片。請先到素材庫上傳。')).toBeTruthy()
+  await act(letGo)
+
+  expect(screen.getByText('沒有符合的圖片。請先到素材庫上傳。')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '圖1' })).toBeNull()
 })
 
 test('the picker shows an error when materials cannot be loaded', async () => {

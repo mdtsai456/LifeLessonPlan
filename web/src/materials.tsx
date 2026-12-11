@@ -114,14 +114,27 @@ export function MaterialsPage() {
   }, [reloads])
 
   useEffect(() => {
+    let current = true
     const query = new URLSearchParams({ page: String(filters.page) })
     if (filters.tagId) query.set('tag_id', filters.tagId)
     if (filters.type) query.set('type', filters.type)
     if (filters.q) query.set('q', filters.q)
     if (filters.mine) query.set('mine', 'true')
-    api<Page>(`/api/materials?${query}`).then(setPage, (caught) =>
-      dispatch({ type: 'loadFailed', error: messageOf(caught) }),
+    api<Page>(`/api/materials?${query}`).then(
+      (result) => {
+        if (!current) return
+        // Deleting the only material on the last page leaves the teacher past the end.
+        const last = Math.max(1, Math.ceil(result.total / result.page_size))
+        if (filters.page > last) setFilters({ ...filters, page: last })
+        else setPage(result)
+      },
+      (caught) => {
+        if (current) dispatch({ type: 'loadFailed', error: messageOf(caught) })
+      },
     )
+    return () => {
+      current = false
+    }
   }, [filters, reloads])
 
   useEffect(() => {
@@ -422,12 +435,7 @@ export function MaterialsPage() {
                 {generation.status === 'review' && (
                   <span className="row wrap name">
                     <span>這張圖片可以嗎？</span>
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={busy}
-                      onClick={() => makeModel(generation)}
-                    >
+                    <button type="button" disabled={busy} onClick={() => makeModel(generation)}>
                       用這張圖生成模型
                     </button>
                   </span>

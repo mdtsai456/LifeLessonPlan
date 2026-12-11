@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { AuthProvider } from './auth.tsx'
 import { MaterialsPage, step } from './materials.tsx'
 import type { Sending } from './materials.tsx'
-import { fakeServer, fakeUploads } from './test-server.ts'
+import { fakeServer, fakeUploads, holdReply } from './test-server.ts'
 
 // The real viewer needs WebGL, which the test environment does not have.
 vi.mock('@google/model-viewer', () => ({}))
@@ -120,6 +120,40 @@ test('filters, search and paging ask the server for the matching page', async ()
       'GET /api/materials?page=1&tag_id=2&type=image&q=%E8%98%8B&mine=true',
     ),
   )
+})
+
+test('a list that arrives after a newer filter was chosen is ignored', async () => {
+  const { routes } = start()
+  await screen.findByRole('img', { name: '蘋果' })
+  routes['GET /api/materials?page=1&tag_id=1'] = pageOf([material(4, '高麗菜', { tag_id: 1 })])
+  routes['GET /api/materials?page=1&tag_id=2'] = pageOf([material(2, '香蕉')])
+  const letGo = holdReply('/api/materials?page=1&tag_id=1')
+
+  fireEvent.change(screen.getByLabelText('依種類篩選'), { target: { value: '1' } })
+  fireEvent.change(screen.getByLabelText('依種類篩選'), { target: { value: '2' } })
+  await screen.findByRole('img', { name: '香蕉' })
+  await act(letGo)
+
+  expect(screen.getByRole('img', { name: '香蕉' })).toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: '高麗菜' })).toBeNull()
+})
+
+test('deleting the only material on the last page goes back to the new last page', async () => {
+  const { routes } = start(pageOf([material(1, '蘋果')], 51))
+  await screen.findByRole('img', { name: '蘋果' })
+  routes['GET /api/materials?page=2'] = pageOf([material(3, '芭樂')], 51, 2)
+  fireEvent.click(screen.getByRole('button', { name: '下一頁' }))
+  await screen.findByText('第 2 / 2 頁，共 51 個')
+
+  routes['DELETE /api/materials/3'] = { status: 204 }
+  routes['GET /api/materials?page=2'] = pageOf([], 50, 2)
+  routes['GET /api/materials?page=1'] = pageOf([material(1, '蘋果')], 50)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  await waitFor(() => expect(screen.getByRole('button', { name: '刪除' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: '刪除' }))
+
+  expect(await screen.findByText('第 1 / 1 頁，共 50 個')).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: '蘋果' })).toBeInTheDocument()
 })
 
 test('uploading shows progress, sends the form once and reloads the list', async () => {

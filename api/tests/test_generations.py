@@ -357,7 +357,23 @@ def test_the_limits_themselves_are_within_the_specification() -> None:
     assert "MB" in glb.measure(data).problems()[0]
 
 
-@pytest.mark.parametrize("data", [b"", b"not a model", glb_file()[:40], b"glTF" + b"\0" * 20])
+def glb_document(text: bytes) -> bytes:
+    """A GLB that holds only this JSON chunk."""
+    chunk = struct.pack("<I4s", len(text), b"JSON") + text
+    return struct.pack("<4sII", b"glTF", 2, 12 + len(chunk)) + chunk
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"",
+        b"not a model",
+        glb_file()[:40],
+        b"glTF" + b"\0" * 20,
+        glb_document(b"[]"),
+        glb_document(b'{"meshes": [{"primitives": [[]]}]}'),
+    ],
+)
 def test_a_file_that_is_not_a_readable_glb_fails_the_generation(
     data: bytes,
     teacher: TestClient,
@@ -673,6 +689,21 @@ def test_a_key_pasted_with_a_line_break_still_makes_a_legal_request(
     fal.http = httpx.Client(transport=httpx.MockTransport(answer))
     assert fal.submit(IMAGE_KEY, "some/model", {}) == Submitted("s", "r")
     assert seen == ["Key not-a-real-key"]
+
+
+@pytest.mark.parametrize("reply", [Response(200, text="<html>busy</html>"), Response(200, json=[])])
+def test_a_reply_that_is_not_a_json_object_fails_like_a_refusal(
+    reply: Response, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import httpx
+
+    from app.fal import Fal
+
+    monkeypatch.setenv("FAL_MODEL_API_KEY", "not-a-real-key")
+    fal = Fal()
+    fal.http = httpx.Client(transport=httpx.MockTransport(lambda request: reply))
+    with pytest.raises(GenerationFailed, match="not a JSON object"):
+        fal.finished(MODEL_KEY, "https://queue.fal.run/status")
 
 
 # Pictures as the result

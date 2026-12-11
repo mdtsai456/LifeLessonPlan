@@ -48,25 +48,25 @@ Image-to-Image 及 Image-to-Model 也要能以直接上傳的圖片為來源；�
 - 以下各遊戲敘述中的 Unity 行為僅為背景說明，不是本專案的交付項目。
 - 五款遊戲不設遊玩時間或失敗次數限制；MemoryMatch 的記憶時間是遊戲參數，不是失敗計時器。
 
-### 6.1 MemoryMatch 記憶翻牌
+### 4.1 MemoryMatch 記憶翻牌
 
 記憶時間的範圍由 Unity 端提供，在此之前只驗證為正數。
 
-### 6.2 PairVacuum 配對吸塵
+### 4.2 PairVacuum 配對吸塵
 
 Unity 在有效位置隨機生成物件。吸塵器暫存第一個物件並顯示目前內容，吸入第二個物件後立即判斷。正確配對移除兩個物件並清除暫存；錯誤配對則兩個物件均返回原本位置，並清除暫存。完成全部正確配對後過關，不需要吸取剩餘干擾物。
 
-### 6.3 SortArena 分類競技場
+### 4.3 SortArena 分類競技場
 
 Unity 隨機排列所有模型的生成順序，每次只生成一個。學生將物件踢入球門。正確時給予回饋、移除物件並生成下一個；錯誤時給予回饋，將同一物件返回生成位置。所有物件分類正確後過關。
 
-### 6.4 DecisionParkour 決策跑酷
+### 4.4 DecisionParkour 決策跑酷
 
 前進速度的單位、範圍及預設值由 Unity 端提供，在此之前只驗證為正數。
 
 Unity 控制角色自動前進，學生選擇左、中、右跑道。題目順序由老師設定，每組物件的位置由 Unity 隨機分配。答錯或未取得正確物件時，重新執行同一題並重新隨機分配位置；答對才進入下一題。全部答對後過關。
 
-### 6.5 MarketShopping 超市購物
+### 4.5 MarketShopping 超市購物
 
 實際 Slot ID、排列及每個插槽的最大陳列容量由 Unity 端提供；在此之前系統使用 `api/config.toml` 中的暫定值。改值不必改程式。
 
@@ -80,30 +80,12 @@ Unity 控制角色自動前進，學生選擇左、中、右跑道。題目順�
 - 必須前往結帳區執行最終驗證。失敗時顯示未完成條件，允許繼續購物，不必重新開始遊戲。
 - 成功結帳後播放 Ending Dialogue，再進入 Game Flow 的下一個節點。
 
-## 5. 分支式遊戲流程
+## 5. Unity 與 Web 整合
 
-每位學生最多有一份 Game Flow；尚未設定 Game Flow 時不能開始訓練。編輯與驗證已實作於 `app/game_flows.py` 與 `web/src/game-flow.tsx`。
+Unity 僅部署於受控訓練裝置，不提供一般使用者自由下載安裝。Unity 是原生應用程式，不是 WebGL，因此 API 與 Bucket 不設定 CORS。共用 API Key 在 Unity 客戶端仍可能外洩，受控裝置不等於完整的安全保證。
 
-- Game Flow 的 `revision` 隨 Unity API 回傳。
-- 不建立 Draft/Publish 或歷史版本管理。
-- 學生依路徑向前執行，不支援返回、跳過、續玩或 Checkpoint；允許重新開始。
-- 不建立通用 Workflow Engine、平行節點、AI 自動適性學習或自動分支判斷機制。
-
-## 6. Unity 與 Web 整合
-
-本專案對 Unity 的交付止於下列兩支 API 的回應；Unity 端的載入、執行及過關判斷不在範圍內。OpenAPI 與五款遊戲的 JSON Schema 是唯一契約，Unity 端依此對接，新舊格式衝突時以此為準。
-
-Unity 主動取得學生資料，僅部署於受控訓練裝置，不提供一般使用者自由下載安裝。Unity 是原生應用程式，不是 WebGL，因此 API 與 Bucket 不設定 CORS。
-
-| 驗證資訊 | 說明 |
-|---|---|
-| Student Code | 例如 `Teacher001Student001` |
-| Probe | `02750963`，公司統一編號，以 String 傳遞 |
-| API Key | Unity API 的獨立存取憑證 |
-
-Probe 是公司識別資訊，不是秘密憑證。共用 API Key 在 Unity 客戶端仍可能外洩，受控裝置不等於完整的安全保證。兩支 API 已實作於 `app/unity.py`；API Key 放在環境變數 `UNITY_API_KEY`，以便更換。速率限制的兩個數值於負載測試及確認部署場域後校正。
-
-素材使用 Presigned URL，直接向 Private Storage Bucket 下載；不另外建立第三支素材下載 API。Presigned URL 效期初步設為 1 小時，依 Unity 端回報的預載時間調整。
+- 速率限制的兩個數值於負載測試及確認部署場域後校正。
+- Presigned URL 效期初步設為 1 小時，依 Unity 端回報的預載時間調整。
 
 ### 載入流程
 
@@ -115,15 +97,11 @@ Probe 是公司識別資訊，不是秘密憑證。共用 API Key 在 Unity 客�
 4. 形成 Client-side Snapshot，再開始訓練。
 5. Unity 獨立執行流程、分支、遊戲互動及過關判斷。
 
-`schema_version` 用於識別資料格式版本；`revision` 用於識別配置內容修訂。更新配置時更新 Revision，不建立歷史版本資料表。
-
 若學生不存在、尚未設定有效 Game Flow、配置已被刪除、Revision 不一致或必要素材下載失敗，則不得開始訓練。Unity 顯示明確錯誤及重新載入功能；版本不一致時重新取得完整 Game Flow 及配置，不混合使用不同修訂版本的資料。
 
 成功預載後，老師後續修改或刪除伺服器資料不影響當次訓練。預載能力、磁碟與記憶體需求由 Unity 端評估。
 
-不建立 Unity Game Session、Game Session Token、Session Expiration、遊戲進度或結果回報 API，也不限制每位學生的並行遊玩次數。不保存遊玩歷史、分數或訓練時間。
-
-## 7. 前端 UI/UX
+## 6. 前端 UI/UX
 
 - 使用 Progressive Disclosure，依目前遊戲、模式及操作顯示相關配置欄位，不將所有遊戲配置集中於單一大型表單。
 - 桌上型電腦、筆記型電腦及平板均須支援完整功能，平板包含直向與橫向。不要求相同版面。手機暫不列入強制支援範圍。
@@ -146,7 +124,7 @@ Probe 是公司識別資訊，不是秘密憑證。共用 API Key 在 Unity 客�
 
 會建立資料的請求（新增、複製、批次）由前端附上一次性的識別碼，後端記錄於 `operations`；相同識別碼重送時回傳原結果，不重複建立。儲存時若 `revision` 已過期，顯示資料已被更新，由老師選擇「以我的版本覆蓋」或「放棄並載入最新版」。
 
-## 8. 資料庫及儲存架構
+## 7. 資料庫及儲存架構
 
 SQLite 是結構化資料的 Single Source of Truth，存放於 Persistent Volume。不另外產生衍生配置 JSON 檔；Unity 所需配置由 FastAPI 於請求時產生。圖片、3D 模型、貼圖及縮圖存放於 Private Storage Bucket，SQLite 只保存 Metadata 與 Object Key 等引用資料。
 
@@ -156,7 +134,7 @@ SQLite 與 Storage Bucket 不共用 Database Transaction，必須處理部分失
 
 不建立 Unity Game Session 或永久配置歷史版本資料表。資料表的實體設計見 `system-design.md`。
 
-## 9. 技術堆疊
+## 8. 技術堆疊
 
 | Layer | Technology |
 |---|---|
@@ -186,7 +164,7 @@ SQLite 與 Storage Bucket 不共用 Database Transaction，必須處理部分失
 
 SQLite 啟用 Foreign Key Constraints、WAL Mode 與 Busy Timeout，等待時間初步設為 5000 ms。交易保持簡短，等待 AI 服務時不占用寫入交易。接受短暫重新部署停機。SQLite 的適用性仍須透過負載測試驗證。
 
-## 10. 系統可靠性及非功能性需求
+## 9. 系統可靠性及非功能性需求
 
 | Requirement | 目標 |
 |---|---|
@@ -218,22 +196,11 @@ AI 生成及大型素材傳輸不採用相同回應時間限制，但必須提�
 
 ### 備份及復原
 
-- 每日備份與還原已實作，做法見 `restore.md`。Railway 內建的 Volume 備份需要 Pro 方案，目前不開啟。已接受兩份資料同在 Railway 的風險。
+- 已接受正式資料與每日備份同在 Railway 的風險。Railway 內建的 Volume 備份需要 Pro 方案，目前不開啟。
 - 定期測試復原及資料一致性。
 - 具體復原時間目標及備份成本留待正式設計確認。
 
-### 資料保留及清理
-
-| 資料 | 保留規則 |
-|---|---|
-| 正式學生資料、遊戲配置、素材 | 保留至合法刪除 |
-| 未確認的 AI 素材 | 24 小時 |
-| 已取消的 AI 素材、失敗上傳 | 安全清理 |
-| 尚未完成復原的 Operations | 保留至處理完成 |
-
-每小時的清理已實作於 `app/tasks.py`；上表其餘項目隨 AI 生成功能加入同一個任務。
-
-## 11. 測試與品質閘門
+## 10. 測試與品質閘門
 
 | 測試項目 | 工具或要求 |
 |---|---|
@@ -270,7 +237,7 @@ flowchart TD
 
 測試為 Definition of Done 的必要條件。上述覆蓋率與效能數值均為目標，並非目前實測結果。
 
-## 12. 不在範圍內
+## 11. 不在範圍內
 
 | 不建立的功能或架構 | 原因 |
 |---|---|
@@ -280,6 +247,9 @@ flowchart TD
 | 遊戲歷史、成績分析、遊玩時間紀錄 | 不在目前需求範圍 |
 | AI 自動適性訓練 | 老師自行設定內容 |
 | 通用 Workflow Engine | Tree-based Game Flow 足以描述需求 |
+| Game Flow 的 Draft/Publish | 儲存即生效，以 Revision 識別內容 |
+| Game Flow 的平行節點及自動分支判斷 | Tree-based Game Flow 足以描述需求 |
+| 返回、跳過、續玩或 Checkpoint | 學生依路徑向前執行，允許重新開始 |
 | 通用 Rule Engine | 固定購物條件足以描述需求 |
 | AI 計費系統及使用配額 | 供應商端控制費用 |
 | 永久配置版本管理 | 使用 Schema Version 及 Revision |
@@ -292,7 +262,7 @@ flowchart TD
 | 舊平台（`LifeLessonPlanWebGames`）資料遷移 | 新系統從空的開始，由老師重建 |
 | 多語系 | 只做繁體中文 |
 
-## 13. 老師的完整使用流程
+## 12. 老師的完整使用流程
 
 1. 老師登入 Web 管理平台。
 2. 新增或選擇學生。
@@ -307,7 +277,7 @@ flowchart TD
 11. Unity 預載必要素材並固定當次訓練資料。
 12. 學生執行個別化遊戲訓練。
 
-## 14. 專案執行方式
+## 13. 專案執行方式
 
 - 全新 repo 重寫；舊平台 `LifeLessonPlanWebGames` 只當參考，維持運作到新平台就緒後一次切換，不做新舊雙相容。
 - 訓練裝置每次開始訓練時必須能連上網際網路。

@@ -631,7 +631,8 @@ details.panel .plain + form {
 }
 
 .filters > input,
-.card.wide > .row > input {
+.card.wide > .row > input,
+.generation form.name > input {
   flex-basis: 10rem;
 }
 

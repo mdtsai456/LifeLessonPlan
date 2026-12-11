@@ -90,3 +90,19 @@ test('logging out returns to the login page', async () => {
   expect(window.location.pathname).toBe('/login')
   expect(calls.some((call) => call.path === '/api/auth/logout')).toBe(true)
 })
+
+test('logging out after the session ran out still returns to the login page', async () => {
+  fakeServer({
+    'GET /api/auth/me': { status: 200, body: { username: 'Teacher001' } },
+    'POST /api/auth/logout': UNAUTHENTICATED,
+    'GET /api/students': EMPTY,
+  })
+  window.history.pushState({}, '', '/')
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: '登出' }))
+
+  expect(await screen.findByLabelText('密碼')).toBeInTheDocument()
+  expect(window.location.pathname).toBe('/login')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})

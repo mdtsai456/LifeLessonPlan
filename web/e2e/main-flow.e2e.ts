@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { deflateSync } from 'node:zlib'
+import { deleteNamed } from './clean-up.ts'
 
 /** A one-colour PNG, built by hand so the test needs no image files. */
 function png(red: number, green: number, blue: number): Buffer {
@@ -40,6 +41,11 @@ const UNITY = {
   'X-Probe': '02750963',
 }
 
+// Every student and picture this test makes is named after it, so that it can remove them.
+const name = `測試學生${Date.now()}`
+
+test.afterEach(({ page }) => deleteNamed(page, name))
+
 test('a teacher prepares a student, and Unity reads the result', async ({ page, request }) => {
   await page.goto('/')
   await page.getByLabel('帳號').fill('Teacher001')
@@ -47,7 +53,6 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   await page.getByRole('button', { name: '登入' }).click()
 
   // Student
-  const name = `測試學生${Date.now()}`
   await page.getByLabel('新學生的顯示名稱').fill(name)
   await page.getByRole('button', { name: '新增學生' }).click()
   const row = page.getByRole('listitem').filter({ has: page.getByText(name, { exact: true }) })

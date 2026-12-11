@@ -22,6 +22,24 @@ export function fakeServer(routes: Record<string, Reply>): Call[] {
   return calls
 }
 
+/**
+ * Holds back the replies to one path until the returned function is called. Call it after
+ * fakeServer, and call the function inside act: it returns once the page has had the replies.
+ */
+export function holdReply(path: string): () => Promise<void> {
+  const answer = globalThis.fetch
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  vi.stubGlobal('fetch', async (requested: string, init?: RequestInit) => {
+    if (requested === path) await held
+    return answer(requested, init)
+  })
+  return async () => {
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+}
+
 export const UNAUTHENTICATED: Reply = {
   status: 401,
   body: { code: 'unauthenticated', message: '尚未登入，或登入已過期' },

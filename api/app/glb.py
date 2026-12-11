@@ -65,6 +65,14 @@ def measure(data: bytes) -> Measurements:
             start = view.get("byteOffset", 0)
             with Image.open(io.BytesIO(binary[start : start + view["byteLength"]])) as texture:
                 long_edge = max(long_edge, *texture.size)
-    except (KeyError, IndexError, TypeError, struct.error, OSError, json.JSONDecodeError) as error:
+    except (
+        KeyError,
+        IndexError,
+        TypeError,
+        AttributeError,  # an object where the specification has a list, or the other way round
+        struct.error,
+        OSError,
+        json.JSONDecodeError,
+    ) as error:
         raise ValueError(f"unreadable GLB file: {error!r}") from None
     return Measurements(len(data), triangles, long_edge)

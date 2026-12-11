@@ -85,7 +85,12 @@ class Fal:
             # This text is logged. A provider that repeats the key back must not put it there.
             said = response.text.replace(secret, "[key]")[:500]
             raise GenerationFailed(f"provider answered {response.status_code}: {said}")
-        body: dict[str, Any] = response.json()
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            raise GenerationFailed(f"provider answered {response.status_code}, not a JSON object")
         return body
 
     def submit(self, key: str, model: str, arguments: dict[str, Any]) -> Submitted:

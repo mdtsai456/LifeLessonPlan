@@ -272,9 +272,18 @@ function MaterialPicker(props: {
     if (props.tagName && !only) return
     if (only) query.set('tag_id', String(only))
     if (q) query.set('q', q)
-    api<MaterialPage>(`/api/materials?${query}`).then(setPage, (caught) =>
-      setError(messageOf(caught)),
+    let current = true
+    api<MaterialPage>(`/api/materials?${query}`).then(
+      (result) => {
+        if (current) setPage(result)
+      },
+      (caught) => {
+        if (current) setError(messageOf(caught))
+      },
     )
+    return () => {
+      current = false
+    }
   }, [pageNumber, tagId, q, props.type, props.tagName, tags])
 
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1

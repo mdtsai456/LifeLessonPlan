@@ -617,14 +617,16 @@ details.panel .plain + form {
   margin-bottom: 1rem;
 }
 
-.filters button[type='submit'] {
+.filters button[type='submit'],
+.generation button[type='submit'] {
   --button-edge: var(--line-strong);
   border-color: var(--button-edge);
   background: var(--surface);
   color: var(--ink);
 }
 
-.filters button[type='submit']:hover:not(:disabled) {
+.filters button[type='submit']:hover:not(:disabled),
+.generation button[type='submit']:hover:not(:disabled) {
   background: var(--soft);
 }
 

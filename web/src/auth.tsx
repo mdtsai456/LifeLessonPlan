@@ -82,7 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       dispatch({ type: 'loggedIn', teacher })
     },
     async logout() {
-      await api('/api/auth/logout', { method: 'POST' })
+      // Out either way: a session that has already run out has nothing left to end.
+      await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
       dispatch({ type: 'loggedOut' })
     },
   }

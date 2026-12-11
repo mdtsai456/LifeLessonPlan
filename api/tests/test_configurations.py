@@ -58,12 +58,6 @@ def save(client: TestClient, configuration: dict[str, Any], **changes: Any) -> R
 
 
 @pytest.fixture
-def student(teacher: TestClient) -> int:
-    student_id: int = add_student(teacher).json()["id"]
-    return student_id
-
-
-@pytest.fixture
 def ids(teacher: TestClient) -> list[int]:
     return images(teacher)
 

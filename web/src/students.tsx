@@ -175,22 +175,28 @@ export function StudentsPage() {
                 </span>
                 <span className="name">{student.display_name}</span>
                 <code>{student.code}</code>
-                <Link to={`/students/${student.id}/configurations`}>遊戲配置</Link>
-                <Link to={`/students/${student.id}/game-flow`}>遊戲流程</Link>
-                <button
-                  type="button"
-                  onClick={() => setEditing({ id: student.id, name: student.display_name })}
-                >
-                  改名
-                </button>
-                <button
-                  className="danger"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => remove(student)}
-                >
-                  刪除
-                </button>
+                <span className="row">
+                  <span className="row">
+                    <Link to={`/students/${student.id}/configurations`}>遊戲配置</Link>
+                    <Link to={`/students/${student.id}/game-flow`}>遊戲流程</Link>
+                  </span>
+                  <span className="row">
+                    <button
+                      type="button"
+                      onClick={() => setEditing({ id: student.id, name: student.display_name })}
+                    >
+                      改名
+                    </button>
+                    <button
+                      className="danger"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => remove(student)}
+                    >
+                      刪除
+                    </button>
+                  </span>
+                </span>
               </div>
             )}
           </li>

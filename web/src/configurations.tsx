@@ -25,12 +25,7 @@ import { useEditor } from './editor.ts'
 import { useSubmissionKey } from './submission-key.ts'
 
 type Student = { id: number; code: string; display_name: string }
-type Summary = {
-  id: number
-  game_type: string
-  name: string
-  revision: number
-}
+type Summary = { id: number; game_type: string; name: string }
 type PairVacuum = { pair_material_ids: number[]; distractor_material_ids: number[] }
 type MemoryMatch = PairVacuum & { memory_seconds: number }
 type DecisionParkour = {
@@ -40,7 +35,6 @@ type DecisionParkour = {
 }
 type SortArena = { categories: { name: string; material_ids: number[] }[] }
 type Configuration = {
-  id: number
   student_id: number
   name: string
   revision: number
@@ -62,11 +56,10 @@ type Picking =
 type Line = { key: number; text: string }
 let nextLine = 0
 const newLine = (text = ''): Line => ({ key: nextLine++, text })
-type Material = { id: number; name: string; created_by: string }
+type Material = { id: number; name: string }
 type MaterialPage = {
   items: Material[]
   total: number
-  page: number
   page_size: number
 }
 type Tag = { id: number; name: string }
@@ -216,23 +209,25 @@ function DialogueEditor(props: {
             }
             required
           />
-          <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)}>
-            上移
-          </button>
-          <button
-            type="button"
-            disabled={index === lines.length - 1}
-            onClick={() => move(index, index + 1)}
-          >
-            下移
-          </button>
-          <button
-            className="danger"
-            type="button"
-            onClick={() => onChange(lines.filter((old) => old !== line))}
-          >
-            刪除
-          </button>
+          <span className="row">
+            <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)}>
+              上移
+            </button>
+            <button
+              type="button"
+              disabled={index === lines.length - 1}
+              onClick={() => move(index, index + 1)}
+            >
+              下移
+            </button>
+            <button
+              className="danger"
+              type="button"
+              onClick={() => onChange(lines.filter((old) => old !== line))}
+            >
+              刪除
+            </button>
+          </span>
         </div>
       ))}
       <button

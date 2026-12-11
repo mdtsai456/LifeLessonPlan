@@ -34,7 +34,7 @@ type ApiNode = {
 type ApiEdge = { source: string; target: string; option_id?: string }
 type ApiFlow = { revision: number; nodes: ApiNode[]; edges: ApiEdge[] }
 type Summary = { id: number; name: string; game_type?: string }
-type Detail = { code: string; message: string; node_id?: string }
+type Detail = { message: string; node_id?: string }
 
 const TYPE_NAMES: Record<string, string> = {
   start: '開始',
@@ -394,7 +394,7 @@ function GameFlowEditor() {
               fitViewOptions={{ maxZoom: 1 }}
             >
               <Background />
-              <Controls />
+              <Controls position="top-left" />
             </ReactFlow>
           </Editor>
         </div>

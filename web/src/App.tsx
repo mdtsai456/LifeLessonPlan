@@ -53,7 +53,7 @@ function LoginPage() {
         <ul className="plain" aria-hidden>
           {GAME_CARDS.map(({ type, Icon }) => (
             <li key={type} data-game={type}>
-              <Icon weight="fill" />
+              <Icon weight="fill" aria-hidden />
               {GAME_NAMES[type]}
             </li>
           ))}

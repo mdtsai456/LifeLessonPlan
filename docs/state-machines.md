@@ -12,7 +12,7 @@
 - 轉移寫在一個叫 `step(state, event)` 的純函式裡。事件不屬於目前的狀態時，原樣回傳同一個物件。
 - 狀態機只管流程，不管資料。表單欄位、勾選的項目、`revision` 留在頁面自己的 `useState`。
 - 一次只帶一則訊息：錯誤、提示，或問題清單。新的訊息取代舊的；開始送出時清掉。
-- 不用 XState 之類的套件，也不用全域的狀態管理。這些狀態都只屬於一頁。
+- 這些狀態都只屬於一頁，不放進全域。ESLint 會擋下狀態管理套件，以及叫 `busy`、`loading`、`saving` 這類名字的 `useState`。
 
 每個狀態機的事件與轉移不在這裡重抄。看該檔案裡型別上方的圖，以及它的測試；測試涵蓋每一條轉移，包含不接受的事件。
 
@@ -26,7 +26,7 @@
 | `Copy` | `web/src/copy.tsx` | 複製面板 | `choosing` 選學生；`copying` 複製中；`copied` 顯示每位學生的結果 |
 | `Session` | `web/src/auth.tsx` | 整個網站的登入狀態 | `checking` 第一次確認中；`signedOut`；`signedIn`；`expired` 做事途中登入過期 |
 
-測試在同名的測試檔（`request.test.ts`、`editor.test.ts`、`materials.test.tsx`、`copy.test.tsx`、`auth.test.tsx`）。
+測試在同名的測試檔。這張表由 `web/checks/docs.test.ts` 對照程式：寫了 `step` 的檔案沒列進來，或狀態的名字對不上，測試會失敗。
 
 ## 新頁面該用哪一個
 

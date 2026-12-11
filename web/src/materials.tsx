@@ -138,10 +138,18 @@ export function MaterialsPage() {
   }, [filters, reloads])
 
   useEffect(() => {
+    let current = true
     api<{ items: Generation[] }>('/api/generations').then(
-      (result) => setGenerations(result.items),
-      (caught) => dispatch({ type: 'loadFailed', error: messageOf(caught) }),
+      (result) => {
+        if (current) setGenerations(result.items)
+      },
+      (caught) => {
+        if (current) dispatch({ type: 'loadFailed', error: messageOf(caught) })
+      },
     )
+    return () => {
+      current = false
+    }
   }, [reloads, tick])
 
   const generating = generations.some((generation) => generation.status === 'running')

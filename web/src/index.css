@@ -581,6 +581,10 @@ label.check {
   font-weight: 400;
 }
 
+fieldset > label.check + label.check {
+  margin-top: 0.25rem;
+}
+
 label.check input {
   flex: none;
   width: 1.25rem;
@@ -600,6 +604,11 @@ details.panel .plain .row {
 }
 
 /* The panel's gap does not reach inside an open <details>. */
+details.panel > .row,
+details.panel > .row + button {
+  margin-top: 0.5rem;
+}
+
 details.panel .plain + form {
   margin-top: 0.875rem;
 }

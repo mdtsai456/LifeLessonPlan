@@ -39,6 +39,15 @@ def test_random_mode_refuses_to_overwrite_an_earlier_csv(engine: Engine, tmp_pat
     with pytest.raises(FileExistsError):
         main(["create", "--mode", "random", "--out", str(out)])
     assert out.read_text() == "keep"
+    assert count(engine) == 0  # no account whose password nobody has
+
+
+def test_random_mode_creates_nothing_when_the_csv_cannot_be_written(
+    engine: Engine, tmp_path: Path
+) -> None:
+    with pytest.raises(FileNotFoundError):
+        main(["create", "--mode", "random", "--out", str(tmp_path / "missing" / "teachers.csv")])
+    assert count(engine) == 0
 
 
 def test_random_mode_requires_an_output_file(engine: Engine) -> None:

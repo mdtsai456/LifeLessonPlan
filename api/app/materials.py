@@ -233,6 +233,14 @@ def delete_material(material_id: int, request: Request, teacher: Teacher, sessio
     )
     if in_use:
         raise ApiError(409, "material_in_use", f"還有 {in_use} 份配置使用這個素材，不能刪除")
+    generating = session.scalar(
+        select(func.count())
+        .select_from(db.Generation)
+        .where(db.Generation.source_material_id == material.id)
+    )
+    if generating:
+        message = f"還有 {generating} 個生成結果使用這個素材，不能刪除"
+        raise ApiError(409, "material_in_use", message)
     keys = (material.object_key, material.thumbnail_key)
     session.delete(material)
     session.commit()

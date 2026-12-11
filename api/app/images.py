@@ -38,6 +38,9 @@ def process(upload: bytes) -> Processed:
         with Image.open(io.BytesIO(upload)) as probe:
             if probe.format not in ACCEPTED:
                 raise ApiError(422, "unsupported_file", "只接受 PNG、JPEG 或 WebP 圖片")
+            if probe.width * probe.height > IMAGES["max_pixels"]:
+                message = f"圖片太大：長 × 寬不能超過 {IMAGES['max_pixels'] // 10_000:,} 萬像素"
+                raise ApiError(422, "unsupported_file", message)
             probe.verify()
         # verify() leaves the image unusable, so open it again to read the pixels.
         with Image.open(io.BytesIO(upload)) as opened:

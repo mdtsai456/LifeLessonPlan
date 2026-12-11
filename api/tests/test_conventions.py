@@ -15,7 +15,7 @@ from app import db
 
 # These create a row without an Idempotency-Key, and why sending them twice is safe.
 CREATES_WITHOUT_A_KEY = {
-    # The second request finds the generation no longer "ready" and gets a 409.
+    # The generation is gone once confirmed, so a second request gets a 404.
     "/api/generations/{generation_id}/confirm",
 }
 

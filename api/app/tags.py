@@ -81,5 +81,11 @@ def delete_tag(tag_id: int, teacher: Teacher, session: WriteDb) -> None:
     )
     if in_use:
         raise ApiError(409, "tag_not_empty", f"這個種類底下還有 {in_use} 個素材，不能刪除")
+    generating = session.scalar(
+        select(func.count()).select_from(db.Generation).where(db.Generation.tag_id == tag.id)
+    )
+    if generating:
+        message = f"還有 {generating} 個生成結果要放進這個種類，不能刪除"
+        raise ApiError(409, "tag_not_empty", message)
     session.delete(tag)
     session.commit()

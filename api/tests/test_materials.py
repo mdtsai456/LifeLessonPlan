@@ -9,7 +9,7 @@ from PIL import Image
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
-from app import db, materials
+from app import db, images, materials
 from app.storage import FolderStorage
 from tests.conftest import make_client
 
@@ -153,6 +153,25 @@ def test_files_over_the_size_limit_are_rejected(
 
 def test_the_configured_limit_is_10_mb() -> None:
     assert materials.MAX_UPLOAD_BYTES == 10 * 1024 * 1024
+
+
+def test_images_with_too_many_pixels_are_rejected(
+    teacher: TestClient, monkeypatch: pytest.MonkeyPatch, engine: Engine
+) -> None:
+    """A small file can still hold a huge picture, and decoding it takes memory per pixel."""
+    data = png((40, 30))
+    monkeypatch.setitem(images.IMAGES, "max_pixels", 40 * 30 - 1)
+    too_many = upload(teacher, data)
+    monkeypatch.setitem(images.IMAGES, "max_pixels", 40 * 30)
+    just_fits = upload(teacher, data)
+
+    assert (too_many.status_code, too_many.json()["code"]) == (422, "unsupported_file")
+    assert just_fits.status_code == 201
+    assert material_rows(engine) == 1
+
+
+def test_the_configured_pixel_limit_is_60_million() -> None:
+    assert images.IMAGES["max_pixels"] == 60_000_000
 
 
 def test_upload_needs_an_existing_tag_a_name_and_login(

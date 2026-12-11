@@ -215,6 +215,20 @@ def test_each_ip_is_limited_per_minute_even_with_wrong_credentials(
     assert is_error(flow(client, "Code9", {}), 429, "rate_limited")
 
 
+def test_the_ip_is_the_one_railway_saw_and_not_one_the_caller_wrote(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Railway's edge sets X-Real-IP; X-Forwarded-For may start with whatever the caller sent."""
+    monkeypatch.setitem(unity.UNITY, "rate_per_ip_per_minute", 3)
+    for n in range(3):
+        sent = {"X-Real-IP": "203.0.113.7", "X-Forwarded-For": f"198.51.100.{n}"}
+        assert flow(client, f"Code{n}", sent).status_code == 401
+
+    sent = {"X-Real-IP": "203.0.113.7", "X-Forwarded-For": "198.51.100.9"}
+    assert is_error(flow(client, "Code9", sent), 429, "rate_limited")
+    assert flow(client, "Code9", {"X-Real-IP": "203.0.113.8"}).status_code == 401
+
+
 def test_the_limits_come_from_the_settings_file() -> None:
     assert unity.UNITY["rate_per_student_per_minute"] == 120
     assert unity.UNITY["rate_per_ip_per_minute"] == 3000

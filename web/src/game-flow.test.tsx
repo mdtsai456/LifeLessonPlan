@@ -440,7 +440,12 @@ test('problems the server finds are listed with the node they are about', async 
   const alert = await screen.findByRole('alert')
   expect(within(alert).getAllByRole('listitem')).toHaveLength(2)
   expect(alert.textContent).toContain('「翻牌甲」：這份配置不屬於這位學生')
-  expect(screen.getByRole('button', { name: '編輯遊戲「翻牌甲」' }).className).toContain('broken')
+  // The alert is the page's own; the node is redrawn a render later.
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '編輯遊戲「翻牌甲」' }).className).toContain(
+      'broken',
+    ),
+  )
 })
 
 test('on a conflict the teacher can overwrite, even when the flow was deleted meanwhile', async () => {

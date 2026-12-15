@@ -1866,6 +1866,12 @@ button.material[aria-expanded='true'] {
   max-width: none;
 }
 
+/* Not zoomed: the whole picture fits the box, so the box has nothing to scroll. */
+.zoomed[data-zoom='0'] img {
+  max-height: min(60vh, 24rem);
+  object-fit: contain;
+}
+
 .zoomed[data-zoom='1'] img {
   width: 150%;
 }

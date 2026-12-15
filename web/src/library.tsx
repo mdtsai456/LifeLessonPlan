@@ -13,6 +13,7 @@ import { TagList, TaskBadge } from './library-tags.tsx'
 import { Tasks } from './library-tasks.tsx'
 import { Upload } from './library-upload.tsx'
 import { messageOf, useRequest } from './request.ts'
+import type { Message } from './request.ts'
 
 const TABS: Record<Tab, { label: string; Icon: Icon }> = {
   browse: { label: '瀏覽素材', Icon: ImagesSquare },
@@ -101,7 +102,7 @@ function LibraryLink({ current, tasks }: { current?: 'page' | 'true'; tasks: Gen
 const loadTags = () => api<{ items: Tag[] }>('/api/tags').then(({ items }) => items)
 
 export function LibraryPage() {
-  const { state, run, refuse } = useRequest(loadTags)
+  const { state, run, refuse, dismiss } = useRequest(loadTags)
   const [reloads, setReloads] = useState(0)
   const tasks = useGenerations(reloads)
   const me = teacherOf(useAuth().session)?.username
@@ -117,6 +118,29 @@ export function LibraryPage() {
   useEffect(() => {
     whereNow.current = asking
   })
+  // A message is about what was just done, so it goes when the teacher moves to another tag or
+  // tab. The place is compared, not the address: an address being put right is not a move.
+  // A move the page makes itself, through `go`, takes the message along.
+  const told = useRef<{ where: string | null; message: Message | null; led: boolean }>({
+    where: null,
+    message: null,
+    led: false,
+  })
+  useEffect(() => {
+    const before = told.current
+    const message = state.status === 'ready' ? state.message : null
+    const where =
+      state.status === 'ready' || state.status === 'working'
+        ? hrefOf(placeOf(search, state.data))
+        : null
+    const moved = where !== before.where
+    told.current = { where, message, led: before.led && !moved }
+    if (message && message === before.message && moved && !before.led) dismiss()
+  })
+  const go = (to: Place) => {
+    if (hrefOf(to) !== told.current.where) told.current.led = true
+    navigate(hrefOf(to))
+  }
   // Where the last request came from, which is where its refusal is shown.
   const [from, setFrom] = useState<'tags' | 'page'>('page')
 
@@ -180,6 +204,7 @@ export function LibraryPage() {
           working={working}
           error={besideTags ? message.text : null}
           send={send}
+          go={go}
           refuse={(error) => {
             setFrom('tags')
             refuse(error)
@@ -224,7 +249,7 @@ export function LibraryPage() {
             onUploaded={() => {
               // A teacher who has gone elsewhere meanwhile is left there, with the notice.
               if (LIBRARY + whereNow.current === hrefOf({ tag, tab: 'upload' }))
-                navigate(hrefOf({ tag, tab: 'browse' }))
+                go({ tag, tab: 'browse' })
             }}
             send={send}
           />

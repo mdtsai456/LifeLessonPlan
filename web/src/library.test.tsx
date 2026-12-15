@@ -1013,6 +1013,11 @@ test('a picture is uploaded into the tag that is open, and the teacher is shown 
   await act(async () => uploads[0].respond(201, { id: 9 }))
   await waitFor(() => expect(address()).toBe('/materials?tag=2'))
   expect(page().getByRole('status')).toHaveTextContent('已上傳「蘋果」')
+  // The notice is about what was just done: it does not follow the teacher to another tab.
+  fireEvent.click(screen.getByRole('link', { name: '生成圖片' }))
+  await waitFor(() => expect(page().queryByRole('status')).toBeNull())
+  fireEvent.click(screen.getByRole('link', { name: '瀏覽素材' }))
+  expect(page().queryByRole('status')).toBeNull()
   expect(calls.filter((call) => call.path === '/api/tags')).toHaveLength(2)
   // Nothing asked which tag: there is nothing to pick one with.
   expect(document.querySelector('select')).toBeNull()
@@ -1104,6 +1109,9 @@ test('a teacher who leaves while a picture uploads is left where they went, and 
   expect(address()).toBe('/materials?tag=2&tab=image')
   expect(screen.queryByText('圖片上傳中，請稍候')).toBeNull()
   expect(screen.getByRole('button', { name: '開始生成' })).toBeEnabled()
+
+  fireEvent.click(within(tagList()).getByRole('link', { name: '文具' }))
+  await waitFor(() => expect(page().queryByRole('status')).toBeNull())
 })
 
 test('each tag keeps what was filled in and not sent, across tags and tabs', async () => {

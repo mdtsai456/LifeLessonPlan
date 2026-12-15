@@ -3,12 +3,13 @@ import type { Icon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { api } from './api.ts'
+import { teacherOf, useAuth } from './auth.tsx'
 import { Layout } from './layout.tsx'
-import { badgeOf, hrefOf, LIBRARY, placeOf, tabsOf, tasksOf } from './library-model.ts'
-import type { Generation, Place, Tab, Tag } from './library-model.ts'
+import { Browse } from './library-browse.tsx'
+import { EVERYTHING, hrefOf, LIBRARY, placeOf, tabsOf, tasksOf } from './library-model.ts'
+import type { Generation, Place, Send, Tab, Tag } from './library-model.ts'
+import { TagList, TaskBadge } from './library-tags.tsx'
 import { messageOf, useRequest } from './request.ts'
-
-const EVERYTHING = '全部素材'
 
 const TABS: Record<Tab, { label: string; Icon: Icon }> = {
   browse: { label: '瀏覽素材', Icon: ImagesSquare },
@@ -53,92 +54,6 @@ function useGenerations() {
   return tasks
 }
 
-/** How many tasks wait for the teacher, or a turning ring while the only ones left are running. */
-function TaskCount({ tasks }: { tasks: Generation[] }) {
-  const badge = badgeOf(tasks)
-  if (badge.kind === 'none') return null
-  return (
-    <span className="task-badge" data-kind={badge.kind}>
-      {badge.kind === 'waiting' ? badge.count : null}
-    </span>
-  )
-}
-
-/** The same, as a link to the tasks of one tag. */
-function TaskBadge({
-  name,
-  tag,
-  tasks,
-}: {
-  name: string
-  tag: number | null
-  tasks: Generation[]
-}) {
-  const badge = badgeOf(tasks)
-  if (badge.kind === 'none') return null
-  const waiting = badge.kind === 'waiting'
-  return (
-    <Link
-      className="task-badge"
-      data-kind={badge.kind}
-      to={hrefOf({ tag, tab: 'tasks' })}
-      aria-label={`${name}的生成任務，${badge.count} 筆${waiting ? '待處理' : '生成中'}`}
-    >
-      {waiting ? badge.count : null}
-    </Link>
-  )
-}
-
-function TagList({ tags, place, tasks }: { tags: Tag[]; place: Place; tasks: Generation[] }) {
-  // Only a narrow screen folds the list; on a wide one it is always shown.
-  const [open, setOpen] = useState(false)
-  const current = useRef<HTMLAnchorElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
-  const name = tags.find(({ id }) => id === place.tag)?.name ?? EVERYTHING
-
-  useEffect(() => {
-    current.current?.scrollIntoView({ block: 'nearest' })
-  }, [place.tag, open])
-
-  function choose() {
-    setOpen(false)
-    // Folding hides the link that was just followed; without this the keyboard is left nowhere.
-    // On a wide screen the button is not shown, and the link keeps the focus.
-    toggle.current?.focus()
-  }
-
-  return (
-    <nav className="tags" aria-label="素材種類" data-open={open}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls="library-tags"
-        ref={toggle}
-        onClick={() => setOpen(!open)}
-      >
-        {open ? '收合種類' : '選擇種類'}
-        <strong>{name}</strong>
-        {place.tag !== null && <TaskCount tasks={tasksOf(tasks, place.tag)} />}
-      </button>
-      <ul className="plain" id="library-tags">
-        {tags.map((tag) => (
-          <li key={tag.id}>
-            <Link
-              to={hrefOf({ tag: tag.id, tab: 'browse' })}
-              aria-current={tag.id === place.tag ? 'page' : undefined}
-              ref={tag.id === place.tag ? current : undefined}
-              onClick={choose}
-            >
-              {tag.name}
-            </Link>
-            <TaskBadge name={tag.name} tag={tag.id} tasks={tasksOf(tasks, tag.id)} />
-          </li>
-        ))}
-      </ul>
-    </nav>
-  )
-}
-
 function Tabs({ place, count }: { place: Place; count: number }) {
   const current = useRef<HTMLAnchorElement>(null)
 
@@ -180,10 +95,16 @@ function LibraryLink({ current, tasks }: { current?: 'page' | 'true'; tasks: Gen
   )
 }
 
+const loadTags = () => api<{ items: Tag[] }>('/api/tags').then(({ items }) => items)
+
 export function LibraryPage() {
-  const { state } = useRequest(() => api<{ items: Tag[] }>('/api/tags').then(({ items }) => items))
+  const { state, run, refuse } = useRequest(loadTags)
   const tasks = useGenerations()
+  const me = teacherOf(useAuth().session)?.username
   const [search] = useSearchParams()
+  const [reloads, setReloads] = useState(0)
+  // Where the last request came from, which is where its refusal is shown.
+  const [from, setFrom] = useState<'tags' | 'page'>('page')
 
   if (state.status === 'loading' || state.status === 'unavailable')
     return (
@@ -200,11 +121,29 @@ export function LibraryPage() {
     )
 
   const tags = state.data
+
+  // After what was sent has worked the tags are read again: their counts follow the materials.
+  // Should that reading fail, what was done is still reported, over the tags as they were.
+  const send: Send = (origin, action) => {
+    setFrom(origin)
+    return run(async () => {
+      try {
+        const notice = await action()
+        return { data: await loadTags().catch(() => tags), notice }
+      } finally {
+        setReloads((before) => before + 1)
+      }
+    })
+  }
   const place = placeOf(search, tags)
   const asked = search.toString()
-  if (hrefOf(place) !== (asked ? `${LIBRARY}?${asked}` : LIBRARY))
-    return <Navigate to={hrefOf(place)} replace />
+  // An address that names nothing real is put right while the page it meant is already shown.
+  // Showing only the redirect would rebuild the tags, and lose the keyboard's place in them.
+  const astray = hrefOf(place) !== (asked ? `${LIBRARY}?${asked}` : LIBRARY)
 
+  const working = state.status === 'working'
+  const message = state.status === 'ready' ? state.message : null
+  const besideTags = message?.kind === 'error' && from === 'tags'
   const inView = tasksOf(tasks.items, place.tag)
   const { label, Icon } = TABS[place.tab]
   return (
@@ -215,17 +154,47 @@ export function LibraryPage() {
           tasks={tasks.items}
         />
       }
-      aside={<TagList tags={tags} place={place} tasks={tasks.items} />}
+      aside={
+        <TagList
+          tags={tags}
+          place={place}
+          tasks={tasks.items}
+          me={me}
+          working={working}
+          error={besideTags ? message.text : null}
+          send={send}
+          refuse={(error) => {
+            setFrom('tags')
+            refuse(error)
+          }}
+        />
+      }
     >
       <main>
+        {astray && <Navigate to={hrefOf(place)} replace />}
         <h2>{tags.find(({ id }) => id === place.tag)?.name ?? EVERYTHING}</h2>
         <Tabs place={place} count={inView.length} />
+        {message && !besideTags && (
+          <p role={message.kind === 'error' ? 'alert' : 'status'}>{message.text}</p>
+        )}
         {tasks.error && <p role="alert">{tasks.error}</p>}
-        <div className="empty">
-          <Icon weight="fill" aria-hidden />
-          <p>「{label}」還在準備中</p>
-          新的素材庫正在分批完成，這個分頁之後會開放。
-        </div>
+        {place.tab === 'browse' ? (
+          <Browse
+            key={place.tag}
+            place={place}
+            tags={tags}
+            me={me}
+            working={working}
+            reloads={reloads}
+            send={send}
+          />
+        ) : (
+          <div className="empty">
+            <Icon weight="fill" aria-hidden />
+            <p>「{label}」還在準備中</p>
+            新的素材庫正在分批完成，這個分頁之後會開放。
+          </div>
+        )}
       </main>
     </Layout>
   )

@@ -22,6 +22,15 @@ export type Generation = {
   created_at: string
 }
 
+/** What every material together is called, where a tag's name would be. */
+export const EVERYTHING = '全部素材'
+
+/**
+ * Sends one request for the page, which sends one at a time. `from` says where a refusal is
+ * shown: beside the tags, or over the page. The action returns the notice to show when it worked.
+ */
+export type Send = (from: 'tags' | 'page', action: () => Promise<string>) => Promise<void>
+
 /** Where the library is served. No page links here until it replaces `/materials`. */
 export const LIBRARY = '/materials-next'
 

@@ -440,7 +440,12 @@ test('problems the server finds are listed with the node they are about', async 
   const alert = await screen.findByRole('alert')
   expect(within(alert).getAllByRole('listitem')).toHaveLength(2)
   expect(alert.textContent).toContain('「翻牌甲」：這份配置不屬於這位學生')
-  expect(screen.getByRole('button', { name: '編輯遊戲「翻牌甲」' }).className).toContain('broken')
+  // The alert is the page's own; the node is redrawn a render later.
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '編輯遊戲「翻牌甲」' }).className).toContain(
+      'broken',
+    ),
+  )
 })
 
 test('on a conflict the teacher can overwrite, even when the flow was deleted meanwhile', async () => {
@@ -619,8 +624,9 @@ test('an option to stop cannot be added to a flow that is full', async () => {
     status: 200,
     body: { revision: 1, edges: full.edges, nodes: full.nodes.map((n) => ({ ...n, ...at })) },
   })
-  await screen.findByText('50 / 50')
-  fireEvent.click(screen.getByRole('button', { name: /編輯選擇「沒有題目的選擇」/ }))
+  // The count is there a render before the nodes are: React Flow takes them in an effect.
+  fireEvent.click(await screen.findByRole('button', { name: /編輯選擇「沒有題目的選擇」/ }))
+  expect(screen.getByText('50 / 50')).toBeTruthy()
   fireEvent.click(dialog().getByRole('button', { name: '題目與文字' }))
   expect(screen.getByRole('button', { name: '加一個讓學生結束的選項' })).toBeDisabled()
   expect(screen.getByText(/已經有 50 個節點/)).toBeTruthy()
@@ -658,7 +664,7 @@ test('going to the picker from the widened canvas brings the picker back', async
   start({ status: 200, body: FLOW })
   fireEvent.click(await screen.findByRole('button', { name: '放大' }))
   expect(document.querySelector('.flow-editor')!.hasAttribute('data-wide')).toBe(true)
-  fireEvent.click(screen.getByRole('button', { name: '編輯遊戲「翻牌甲」' }))
+  fireEvent.click(await screen.findByRole('button', { name: '編輯遊戲「翻牌甲」' }))
   fireEvent.click(dialog().getByRole('button', { name: '更換配置' }))
   expect(document.querySelector('.flow-editor')!.hasAttribute('data-wide')).toBe(false)
 })

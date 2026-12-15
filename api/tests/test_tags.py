@@ -59,9 +59,58 @@ def test_resending_a_tag_with_the_same_key_creates_one(teacher: TestClient) -> N
     assert len(teacher.get("/api/tags").json()["items"]) == 5
 
 
-def test_tags_cannot_be_renamed(teacher: TestClient) -> None:
+def rename(client: TestClient, tag_id: int, name: str) -> Response:
+    response: Response = client.patch(f"/api/tags/{tag_id}", json={"name": name})
+    return response
+
+
+def test_the_creator_can_rename_a_tag_and_only_the_name_changes(
+    teacher: TestClient, other: TestClient
+) -> None:
     tag = add_tag(teacher, "文具").json()
-    assert teacher.patch(f"/api/tags/{tag['id']}", json={"name": "玩具"}).status_code == 405
+    material = upload(other, png(), tag_id=tag["id"], is_private=True).json()
+
+    renamed = rename(teacher, tag["id"], " 玩具 ")
+
+    assert renamed.status_code == 200
+    expected = {**tag, "name": "玩具", "material_count": 1}
+    assert renamed.json() == expected
+    assert other.get("/api/tags").json()["items"][-1] == expected
+    inside = other.get("/api/materials", params={"tag_id": tag["id"]}).json()["items"]
+    assert [item["id"] for item in inside] == [material["id"]]
+
+
+def test_only_the_creator_can_rename_and_system_tags_never(
+    teacher: TestClient, other: TestClient
+) -> None:
+    tag = add_tag(teacher, "文具").json()
+
+    for client, tag_id in ((other, tag["id"]), (teacher, 1)):
+        response = rename(client, tag_id, "玩具")
+        assert response.status_code == 403
+        assert response.json()["code"] == "forbidden"
+    assert rename(teacher, 999, "玩具").status_code == 404
+    assert [item["name"] for item in teacher.get("/api/tags").json()["items"]] == [*SYSTEM, "文具"]
+
+
+def test_a_tag_cannot_be_renamed_to_a_name_that_is_taken_or_not_allowed(
+    teacher: TestClient, other: TestClient
+) -> None:
+    tag = add_tag(teacher, "文具").json()
+    add_tag(other, "玩具")
+
+    for name in ("玩具", "水果類"):
+        response = rename(teacher, tag["id"], name)
+        assert response.status_code == 409
+        assert response.json()["code"] == "tag_name_taken"
+    for name in ("   ", "字" * 51):
+        assert rename(teacher, tag["id"], name).status_code == 422
+    more = teacher.patch(f"/api/tags/{tag['id']}", json={"name": "新名", "is_system": True})
+    assert more.status_code == 422
+    assert teacher.get("/api/tags").json()["items"][-2]["name"] == "文具"
+
+    assert rename(teacher, tag["id"], "文具").status_code == 200
+    assert rename(teacher, tag["id"], "字" * 50).status_code == 200
 
 
 def test_the_creator_can_delete_an_empty_tag(teacher: TestClient) -> None:

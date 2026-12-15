@@ -67,6 +67,27 @@ def create_tag(
     return run_once(session, teacher.id, key, "POST /api/tags", body.model_dump(), 201, create)
 
 
+@router.patch("/{tag_id}")
+def rename_tag(tag_id: int, body: TagInput, teacher: Teacher, session: WriteDb) -> dict[str, Any]:
+    tag = session.get(db.Tag, tag_id)
+    if tag is None:
+        raise ApiError(404, "not_found", "找不到這個種類")
+    if tag.is_system:
+        raise ApiError(403, "forbidden", "系統種類不能重新命名")
+    if tag.created_by != teacher.id:
+        raise ApiError(403, "forbidden", "只有建立者可以重新命名這個種類")
+    taken = select(db.Tag).where(db.Tag.name == body.name, db.Tag.id != tag.id)
+    if session.scalar(taken) is not None:
+        raise ApiError(409, "tag_name_taken", f"已經有名為「{body.name}」的種類")
+    tag.name = body.name
+    materials = session.scalar(
+        select(func.count()).select_from(db.Material).where(db.Material.tag_id == tag.id)
+    )
+    renamed = to_json(tag, teacher.username, materials or 0)
+    session.commit()
+    return renamed
+
+
 @router.delete("/{tag_id}", status_code=204)
 def delete_tag(tag_id: int, teacher: Teacher, session: WriteDb) -> None:
     tag = session.get(db.Tag, tag_id)

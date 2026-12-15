@@ -208,9 +208,7 @@ export function MarketFields(props: {
 
       {AREAS.map((area) => (
         <fieldset key={area.id}>
-          <legend>
-            {area.name}（{area.slots} 格{area.tag ? `，只能放「${area.tag}」` : ''}）
-          </legend>
+          <legend>{area.name}</legend>
           <div className="row wrap">
             {Array.from({ length: area.slots }, (_, index) => {
               const slotId = `${area.id}-${index + 1}`
@@ -299,7 +297,7 @@ export function MarketFields(props: {
 
       {ordered(market) && (
         <fieldset>
-          <legend>購物清單（{market.order.length} 項，學生要依序購買）</legend>
+          <legend>購物清單</legend>
           <ol className="row wrap plain">
             {market.order.map((id, index) => (
               <li key={index}>

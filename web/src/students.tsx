@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
-import { Student as StudentIcon, UsersThree } from '@phosphor-icons/react'
 import { api } from './api.ts'
 import { useArrival } from './arrival.ts'
 import { useRequest } from './request.ts'
@@ -144,10 +143,7 @@ export function StudentsPage() {
       {message?.kind === 'error' && <p role="alert">{message.text}</p>}
       {message?.kind === 'notice' && <p role="status">{message.text}</p>}
       {items.length === 0 && (
-        <p className="empty">
-          <UsersThree weight="fill" aria-hidden />
-          還沒有學生。在上方輸入名稱新增一位，或用「貼上名單」一次建立全班。
-        </p>
+        <p className="empty">還沒有學生。在上方輸入名稱新增一位，或用「貼上名單」一次建立全班。</p>
       )}
       <ul className="students" {...arrival}>
         {items.map((student) => (
@@ -170,9 +166,6 @@ export function StudentsPage() {
               </form>
             ) : (
               <div className="row">
-                <span className="avatar">
-                  <StudentIcon weight="fill" aria-hidden />
-                </span>
                 <span className="name">{student.display_name}</span>
                 <code>{student.code}</code>
                 <span className="row">

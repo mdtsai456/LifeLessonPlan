@@ -375,7 +375,7 @@ test('an addition that would pass the node limit is refused with the numbers', a
     status: 200,
     body: { revision: 1, edges: full.edges, nodes: full.nodes.map((node) => ({ ...node, ...at })) },
   })
-  await screen.findByText('50 / 50')
+  await screen.findByText('節點 50 / 50')
   tick(/買早餐/)
   expect(screen.getByRole('alert').textContent).toContain(
     '目前有 50 個節點，加入後會是 51 個，超過上限 50 個',
@@ -626,7 +626,7 @@ test('an option to stop cannot be added to a flow that is full', async () => {
   })
   // The count is there a render before the nodes are: React Flow takes them in an effect.
   fireEvent.click(await screen.findByRole('button', { name: /編輯選擇「沒有題目的選擇」/ }))
-  expect(screen.getByText('50 / 50')).toBeTruthy()
+  expect(screen.getByText('節點 50 / 50')).toBeTruthy()
   fireEvent.click(dialog().getByRole('button', { name: '題目與文字' }))
   expect(screen.getByRole('button', { name: '加一個讓學生結束的選項' })).toBeDisabled()
   expect(screen.getByText(/已經有 50 個節點/)).toBeTruthy()
@@ -754,7 +754,7 @@ test('after adding to every branch the next activity goes to every branch again'
   expect(document.querySelector('.flow-place')!.textContent).toContain('的所有分支')
   tick(/翻牌甲/)
   click('加入流程')
-  expect(screen.getByText(`${FLOW.nodes.length + 2} / 50`)).toBeTruthy()
+  expect(screen.getByText(`節點 ${FLOW.nodes.length + 2} / 50`)).toBeTruthy()
 })
 
 test('the wording panel says that adding and removing an option do not wait', async () => {

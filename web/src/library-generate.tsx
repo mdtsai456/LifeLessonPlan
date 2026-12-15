@@ -305,7 +305,7 @@ export function Generate({
       </button>
       {uploading && <small>圖片上傳中，請稍候</small>}
       {started && (
-        <Link className="pill" to={hrefOf({ tag, tab: 'tasks' })} state={{ task: started.id }}>
+        <Link to={hrefOf({ tag, tab: 'tasks' })} state={{ task: started.id }}>
           查看任務
         </Link>
       )}

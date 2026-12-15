@@ -9,11 +9,11 @@ export const GAME_NAMES: Record<string, string> = {
 }
 
 export const GAME_CARDS = [
-  { type: 'memory_match', Icon: Cards, hint: '記住位置，翻出相同的一對' },
-  { type: 'decision_parkour', Icon: PersonSimpleRun, hint: '邊跑邊選左、中、右跑道' },
-  { type: 'sort_arena', Icon: SoccerBall, hint: '把物品踢進正確的球門' },
-  { type: 'pair_vacuum', Icon: Broom, hint: '用吸塵器吸起成對的物品' },
-  { type: 'market_shopping', Icon: ShoppingCart, hint: '依清單和預算採買' },
+  { type: 'memory_match', Icon: Cards },
+  { type: 'decision_parkour', Icon: PersonSimpleRun },
+  { type: 'sort_arena', Icon: SoccerBall },
+  { type: 'pair_vacuum', Icon: Broom },
+  { type: 'market_shopping', Icon: ShoppingCart },
 ]
 
 export const GAME_ICONS = Object.fromEntries(GAME_CARDS.map(({ type, Icon }) => [type, Icon]))

@@ -1,4 +1,3 @@
-import { SmileySad } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { GAME_CARDS, GAME_ICONS, GAME_NAMES } from './games.ts'
@@ -22,7 +21,6 @@ export function Picker(props: {
   if (props.configurations.length === 0)
     return (
       <div className="empty">
-        <SmileySad weight="fill" aria-hidden />
         <p>這位學生還沒有遊戲配置</p>
         <Link to={props.manage}>先去建立遊戲配置</Link>
       </div>
@@ -68,7 +66,7 @@ export function Picker(props: {
         {shown.map((item) => {
           const Icon = GAME_ICONS[item.game_type]
           return (
-            <label key={item.id} className="config-card" data-game={item.game_type}>
+            <label key={item.id} className="config-card">
               <input
                 type={props.many ? 'checkbox' : 'radio'}
                 name="configuration"
@@ -87,14 +85,12 @@ export function Picker(props: {
       {shown.length === 0 && (
         <p className="config-none">找不到符合的配置，換個關鍵字或分類試試。</p>
       )}
-      {props.many && (
+      {props.many && props.chosen.length > 0 && (
         <p className="row config-count">
           已選 {props.chosen.length} 個
-          {props.chosen.length > 0 && (
-            <button type="button" className="danger" onClick={() => props.onChoose([])}>
-              清除
-            </button>
-          )}
+          <button type="button" className="danger" onClick={() => props.onChoose([])}>
+            清除
+          </button>
         </p>
       )}
     </>

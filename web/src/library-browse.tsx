@@ -1,7 +1,6 @@
 import {
   Cube,
   Image,
-  ImagesSquare,
   LockSimple,
   MagnifyingGlass,
   MagnifyingGlassMinus,
@@ -168,14 +167,12 @@ function Details({
           {material.type === 'image' && (
             <div className="row wrap">
               <Link
-                className="pill"
                 to={hrefOf({ tag: material.tag_id, tab: 'image' })}
                 onClick={() => onUse(material, 'image')}
               >
                 用這張圖生成圖片
               </Link>
               <Link
-                className="pill"
                 to={hrefOf({ tag: material.tag_id, tab: 'model' })}
                 onClick={() => onUse(material, 'model')}
               >
@@ -351,7 +348,6 @@ export function Browse({
         !found.error && <p className="loading">載入中…</p>
       ) : page.total === 0 ? (
         <div className="empty">
-          <ImagesSquare weight="fill" aria-hidden />
           {filtered ? (
             <>
               <p>沒有符合的素材</p>
@@ -376,7 +372,6 @@ export function Browse({
         </div>
       ) : (
         <>
-          <p className="total">共 {page.total} 個素材</p>
           <ul className="materials" onKeyDown={onKeyDown} {...arrival}>
             {page.items.map((material) => {
               const mine = material.created_by === me
@@ -393,7 +388,7 @@ export function Browse({
                   >
                     <img src={`/api/materials/${material.id}/thumbnail`} alt="" loading="lazy" />
                     <span className="row wrap">
-                      <TypeBadge type={material.type} />
+                      {material.type === 'model' && <TypeBadge type={material.type} />}
                       {material.is_private && (
                         <span className="badge">
                           <LockSimple weight="fill" aria-hidden />
@@ -402,10 +397,16 @@ export function Browse({
                       )}
                     </span>
                     <strong>{material.name}</strong>
-                    <small>
-                      {place.tag === null && `${tagName(material.tag_id)} · `}
-                      {mine ? '我建立的' : material.created_by}
-                    </small>
+                    {(place.tag === null || !mine) && (
+                      <small>
+                        {[
+                          place.tag === null && tagName(material.tag_id),
+                          !mine && material.created_by,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                    )}
                   </button>
                 </li>,
                 open && (
@@ -423,25 +424,27 @@ export function Browse({
               ]
             })}
           </ul>
-          <div className="row pages">
-            <button
-              type="button"
-              disabled={page.page <= 1}
-              onClick={() => show({ ...filters, page: page.page - 1 })}
-            >
-              上一頁
-            </button>
-            <span>
-              第 {page.page} / {last} 頁
-            </span>
-            <button
-              type="button"
-              disabled={page.page >= last}
-              onClick={() => show({ ...filters, page: page.page + 1 })}
-            >
-              下一頁
-            </button>
-          </div>
+          {last > 1 && (
+            <div className="row pages">
+              <button
+                type="button"
+                disabled={page.page <= 1}
+                onClick={() => show({ ...filters, page: page.page - 1 })}
+              >
+                上一頁
+              </button>
+              <span>
+                第 {page.page} / {last} 頁
+              </span>
+              <button
+                type="button"
+                disabled={page.page >= last}
+                onClick={() => show({ ...filters, page: page.page + 1 })}
+              >
+                下一頁
+              </button>
+            </div>
+          )}
         </>
       )}
     </>

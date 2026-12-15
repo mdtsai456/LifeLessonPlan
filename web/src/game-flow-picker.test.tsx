@@ -58,7 +58,6 @@ test('the cards are in the order of the games, each with the name of its game', 
   render(<Shown many />)
   expect(names()).toEqual(['水果配對', '動物配對', '過馬路', '早餐採買'])
   expect(screen.getByLabelText(/過馬路/).closest('label')!.textContent).toBe('過馬路決策跑酷')
-  expect(screen.getByLabelText(/過馬路/).closest('label')!.dataset.game).toBe('decision_parkour')
 })
 
 test('searching and filtering hide cards without losing what is ticked', () => {

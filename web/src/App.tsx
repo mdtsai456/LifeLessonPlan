@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider, LoginForm, RequireAuth, useAuth } from './auth.tsx'
 import { ConfigurationEditor, ConfigurationsPage } from './configurations.tsx'
-import { GAME_CARDS, GAME_NAMES } from './games.ts'
 import { Layout } from './layout.tsx'
 import { LibraryPage } from './library.tsx'
 import { LIBRARY } from './library-model.ts'
@@ -18,21 +17,9 @@ function LoginPage() {
   if (session.status !== 'signedOut') return <Navigate to="/" replace />
   return (
     <main className="login">
-      <div className="login-brand">
-        <h1>生活教案</h1>
-        <ul className="plain" aria-hidden>
-          {GAME_CARDS.map(({ type, Icon }) => (
-            <li key={type} data-game={type}>
-              <Icon weight="fill" aria-hidden />
-              {GAME_NAMES[type]}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="login-side">
-        <img className="logo" src="/itri-logo.png" alt="工業技術研究院" />
-        <LoginForm />
-      </div>
+      <img className="logo" src="/itri-logo.png" alt="工業技術研究院" />
+      <h1>生活教案</h1>
+      <LoginForm />
     </main>
   )
 }

@@ -1028,6 +1028,11 @@ progress {
   max-width: 80rem;
 }
 
+/* The heading's own space below goes to the row it shares with the buttons. */
+.flow-head {
+  margin-bottom: 1.25rem;
+}
+
 .flow-head h2 {
   margin: 0 auto 0 0;
 }

@@ -1,14 +1,16 @@
 import { Cube, Hourglass, ImagesSquare, Shapes, Sparkle, UploadSimple } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api } from './api.ts'
 import { teacherOf, useAuth } from './auth.tsx'
 import { Layout } from './layout.tsx'
 import { Browse } from './library-browse.tsx'
-import { EVERYTHING, hrefOf, LIBRARY, placeOf, tabsOf, tasksOf } from './library-model.ts'
-import type { Generation, Place, Send, Tab, Tag } from './library-model.ts'
+import { Generate } from './library-generate.tsx'
+import { EVERYTHING, hrefOf, LIBRARY, NO_DRAFT, placeOf, tabsOf, tasksOf } from './library-model.ts'
+import type { Draft, Generation, Place, Send, Tab, Tag } from './library-model.ts'
 import { TagList, TaskBadge } from './library-tags.tsx'
+import { Upload } from './library-upload.tsx'
 import { messageOf, useRequest } from './request.ts'
 
 const TABS: Record<Tab, { label: string; Icon: Icon }> = {
@@ -20,7 +22,7 @@ const TABS: Record<Tab, { label: string; Icon: Icon }> = {
 }
 
 /** The teacher's own tasks, kept up to date while one of them is running. */
-function useGenerations() {
+function useGenerations(reloads: number) {
   const [tasks, setTasks] = useState<{ items: Generation[]; error: string | null }>({
     items: [],
     error: null,
@@ -40,7 +42,7 @@ function useGenerations() {
     return () => {
       current = false
     }
-  }, [tick])
+  }, [tick, reloads])
 
   // Asked again five seconds after each answer, so a slow answer is never thrown away for the
   // next one. A list that would not load is asked for again too.
@@ -99,10 +101,20 @@ const loadTags = () => api<{ items: Tag[] }>('/api/tags').then(({ items }) => it
 
 export function LibraryPage() {
   const { state, run, refuse } = useRequest(loadTags)
-  const tasks = useGenerations()
+  const [reloads, setReloads] = useState(0)
+  const tasks = useGenerations(reloads)
   const me = teacherOf(useAuth().session)?.username
   const [search] = useSearchParams()
-  const [reloads, setReloads] = useState(0)
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({})
+  // The picture on its way: the tag it goes into and how much of it has been sent.
+  const [uploaded, setUploaded] = useState<{ tag: number; fraction: number } | null>(null)
+  const navigate = useNavigate()
+  // Where the teacher is now, for what finishes after they may have moved on.
+  const { search: asking } = useLocation()
+  const whereNow = useRef(asking)
+  useEffect(() => {
+    whereNow.current = asking
+  })
   // Where the last request came from, which is where its refusal is shown.
   const [from, setFrom] = useState<'tags' | 'page'>('page')
 
@@ -136,11 +148,15 @@ export function LibraryPage() {
     })
   }
   const place = placeOf(search, tags)
+
+  const edit = (tag: number, change: (draft: Draft) => Draft) =>
+    setDrafts((all) => ({ ...all, [tag]: change(all[tag] ?? NO_DRAFT) }))
   const asked = search.toString()
   // An address that names nothing real is put right while the page it meant is already shown.
   // Showing only the redirect would rebuild the tags, and lose the keyboard's place in them.
   const astray = hrefOf(place) !== (asked ? `${LIBRARY}?${asked}` : LIBRARY)
 
+  const { tag, tab } = place
   const working = state.status === 'working'
   const message = state.status === 'ready' ? state.message : null
   const besideTags = message?.kind === 'error' && from === 'tags'
@@ -185,6 +201,42 @@ export function LibraryPage() {
             tags={tags}
             me={me}
             working={working}
+            reloads={reloads}
+            send={send}
+            onUse={({ id, name, tag_id }, output) =>
+              edit(tag_id, (draft) => ({
+                ...draft,
+                [output]: { ...draft[output], from: 'image', source: { id, name }, key: null },
+              }))
+            }
+          />
+        ) : tag !== null && tab === 'upload' ? (
+          <Upload
+            key={tag}
+            tag={tag}
+            draft={(drafts[tag] ?? NO_DRAFT).upload}
+            edit={(change) => edit(tag, (draft) => ({ ...draft, upload: change(draft.upload) }))}
+            working={working}
+            uploaded={uploaded?.tag === tag ? uploaded.fraction : null}
+            uploading={uploaded !== null}
+            onProgress={(fraction) => setUploaded(fraction === null ? null : { tag, fraction })}
+            onUploaded={() => {
+              // A teacher who has gone elsewhere meanwhile is left there, with the notice.
+              if (LIBRARY + whereNow.current === hrefOf({ tag, tab: 'upload' }))
+                navigate(hrefOf({ tag, tab: 'browse' }))
+            }}
+            send={send}
+          />
+        ) : tag !== null && (tab === 'image' || tab === 'model') ? (
+          <Generate
+            key={`${tag} ${tab}`}
+            tag={tag}
+            output={tab}
+            tags={tags}
+            draft={(drafts[tag] ?? NO_DRAFT)[tab]}
+            edit={(change) => edit(tag, (draft) => ({ ...draft, [tab]: change(draft[tab]) }))}
+            working={working}
+            uploading={uploaded !== null}
             reloads={reloads}
             send={send}
           />

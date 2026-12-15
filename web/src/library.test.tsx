@@ -3,11 +3,15 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AuthProvider } from './auth.tsx'
 import { LibraryPage } from './library.tsx'
-import { fakeServer, holdReply } from './test-server.ts'
+import { fakeServer, fakeUploads, holdReply } from './test-server.ts'
+import type { Call } from './test-server.ts'
 
 beforeEach(() => {
   // jsdom has no layout, so it has nothing to scroll.
   Element.prototype.scrollIntoView = vi.fn()
+  // Nor does it make addresses for files.
+  URL.createObjectURL = vi.fn(() => 'blob:preview')
+  URL.revokeObjectURL = vi.fn()
 })
 
 afterEach(() => {
@@ -964,4 +968,544 @@ test('when the tags cannot be read again after a change, the change is still rep
 
   expect(await page().findByRole('status')).toHaveTextContent('已將「文具」改名為「文具類」')
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+// ---- Uploading
+
+const picture = (name = '蘋果.png', type = 'image/png', size = 1024) => {
+  const file = new File(['x'], name, { type })
+  Object.defineProperty(file, 'size', { value: size })
+  return file
+}
+const fileBox = () => screen.getByLabelText(/^(選擇|更換)圖片/)
+const choose = (file: File) => fireEvent.change(fileBox(), { target: { files: [file] } })
+const uploadButton = () => screen.getByRole('button', { name: '上傳到這個種類' })
+
+test('a picture is uploaded into the tag that is open, and the teacher is shown the tag after', async () => {
+  const { calls } = start('/materials-next?tag=2&tab=upload')
+  const uploads = fakeUploads()
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  expect(uploadButton()).toBeDisabled()
+
+  choose(picture())
+  expect(screen.getByRole('img', { name: '要上傳的圖片' })).toHaveAttribute('src', 'blob:preview')
+  expect(screen.getByText('蘋果.png')).toBeInTheDocument()
+  expect(screen.getByText('1 KB')).toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: '素材名稱' })).toHaveValue('蘋果')
+  fireEvent.click(screen.getByRole('checkbox', { name: '只有我能用' }))
+  fireEvent.click(uploadButton())
+
+  expect(uploads).toHaveLength(1)
+  expect(uploads[0].path).toBe('/api/materials')
+  expect(uploads[0].form.get('tag_id')).toBe('2')
+  expect(uploads[0].form.get('name')).toBe('蘋果')
+  expect(uploads[0].form.get('is_private')).toBe('true')
+  expect((uploads[0].form.get('file') as File).name).toBe('蘋果.png')
+  expect(uploads[0].headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+
+  act(() => uploads[0].progress(1, 4))
+  expect(screen.getByRole('progressbar', { name: '上傳進度' })).toHaveValue(0.25)
+  expect(uploadButton()).toBeDisabled()
+
+  await act(async () => uploads[0].respond(201, { id: 9 }))
+  await waitFor(() => expect(address()).toBe('/materials-next?tag=2'))
+  expect(page().getByRole('status')).toHaveTextContent('已上傳「蘋果」')
+  expect(calls.filter((call) => call.path === '/api/tags')).toHaveLength(2)
+  // Nothing asked which tag: there is nothing to pick one with.
+  expect(document.querySelector('select')).toBeNull()
+})
+
+test('a file of the wrong kind or size is turned down when it is picked, and not kept', async () => {
+  start('/materials-next?tag=2&tab=upload')
+  const uploads = fakeUploads()
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+
+  choose(picture('說明.pdf', 'application/pdf'))
+  expect(page().getByRole('alert')).toHaveTextContent('只接受 PNG、JPEG 或 WebP 圖片。')
+  expect(uploadButton()).toBeDisabled()
+
+  choose(picture('大圖.jpg', 'image/jpeg', 11 * 1024 * 1024))
+  expect(page().getByRole('alert')).toHaveTextContent('檔案有 11.0 MB，超過 10 MB 的上限。')
+  expect(screen.queryByRole('img', { name: '要上傳的圖片' })).toBeNull()
+
+  choose(picture('小圖.webp', 'image/webp'))
+  expect(page().queryByRole('alert')).toBeNull()
+  expect(uploadButton()).toBeEnabled()
+  expect(uploads).toHaveLength(0)
+})
+
+test('a picture can be dropped on the form, and changing it follows the name unless one was written', async () => {
+  start('/materials-next?tag=2&tab=upload')
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+
+  fireEvent.drop(fileBox().closest('label')!, { dataTransfer: { files: [picture('香蕉.png')] } })
+  const name = screen.getByRole('textbox', { name: '素材名稱' })
+  expect(name).toHaveValue('香蕉')
+
+  choose(picture('西瓜.png'))
+  expect(name).toHaveValue('西瓜')
+
+  fireEvent.change(name, { target: { value: '夏天的西瓜' } })
+  choose(picture('葡萄.png'))
+  expect(name).toHaveValue('夏天的西瓜')
+  expect(screen.getByText('葡萄.png')).toBeInTheDocument()
+})
+
+test('an upload that fails keeps what was filled in, and trying again is the same request', async () => {
+  start('/materials-next?tag=2&tab=upload')
+  const uploads = fakeUploads()
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  choose(picture())
+  fireEvent.click(uploadButton())
+
+  await act(async () => uploads[0].fail())
+  expect(await page().findByRole('alert')).toHaveTextContent('連線失敗，請再試一次')
+  expect(screen.getByText('蘋果.png')).toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: '素材名稱' })).toHaveValue('蘋果')
+  expect(address()).toBe('/materials-next?tag=2&tab=upload')
+
+  // It never arrived as far as the page knows, so the server must be able to tell it is the same.
+  fireEvent.click(uploadButton())
+  expect(uploads[1].headers['Idempotency-Key']).toBe(uploads[0].headers['Idempotency-Key'])
+
+  // The server answered this time, so the next one is a new request.
+  await act(async () =>
+    uploads[1].respond(422, {
+      code: 'unsupported_file',
+      message: '檔案不是可用的圖片，或內容已損毀',
+    }),
+  )
+  expect(await page().findByRole('alert')).toHaveTextContent('檔案不是可用的圖片，或內容已損毀')
+  fireEvent.click(uploadButton())
+  expect(uploads[2].headers['Idempotency-Key']).not.toBe(uploads[0].headers['Idempotency-Key'])
+})
+
+test('a teacher who leaves while a picture uploads is left where they went, and told when it is done', async () => {
+  start('/materials-next?tag=2&tab=upload')
+  const uploads = fakeUploads()
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  choose(picture())
+  fireEvent.click(uploadButton())
+
+  fireEvent.click(screen.getByRole('link', { name: '生成圖片' }))
+  expect(address()).toBe('/materials-next?tag=2&tab=image')
+  fireEvent.change(screen.getByRole('textbox', { name: '描述要生成的圖片' }), {
+    target: { value: '紅蘋果' },
+  })
+  // Nothing else is sent while it uploads, and the form says why.
+  expect(screen.getByRole('button', { name: '開始生成' })).toBeDisabled()
+  expect(screen.getByText('圖片上傳中，請稍候')).toBeInTheDocument()
+
+  await act(async () => uploads[0].respond(201, { id: 9 }))
+  expect(await page().findByRole('status')).toHaveTextContent('已上傳「蘋果」')
+  expect(address()).toBe('/materials-next?tag=2&tab=image')
+  expect(screen.queryByText('圖片上傳中，請稍候')).toBeNull()
+  expect(screen.getByRole('button', { name: '開始生成' })).toBeEnabled()
+})
+
+test('each tag keeps what was filled in and not sent, across tags and tabs', async () => {
+  start('/materials-next?tag=2&tab=upload')
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  choose(picture())
+  fireEvent.change(screen.getByRole('textbox', { name: '素材名稱' }), {
+    target: { value: '青蘋果' },
+  })
+  fireEvent.click(screen.getByRole('link', { name: '生成模型' }))
+  fireEvent.change(screen.getByRole('textbox', { name: '描述要生成的物品' }), {
+    target: { value: '一顆梨子' },
+  })
+
+  fireEvent.click(within(tagList()).getByRole('link', { name: '文具' }))
+  await screen.findByRole('heading', { level: 2, name: '文具' })
+  fireEvent.click(screen.getByRole('link', { name: '生成模型' }))
+  expect(screen.getByRole('textbox', { name: '描述要生成的物品' })).toHaveValue('')
+  fireEvent.click(screen.getByRole('link', { name: '上傳圖片' }))
+  expect(screen.queryByText('蘋果.png')).toBeNull()
+
+  fireEvent.click(within(tagList()).getByRole('link', { name: '水果類' }))
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.click(screen.getByRole('link', { name: '上傳圖片' }))
+  expect(screen.getByText('蘋果.png')).toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: '素材名稱' })).toHaveValue('青蘋果')
+  fireEvent.click(screen.getByRole('link', { name: '生成模型' }))
+  expect(screen.getByRole('textbox', { name: '描述要生成的物品' })).toHaveValue('一顆梨子')
+})
+
+// ---- Generating
+
+const generateButton = () => screen.getByRole('button', { name: '開始生成' })
+const posted = (calls: Call[]) =>
+  calls.filter((call) => call.method === 'POST' && call.path === '/api/generations')
+const STARTED = { status: 201, body: generation(7, 2, 'running') }
+
+test('a picture is generated from words into the tag that is open, and its task is counted', async () => {
+  const { routes, calls } = start('/materials-next?tag=2&tab=image')
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  expect(screen.getByText('依描述生成一張圖片。')).toBeInTheDocument()
+  expect(generateButton()).toBeDisabled()
+
+  const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
+  fireEvent.change(prompt, { target: { value: ' 紅蘋果 ' } })
+  expect(screen.getByText('5 / 200')).toBeInTheDocument()
+  routes['POST /api/generations'] = STARTED
+  routes['GET /api/generations'] = { status: 200, body: { items: [generation(7, 2, 'running')] } }
+  fireEvent.click(generateButton())
+
+  expect(await page().findByRole('status')).toHaveTextContent(
+    '已開始生成，完成後會出現在「生成任務」。',
+  )
+  expect(posted(calls)).toHaveLength(1)
+  expect(posted(calls)[0].body).toEqual({
+    prompt: '紅蘋果',
+    tag_id: 2,
+    source_material_id: null,
+    output: 'image',
+  })
+  expect(posted(calls)[0].headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+  expect(prompt).toHaveValue('')
+  expect(address()).toBe('/materials-next?tag=2&tab=image')
+  expect(
+    await screen.findByRole('link', { name: '水果類的生成任務，1 筆生成中' }),
+  ).toBeInTheDocument()
+  expect(document.querySelector('select')).toBeNull()
+})
+
+test('pressing twice starts one generation', async () => {
+  const { routes, calls } = start('/materials-next?tag=2&tab=model')
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  expect(screen.getByText('先依描述生成一張示意圖給你確認，再用它生成模型。')).toBeInTheDocument()
+  fireEvent.change(screen.getByRole('textbox', { name: '描述要生成的物品' }), {
+    target: { value: '紅蘋果' },
+  })
+  routes['POST /api/generations'] = STARTED
+  const release = holdReply('/api/generations')
+  fireEvent.click(generateButton())
+  fireEvent.click(generateButton())
+  fireEvent.submit(generateButton().closest('form')!)
+  await act(release)
+
+  await page().findByRole('status')
+  expect(posted(calls)).toHaveLength(1)
+  expect(posted(calls)[0].body).toEqual({
+    prompt: '紅蘋果',
+    tag_id: 2,
+    source_material_id: null,
+    output: 'model',
+  })
+})
+
+test('a picture from another tag is changed into a new one in the tag that is open', async () => {
+  const { routes, calls } = start('/materials-next?tag=5&tab=image', [], {
+    'GET /api/materials?page=1&tag_id=5&type=image': pageOf([]),
+    'GET /api/materials?page=1&type=image': pageOf([APPLE, CARROT]),
+  })
+  await screen.findByRole('heading', { level: 2, name: '文具' })
+  fireEvent.click(screen.getByRole('button', { name: '圖片生成' }))
+  expect(screen.getByText('依描述修改選的圖片，存成新的圖片；原圖不會變。')).toBeInTheDocument()
+
+  const picker = () => screen.getByRole('region', { name: '選擇來源圖片' })
+  expect(
+    await within(picker()).findByText('這個種類還沒有圖片，可以改看全部圖片。'),
+  ).toBeInTheDocument()
+  fireEvent.click(within(picker()).getByRole('button', { name: '全部圖片' }))
+  const apple = await within(picker()).findByRole('button', { name: /紅蘋果/ })
+  // Which tag a picture is in is shown once pictures of every tag are listed.
+  expect(apple).toHaveTextContent('紅蘋果水果類')
+  fireEvent.click(apple)
+
+  expect(screen.queryByRole('region', { name: '選擇來源圖片' })).toBeNull()
+  expect(screen.getByText('來源圖片：紅蘋果')).toBeInTheDocument()
+  expect(generateButton()).toBeDisabled()
+  fireEvent.change(screen.getByRole('textbox', { name: '描述要怎麼修改' }), {
+    target: { value: '切成兩半' },
+  })
+  routes['POST /api/generations'] = STARTED
+  fireEvent.click(generateButton())
+
+  await page().findByRole('status')
+  expect(posted(calls)[0].body).toEqual({
+    prompt: '切成兩半',
+    tag_id: 5,
+    source_material_id: 1,
+    output: 'image',
+  })
+  // The picture stays chosen for the next change; another can be picked instead.
+  expect(screen.getByText('來源圖片：紅蘋果')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '重新選擇' }))
+  expect(picker()).toBeInTheDocument()
+})
+
+test('the pictures to start from are searched once the typing stops, and never include models', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const { routes, calls } = start('/materials-next?tag=2&tab=image', [], {
+    'GET /api/materials?page=1&tag_id=2&type=image': pageOf([APPLE], 60),
+  })
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.click(screen.getByRole('button', { name: '圖片生成' }))
+  const picker = within(await screen.findByRole('region', { name: '選擇來源圖片' }))
+  expect(await picker.findByText('第 1 / 2 頁')).toBeInTheDocument()
+
+  routes['GET /api/materials?page=1&tag_id=2&type=image&q=%E8%98%8B'] = pageOf([APPLE])
+  fireEvent.change(picker.getByRole('searchbox', { name: '搜尋來源圖片' }), {
+    target: { value: '蘋' },
+  })
+  await act(() => vi.advanceTimersByTimeAsync(350))
+  await waitFor(() => expect(picker.queryByText('第 1 / 2 頁')).toBeNull())
+
+  const asked = calls.map((call) => call.path).filter((path) => path.includes('/api/materials?'))
+  expect(asked.every((path) => path.includes('type=image'))).toBe(true)
+})
+
+test('a model is made straight from a picture, which needs no words', async () => {
+  const { routes, calls } = start('/materials-next?tag=2&tab=model', [], {
+    'GET /api/materials?page=1&tag_id=2&type=image': pageOf([APPLE]),
+  })
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.click(screen.getByRole('button', { name: '圖片生成' }))
+  expect(screen.getByText('直接用選的圖片生成模型。')).toBeInTheDocument()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(generateButton()).toBeDisabled()
+
+  fireEvent.click(await screen.findByRole('button', { name: /紅蘋果/ }))
+  routes['POST /api/generations'] = STARTED
+  fireEvent.click(generateButton())
+
+  await page().findByRole('status')
+  // The task is named after the picture, since nothing was written.
+  expect(posted(calls)[0].body).toEqual({
+    prompt: '紅蘋果',
+    tag_id: 2,
+    source_material_id: 1,
+    output: 'model',
+  })
+  // That picture has done its part, so the next model starts from choosing one.
+  expect(await screen.findByRole('region', { name: '選擇來源圖片' })).toBeInTheDocument()
+})
+
+test('generating from a picture that is open takes it to the form, already chosen', async () => {
+  start('/materials-next?tag=2', [], {
+    'GET /api/materials?page=1&tag_id=2': pageOf([APPLE]),
+  })
+  await screen.findByText('共 1 個素材')
+  fireEvent.click(card(/紅蘋果/))
+  fireEvent.click(within(details('紅蘋果')).getByRole('link', { name: '用這張圖生成模型' }))
+
+  await waitFor(() => expect(address()).toBe('/materials-next?tag=2&tab=model'))
+  expect(screen.getByRole('button', { name: '圖片生成' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('來源圖片：紅蘋果')).toBeInTheDocument()
+  expect(generateButton()).toBeEnabled()
+  // Only that form was filled in.
+  fireEvent.click(screen.getByRole('link', { name: '生成圖片' }))
+  expect(screen.getByRole('button', { name: '文字生成' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a generation that got no answer is sent again as the same request, until it is changed', async () => {
+  const { routes, calls } = start('/materials-next?tag=2&tab=image')
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
+  fireEvent.change(prompt, { target: { value: '紅蘋果' } })
+  const key = (index: number) => posted(calls)[index].headers['Idempotency-Key']
+
+  // No reply is set for it yet, which the page sees as a lost connection.
+  fireEvent.click(generateButton())
+  expect(await page().findByRole('alert')).toHaveTextContent('連線失敗，請再試一次')
+  expect(prompt).toHaveValue('紅蘋果')
+
+  fireEvent.click(generateButton())
+  await waitFor(() => expect(posted(calls)).toHaveLength(2))
+  expect(key(1)).toBe(key(0))
+  await page().findByRole('alert')
+
+  fireEvent.change(prompt, { target: { value: '青蘋果' } })
+  routes['POST /api/generations'] = STARTED
+  fireEvent.click(generateButton())
+  await page().findByRole('status')
+  expect(key(2)).not.toBe(key(0))
+})
+
+test('when generation is refused the reason is shown, and what was written stays', async () => {
+  const { routes } = start('/materials-next?tag=2&tab=image')
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
+  fireEvent.change(prompt, { target: { value: '紅蘋果' } })
+  routes['POST /api/generations'] = {
+    status: 503,
+    body: { code: 'generation_unavailable', message: '尚未設定生成服務，請聯絡工程師' },
+  }
+  fireEvent.click(generateButton())
+
+  expect(await page().findByRole('alert')).toHaveTextContent('尚未設定生成服務，請聯絡工程師')
+  expect(prompt).toHaveValue('紅蘋果')
+  expect(generateButton()).toBeEnabled()
+})
+
+// ---- What the review of the forms found
+
+test('pressing upload twice sends the picture once', async () => {
+  start('/materials-next?tag=2&tab=upload')
+  const uploads = fakeUploads()
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  choose(picture())
+  fireEvent.click(uploadButton())
+  fireEvent.click(uploadButton())
+  fireEvent.submit(uploadButton().closest('form')!)
+
+  expect(uploads).toHaveLength(1)
+})
+
+test('an upload that got no answer becomes a new request once the teacher changes it', async () => {
+  start('/materials-next?tag=2&tab=upload')
+  const uploads = fakeUploads()
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  choose(picture())
+  fireEvent.click(uploadButton())
+  await act(async () => uploads[0].fail())
+  await page().findByRole('alert')
+
+  // The server tells requests apart by what they hold, so the same key would be refused.
+  fireEvent.change(screen.getByRole('textbox', { name: '素材名稱' }), {
+    target: { value: '青蘋果' },
+  })
+  fireEvent.click(uploadButton())
+  expect(uploads[1].headers['Idempotency-Key']).not.toBe(uploads[0].headers['Idempotency-Key'])
+  await act(async () => uploads[1].fail())
+  await page().findByRole('alert')
+
+  fireEvent.click(screen.getByRole('checkbox', { name: '只有我能用' }))
+  fireEvent.click(uploadButton())
+  expect(uploads[2].headers['Idempotency-Key']).not.toBe(uploads[1].headers['Idempotency-Key'])
+})
+
+test("an answer that is not the server's own keeps the upload the same request", async () => {
+  start('/materials-next?tag=2&tab=upload')
+  const uploads = fakeUploads()
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  choose(picture())
+  fireEvent.click(uploadButton())
+
+  // A proxy that gave up waiting answers with a page of its own; the picture may have arrived.
+  await act(async () => uploads[0].respond(504, '<html>Gateway Timeout</html>'))
+  expect(await page().findByRole('alert')).toHaveTextContent('上傳失敗，請再試一次')
+  fireEvent.click(uploadButton())
+  expect(uploads[1].headers['Idempotency-Key']).toBe(uploads[0].headers['Idempotency-Key'])
+})
+
+test('what is put in while a picture uploads is still there when it is done', async () => {
+  start('/materials-next?tag=2&tab=upload')
+  const uploads = fakeUploads()
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  choose(picture())
+  fireEvent.click(uploadButton())
+
+  choose(picture('香蕉.png'))
+  await act(async () => uploads[0].respond(201, { id: 9 }))
+  expect(await page().findByRole('status')).toHaveTextContent('已上傳「蘋果」')
+
+  fireEvent.click(screen.getByRole('link', { name: '上傳圖片' }))
+  expect(screen.getByText('香蕉.png')).toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: '素材名稱' })).toHaveValue('香蕉')
+})
+
+test('what is written while a generation is sent is still there when it has started', async () => {
+  const { routes } = start('/materials-next?tag=2&tab=image')
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
+  fireEvent.change(prompt, { target: { value: '紅蘋果' } })
+  routes['POST /api/generations'] = STARTED
+  const release = holdReply('/api/generations')
+  fireEvent.click(generateButton())
+  fireEvent.change(prompt, { target: { value: '下一張：香蕉' } })
+  await act(release)
+
+  await page().findByRole('status')
+  expect(prompt).toHaveValue('下一張：香蕉')
+})
+
+test('the progress of an upload is shown only in the tag it goes into', async () => {
+  start('/materials-next?tag=2&tab=upload')
+  const uploads = fakeUploads()
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  choose(picture())
+  fireEvent.click(uploadButton())
+  act(() => uploads[0].progress(1, 2))
+
+  fireEvent.click(within(tagList()).getByRole('link', { name: '文具' }))
+  await screen.findByRole('heading', { level: 2, name: '文具' })
+  fireEvent.click(screen.getByRole('link', { name: '上傳圖片' }))
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.getByText('圖片上傳中，請稍候')).toBeInTheDocument()
+
+  fireEvent.click(within(tagList()).getByRole('link', { name: '水果類' }))
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.click(screen.getByRole('link', { name: '上傳圖片' }))
+  expect(screen.getByRole('progressbar', { name: '上傳進度' })).toHaveValue(0.5)
+
+  // Back on the form it was sent from, the teacher is shown the tag once it is in.
+  await act(async () => uploads[0].respond(201, { id: 9 }))
+  await waitFor(() => expect(address()).toBe('/materials-next?tag=2'))
+})
+
+test('the keyboard follows a picture that is chosen, and the list when choosing again', async () => {
+  start('/materials-next?tag=2&tab=image', [], {
+    'GET /api/materials?page=1&tag_id=2&type=image': pageOf([APPLE]),
+  })
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.click(screen.getByRole('button', { name: '圖片生成' }))
+
+  fireEvent.click(await screen.findByRole('button', { name: /紅蘋果/ }))
+  expect(screen.getByRole('button', { name: '重新選擇' })).toHaveFocus()
+  fireEvent.click(screen.getByRole('button', { name: '重新選擇' }))
+  expect(screen.getByRole('region', { name: '選擇來源圖片' })).toHaveFocus()
+})
+
+test('the pictures to start from come a page at a time, and are read again after something is sent', async () => {
+  const { routes, calls } = start('/materials-next?tag=2&tab=image', [], {
+    'GET /api/materials?page=1&tag_id=2&type=image': pageOf([APPLE], 60),
+  })
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.click(screen.getByRole('button', { name: '圖片生成' }))
+  const picker = within(await screen.findByRole('region', { name: '選擇來源圖片' }))
+  await picker.findByText('第 1 / 2 頁')
+
+  routes['GET /api/materials?page=2&tag_id=2&type=image'] = pageOf([CARROT], 60, 2)
+  fireEvent.click(picker.getByRole('button', { name: '下一頁' }))
+  expect(await picker.findByRole('button', { name: /胡蘿蔔/ })).toBeInTheDocument()
+  expect(picker.getByText('第 2 / 2 頁')).toBeInTheDocument()
+
+  // Renaming a tag is something sent; the list is asked for again after it.
+  const before = calls.filter((call) => call.path.includes('page=2')).length
+  fireEvent.click(screen.getByRole('button', { name: '文具的更多操作' }))
+  fireEvent.click(screen.getByRole('button', { name: '重新命名' }))
+  fireEvent.change(screen.getByRole('textbox', { name: '種類名稱' }), {
+    target: { value: '文具類' },
+  })
+  routes['PATCH /api/tags/5'] = { status: 200, body: { ...TAGS[2], name: '文具類' } }
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  await page().findByRole('status')
+  await waitFor(() =>
+    expect(calls.filter((call) => call.path.includes('page=2')).length).toBe(before + 1),
+  )
+})
+
+test('a picture taken to the form after a generation got no answer makes it a new request', async () => {
+  const { routes, calls } = start('/materials-next?tag=2&tab=model', [], {
+    'GET /api/materials?page=1&tag_id=2': pageOf([APPLE]),
+  })
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.change(screen.getByRole('textbox', { name: '描述要生成的物品' }), {
+    target: { value: '紅蘋果' },
+  })
+  fireEvent.click(generateButton())
+  await page().findByRole('alert')
+
+  fireEvent.click(screen.getByRole('link', { name: '瀏覽素材' }))
+  fireEvent.click(await page().findByRole('button', { name: /紅蘋果/ }))
+  fireEvent.click(within(details('紅蘋果')).getByRole('link', { name: '用這張圖生成模型' }))
+  routes['POST /api/generations'] = STARTED
+  fireEvent.click(await screen.findByRole('button', { name: '開始生成' }))
+  await page().findByRole('status')
+
+  const keys = posted(calls).map((call) => call.headers['Idempotency-Key'])
+  expect(keys).toHaveLength(2)
+  expect(keys[1]).not.toBe(keys[0])
 })

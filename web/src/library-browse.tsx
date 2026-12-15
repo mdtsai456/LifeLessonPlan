@@ -12,22 +12,14 @@ import type { FormEvent, KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { api } from './api.ts'
 import { useArrival } from './arrival.ts'
-import { hrefOf } from './library-model.ts'
+import { lastOf, useMaterials } from './library-materials.ts'
+import type { Kind, Material } from './library-materials.ts'
+import { hrefOf, sizeOf } from './library-model.ts'
 import type { Place, Send, Tag } from './library-model.ts'
 import { ModelPreview } from './model-preview.tsx'
-import { messageOf } from './request.ts'
 
-type Material = {
-  id: number
-  tag_id: number
-  type: 'image' | 'model'
-  name: string
-  is_private: boolean
-  created_by: string
-  size_bytes: number
-}
-type Page = { items: Material[]; total: number; page: number; page_size: number }
-type Kind = '' | 'image' | 'model'
+/** Takes a picture to the form that generates from it. */
+type Use = (material: Material, output: 'image' | 'model') => void
 type Filters = { q: string; type: Kind; mine: boolean; page: number }
 
 const NO_FILTERS: Filters = { q: '', type: '', mine: false, page: 1 }
@@ -38,10 +30,6 @@ const KINDS: { type: Kind; label: string }[] = [
 ]
 /** How many sizes a picture can be looked at in. */
 const ZOOMS = 3
-
-function sizeOf(bytes: number) {
-  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
-}
 
 function TypeBadge({ type }: { type: Material['type'] }) {
   return (
@@ -60,6 +48,7 @@ function Details({
   working,
   send,
   onGone,
+  onUse,
 }: {
   material: Material
   tagName: string
@@ -68,6 +57,7 @@ function Details({
   send: Send
   /** The material was deleted, so there is nothing left to show. */
   onGone: () => void
+  onUse: Use
 }) {
   const [doing, setDoing] = useState<'viewing' | 'renaming' | 'sharing' | 'deleting'>('viewing')
   const [name, setName] = useState(material.name)
@@ -180,14 +170,14 @@ function Details({
               <Link
                 className="pill"
                 to={hrefOf({ tag: material.tag_id, tab: 'image' })}
-                state={{ source: material.id }}
+                onClick={() => onUse(material, 'image')}
               >
                 用這張圖生成圖片
               </Link>
               <Link
                 className="pill"
                 to={hrefOf({ tag: material.tag_id, tab: 'model' })}
-                state={{ source: material.id }}
+                onClick={() => onUse(material, 'model')}
               >
                 用這張圖生成模型
               </Link>
@@ -267,6 +257,7 @@ export function Browse({
   working,
   reloads,
   send,
+  onUse,
 }: {
   place: Place
   tags: Tag[]
@@ -275,13 +266,13 @@ export function Browse({
   /** Goes up whenever something was sent, so the list is read again. */
   reloads: number
   send: Send
+  onUse: Use
 }) {
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState(NO_FILTERS)
-  const [found, setFound] = useState<{ page: Page | null; error: string | null }>({
-    page: null,
-    error: null,
-  })
+  const found = useMaterials({ tag: place.tag, ...filters }, reloads, (last) =>
+    setFilters({ ...filters, page: last }),
+  )
   const [opened, setOpened] = useState<number | null>(null)
   const arrival = useArrival()
   const searchBox = useRef<HTMLInputElement>(null)
@@ -303,30 +294,6 @@ export function Browse({
     return () => clearTimeout(timer)
   }, [search, filters])
 
-  useEffect(() => {
-    let current = true
-    const query = new URLSearchParams({ page: String(filters.page) })
-    if (place.tag !== null) query.set('tag_id', String(place.tag))
-    if (filters.type) query.set('type', filters.type)
-    if (filters.q) query.set('q', filters.q)
-    if (filters.mine) query.set('mine', 'true')
-    api<Page>(`/api/materials?${query}`).then(
-      (page) => {
-        if (!current) return
-        // Deleting the only material on the last page leaves the teacher past the end.
-        const last = Math.max(1, Math.ceil(page.total / page.page_size))
-        if (filters.page > last) setFilters({ ...filters, page: last })
-        else setFound({ page, error: null })
-      },
-      (caught) => {
-        if (current) setFound((before) => ({ ...before, error: messageOf(caught) }))
-      },
-    )
-    return () => {
-      current = false
-    }
-  }, [filters, place.tag, reloads])
-
   // The details went with the material, so the keyboard goes to what is always there.
   function gone() {
     setOpened(null)
@@ -341,7 +308,7 @@ export function Browse({
 
   const { page } = found
   const filtered = filters.q !== '' || filters.type !== '' || filters.mine
-  const last = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
+  const last = page ? lastOf(page) : 1
   const tagName = (id: number) => tags.find((tag) => tag.id === id)?.name ?? ''
 
   return (
@@ -448,6 +415,7 @@ export function Browse({
                     tagName={tagName(material.tag_id)}
                     mine={mine}
                     onGone={gone}
+                    onUse={onUse}
                     working={working}
                     send={send}
                   />

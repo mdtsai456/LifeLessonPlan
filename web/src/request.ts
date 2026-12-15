@@ -10,6 +10,7 @@ import { ApiError } from './api.ts'
  *
  * `ready` carries at most one message: the error or the notice left by the last request.
  * `refused` puts an error there without sending anything, for input the page turns down.
+ * `dismissed` takes the message away, for a page that has moved on from what it was about.
  */
 export type Request<Data> =
   | { status: 'loading' }
@@ -26,6 +27,7 @@ export type RequestEvent<Data> =
   | { type: 'succeeded'; data: Data; notice?: string }
   | { type: 'failed'; error: string }
   | { type: 'refused'; error: string }
+  | { type: 'dismissed' }
 
 export function step<Data>(state: Request<Data>, event: RequestEvent<Data>): Request<Data> {
   switch (state.status) {
@@ -39,6 +41,7 @@ export function step<Data>(state: Request<Data>, event: RequestEvent<Data>): Req
       if (event.type === 'started') return { status: 'working', data: state.data }
       if (event.type === 'refused')
         return { ...state, message: { kind: 'error', text: event.error } }
+      if (event.type === 'dismissed' && state.message) return { ...state, message: null }
       return state
     case 'working':
       if (event.type === 'succeeded')
@@ -85,5 +88,7 @@ export function useRequest<Data>(load: () => Promise<Data>) {
 
   const refuse = (error: string) => dispatch({ type: 'refused', error })
 
-  return { state, run, refuse }
+  const dismiss = () => dispatch({ type: 'dismissed' })
+
+  return { state, run, refuse, dismiss }
 }

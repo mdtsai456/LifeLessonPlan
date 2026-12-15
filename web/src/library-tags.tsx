@@ -1,7 +1,7 @@
 import { Plus } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { api } from './api.ts'
 import { badgeOf, EVERYTHING, hrefOf, tasksOf } from './library-model.ts'
 import type { Generation, Place, Send, Tag } from './library-model.ts'
@@ -61,6 +61,7 @@ export function TagList({
   working,
   error,
   send,
+  go,
   refuse,
 }: {
   tags: Tag[]
@@ -71,6 +72,8 @@ export function TagList({
   /** What the last request from this list was refused for. */
   error: string | null
   send: Send
+  /** Takes the teacher to another place, along with what the page is saying. */
+  go: (to: Place) => void
   refuse: (error: string) => void
 }) {
   // Only a narrow screen folds the list; on a wide one it is always shown.
@@ -83,7 +86,6 @@ export function TagList({
   const toggle = useRef<HTMLButtonElement>(null)
   // The button that opened what is open, to give the keyboard back to when it closes.
   const opener = useRef<string | null>(null)
-  const navigate = useNavigate()
   const submitTag = useSubmissionKey()
   const here = tags.find(({ id }) => id === place.tag)?.name ?? EVERYTHING
 
@@ -135,7 +137,7 @@ export function TagList({
     if (!added) return
     show(null)
     // Only now: the address of a tag the page has not heard of yet would be put right away.
-    navigate(hrefOf({ tag: added.id, tab: 'browse' }))
+    go({ tag: added.id, tab: 'browse' })
   }
 
   async function rename(event: FormEvent, tag: Tag) {

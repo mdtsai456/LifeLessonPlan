@@ -51,6 +51,15 @@ test('input can be refused without a request, replacing the last message', () =>
   expect(step(working, { type: 'refused', error: '名稱太長' })).toBe(working)
 })
 
+test('a message is dismissed where there is one, and nothing else changes', () => {
+  const told: Request<number> = { ...ready, message: { kind: 'notice', text: '已儲存' } }
+  expect(step(told, { type: 'dismissed' })).toEqual(ready)
+  expect(step(ready, { type: 'dismissed' })).toBe(ready)
+  expect(step(loading, { type: 'dismissed' })).toBe(loading)
+  expect(step(unavailable, { type: 'dismissed' })).toBe(unavailable)
+  expect(step(working, { type: 'dismissed' })).toBe(working)
+})
+
 test('an event that does not belong to the state changes nothing', () => {
   expect(step(ready, { type: 'loaded', data: 9 })).toBe(ready)
   expect(step(ready, { type: 'loadFailed', error: '連線失敗' })).toBe(ready)

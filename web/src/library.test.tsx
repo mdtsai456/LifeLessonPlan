@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useEffect } from 'react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AuthProvider } from './auth.tsx'
@@ -61,9 +62,15 @@ const generation = (id: number, tag_id: number, status: string) => ({
   created_at: '2026-12-15T00:00:00Z',
 })
 
+// Every address the page has been at, for a test that has to wait out a detour.
+let visited: string[] = []
+
 function Address() {
   const location = useLocation()
   const navigate = useNavigate()
+  useEffect(() => {
+    visited.push(location.pathname + location.search)
+  }, [location])
   return (
     <footer>
       <output>{location.pathname + location.search}</output>
@@ -90,6 +97,7 @@ function start(
     ...instead,
   }
   const calls = fakeServer(routes)
+  visited = []
   render(
     <MemoryRouter initialEntries={['/', at]}>
       <AuthProvider>
@@ -367,6 +375,28 @@ test('a new tag is added in the sidebar, and the page goes to it', async () => {
   expect(page().getByRole('status')).toHaveTextContent('已新增種類「玩具」')
   expect(screen.queryByRole('textbox', { name: '種類名稱' })).toBeNull()
   expect(within(tagList()).getByRole('link', { current: 'page' })).toHaveTextContent('玩具')
+})
+
+test('a notice kept where the page could not go leaves on the next move', async () => {
+  const { routes } = start('/materials')
+  await screen.findByRole('heading', { level: 2, name: '全部素材' })
+  fireEvent.click(screen.getByRole('button', { name: '新增種類' }))
+  fireEvent.change(screen.getByRole('textbox', { name: '種類名稱' }), { target: { value: '玩具' } })
+  routes['POST /api/tags'] = {
+    status: 201,
+    body: { id: 9, name: '玩具', is_system: false, created_by: 'Teacher001', material_count: 0 },
+  }
+  // The tags cannot be read again, so the page has not heard of the new one and stays.
+  routes['GET /api/tags'] = { status: 500, body: {} }
+  fireEvent.click(screen.getByRole('button', { name: '新增' }))
+
+  expect(await page().findByRole('status')).toHaveTextContent('已新增種類「玩具」')
+  // It went to the new tag's address and was brought back, and only then is it settled.
+  await waitFor(() => expect(visited.slice(-2)).toEqual(['/materials?tag=9', '/materials']))
+  expect(page().getByRole('status')).toBeInTheDocument()
+
+  fireEvent.click(within(tagList()).getByRole('link', { name: '文具' }))
+  await waitFor(() => expect(page().queryByRole('status')).toBeNull())
 })
 
 test('a name that is empty or too long is turned down beside the tags without being sent', async () => {
@@ -1013,6 +1043,11 @@ test('a picture is uploaded into the tag that is open, and the teacher is shown 
   await act(async () => uploads[0].respond(201, { id: 9 }))
   await waitFor(() => expect(address()).toBe('/materials?tag=2'))
   expect(page().getByRole('status')).toHaveTextContent('已上傳「蘋果」')
+  // The notice is about what was just done: it does not follow the teacher to another tab.
+  fireEvent.click(screen.getByRole('link', { name: '生成圖片' }))
+  await waitFor(() => expect(page().queryByRole('status')).toBeNull())
+  fireEvent.click(screen.getByRole('link', { name: '瀏覽素材' }))
+  expect(page().queryByRole('status')).toBeNull()
   expect(calls.filter((call) => call.path === '/api/tags')).toHaveLength(2)
   // Nothing asked which tag: there is nothing to pick one with.
   expect(document.querySelector('select')).toBeNull()
@@ -1104,6 +1139,9 @@ test('a teacher who leaves while a picture uploads is left where they went, and 
   expect(address()).toBe('/materials?tag=2&tab=image')
   expect(screen.queryByText('圖片上傳中，請稍候')).toBeNull()
   expect(screen.getByRole('button', { name: '開始生成' })).toBeEnabled()
+
+  fireEvent.click(within(tagList()).getByRole('link', { name: '文具' }))
+  await waitFor(() => expect(page().queryByRole('status')).toBeNull())
 })
 
 test('each tag keeps what was filled in and not sent, across tags and tabs', async () => {

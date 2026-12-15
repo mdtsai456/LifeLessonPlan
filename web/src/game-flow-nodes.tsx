@@ -65,7 +65,6 @@ function GameNode({ id, data }: NodeProps<ShownNode>) {
       <button
         type="button"
         className={data.broken ? 'flow-node game broken' : 'flow-node game'}
-        data-game={data.game}
         aria-label={`編輯遊戲「${data.title}」`}
         disabled={locked || data.preview}
         onClick={() => open(id)}

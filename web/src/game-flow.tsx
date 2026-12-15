@@ -692,7 +692,6 @@ function GameFlowEditor() {
                 >
                   <GameController weight="fill" aria-hidden />
                   指定遊戲
-                  <small>選 1 份配置</small>
                 </button>
                 <button
                   type="button"
@@ -701,7 +700,6 @@ function GameFlowEditor() {
                 >
                   <HandPointing weight="fill" aria-hidden />
                   讓學生選擇
-                  <small>至少 2 個選項</small>
                 </button>
               </div>
             </>
@@ -918,9 +916,8 @@ function GameFlowEditor() {
 
         <section className="flow-main" aria-label="流程圖">
           <div className="row wrap flow-tools">
-            <strong>流程圖</strong>
             <span className="flow-count">
-              {flow.nodes.length} / {MAX_NODES}
+              節點 {flow.nodes.length} / {MAX_NODES}
             </span>
             <button
               type="button"

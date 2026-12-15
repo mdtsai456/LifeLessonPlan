@@ -1,4 +1,4 @@
-import { Cube, Hourglass, Image, WarningCircle } from '@phosphor-icons/react'
+import { Cube, Image, WarningCircle } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation } from 'react-router'
@@ -37,7 +37,6 @@ function ModelResult({ src, alt }: { src: string; alt: string }) {
   if (broken)
     return (
       <div className="empty">
-        <WarningCircle weight="fill" aria-hidden />
         <p>模型載入失敗</p>
         <button
           type="button"
@@ -181,7 +180,7 @@ function Task({
                 <small>
                   {sizeOf(task.size_bytes)}，{task.triangles} 個三角面
                 </small>
-                <a className="pill" href={file} download={`${name.trim() || 'model'}.glb`}>
+                <a href={file} download={`${name.trim() || 'model'}.glb`}>
                   下載模型
                 </a>
               </div>
@@ -311,7 +310,6 @@ export function Tasks({
       <p className="total">生成結果保留 24 小時，逾時自動清除</p>
       {tasks.length === 0 ? (
         <div className="empty">
-          <Hourglass weight="fill" aria-hidden />
           <p>目前沒有生成任務</p>
           {!everywhere && '到「生成圖片」或「生成模型」開始一筆。'}
         </div>

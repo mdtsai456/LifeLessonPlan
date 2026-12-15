@@ -36,11 +36,6 @@ const variables = new Map(
   all.filter(({ selector }) => selector === ':root').map((each) => [each.property, each.value]),
 )
 
-function resolve(value: string): string {
-  const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1]
-  return name ? resolve(variables.get(name)!) : value
-}
-
 function luminance(hex: string) {
   const [r, g, b] = [1, 3, 5].map((at) => {
     const channel = parseInt(hex.slice(at, at + 2), 16) / 255
@@ -69,6 +64,13 @@ test('a colour is written once, as a variable, and rules use the variable', () =
       !property.startsWith('--') && (COLOUR.test(value) || NAMED.test(value)),
   )
   expect(literal).toEqual([])
+  // Nor is one mixed where it is used, or named in a variable.
+  expect(
+    all.filter(({ selector, value }) => selector !== ':root' && /color-mix/.test(value)),
+  ).toEqual([])
+  expect(
+    all.filter(({ property, value }) => property.startsWith('--') && NAMED.test(value)),
+  ).toEqual([])
 })
 
 test('every variable a rule uses is defined', () => {
@@ -90,51 +92,79 @@ test('docs/design.md says what every colour variable is for, and names none that
   expect(documented.filter((name) => !defined.has(name))).toEqual([])
 })
 
-test('each game has its three colours, and nothing else is a game', () => {
-  const games = Object.keys(GAME_NAMES)
-  const blocks = new Map<string, string[]>()
-  for (const { selector, property } of all) {
-    const game = /^\[data-game='(\w+)'\]$/.exec(selector)?.[1]
-    if (game) blocks.set(game, [...(blocks.get(game) ?? []), property])
-  }
-  expect([...blocks.keys()].sort()).toEqual([...games].sort())
-  for (const properties of blocks.values())
-    expect(properties.sort()).toEqual(['--game-edge', '--game-ink', '--game-tint'])
+test('there are six colours, and no game has one of its own', () => {
+  const colours = all.filter(
+    ({ property, value }) => property.startsWith('--') && COLOUR.test(value),
+  )
+  expect(colours.map((each) => each.property)).toEqual([
+    '--bg',
+    '--ink',
+    '--muted',
+    '--line',
+    '--brand',
+    '--danger',
+  ])
+  expect(css).not.toMatch(/data-game/)
+  expect(css).not.toMatch(/gradient/)
+})
+
+test('the scale has the values docs/design.md gives', () => {
+  const px = (name: string) => parseFloat(variables.get(name)!) * 16
+  expect([1, 2, 3, 4, 5, 6, 7].map((step) => px(`--s${step}`))).toEqual([4, 8, 12, 16, 24, 32, 48])
+  expect(['s', 'm', 'l', 'xl'].map((step) => px(`--t-${step}`))).toEqual([14, 16, 20, 28])
+  expect(px('--radius')).toBe(8)
+})
+
+test('spacing, type sizes, weights and corners come from the scale', () => {
+  const SPACE = /^(0|auto|var\(--s[1-7]\)|calc\(-1 \* var\(--s[1-7]\)\))$/
+  const spacing = all
+    .filter(({ property }) =>
+      /^(scroll-)?(padding|margin)(-|$)|^(row-|column-|grid-)?gap$/.test(property),
+    )
+    .filter(
+      ({ value }) => !(value.match(/calc\([^)]*\)\)|\S+/g) ?? []).every((part) => SPACE.test(part)),
+    )
+  expect(spacing).toEqual([])
+
+  const rules = all.filter(({ property }) => !property.startsWith('--'))
+  const others = (property: string, allowed: RegExp) =>
+    rules.filter((each) => each.property === property && !allowed.test(each.value))
+  expect(others('font-size', /^var\(--t-(s|m|l|xl)\)$/)).toEqual([])
+  expect(others('font-weight', /^(400|700)$/)).toEqual([])
+  expect(others('font', /^inherit$/)).toEqual([])
+  expect(
+    rules.filter(
+      ({ property, value }) =>
+        /radius$/.test(property) && !/^(0|50%|var\(--radius\)( var\(--radius\) 0 0)?)$/.test(value),
+    ),
+  ).toEqual([])
 })
 
 test('text meets WCAG AA against the backgrounds it is put on', () => {
-  const pairs = [
-    ['--ink', '--bg'],
-    ['--ink', '--surface'],
-    ['--ink', '--soft'],
-    ['--strong', '--bg'],
-    ['--muted', '--bg'],
-    ['--muted', '--surface'],
-    ['--brand', '--surface'],
-    ['--brand-edge', '--brand-soft'],
-    ['--on-color', '--brand'],
-    ['--on-color', '--ink'],
-    ['--danger', '--surface'],
-    ['--danger', '--danger-soft'],
-    ['--ok', '--surface'],
-    ['--ok', '--ok-soft'],
-    ['--info', '--info-soft'],
-    ['--placeholder', '--surface'],
-  ].map(([text, background]) => [text, background, variables.get(text), variables.get(background)])
-  for (const game of Object.keys(GAME_NAMES)) {
-    const colour = (property: string) =>
-      all.find((each) => each.selector === `[data-game='${game}']` && each.property === property)!
-        .value
-    pairs.push([`${game} ink`, 'tint', colour('--game-ink'), colour('--game-tint')])
-    pairs.push([`${game} ink`, '--surface', colour('--game-ink'), '#fff'])
-  }
+  const hex = (name: string) => variables.get(name)!
+  // The tint is the brand colour mixed into the background; the same sum is done here.
+  expect(variables.get('--tint')).toBe('color-mix(in srgb, var(--brand) 8%, var(--bg))')
+  const full = (colour: string) =>
+    colour.length === 4 ? colour.replace(/[0-9a-f]/gi, '$&$&') : colour
+  const channel = (colour: string, at: number) => parseInt(full(colour).slice(at, at + 2), 16)
+  const tint = `#${[1, 3, 5]
+    .map((at) => Math.round(channel(hex('--brand'), at) * 0.08 + channel(hex('--bg'), at) * 0.92))
+    .map((value) => value.toString(16).padStart(2, '0'))
+    .join('')}`
 
-  const failing = pairs
-    .map(([text, background, a, b]) => ({
-      text,
-      background,
-      ratio: contrast(resolve(a!), resolve(b!)),
-    }))
+  const failing = [
+    ['--ink', hex('--bg')],
+    ['--ink', tint],
+    ['--muted', hex('--bg')],
+    ['--muted', tint],
+    ['--brand', hex('--bg')],
+    ['--brand', tint],
+    ['--danger', hex('--bg')],
+    ['--danger', tint],
+    ['--bg', hex('--brand')],
+    ['--bg', hex('--ink')],
+  ]
+    .map(([text, background]) => ({ text, background, ratio: contrast(hex(text), background) }))
     .filter(({ ratio }) => ratio < 4.5)
   expect(failing).toEqual([])
 })
@@ -145,11 +175,10 @@ test('white text sits only on the brand colour or on the ink colour', () => {
     rules.set(selector, (rules.get(selector) ?? new Map()).set(property, value))
 
   const elsewhere = [...rules]
-    .filter(([, rule]) => rule.get('color') === 'var(--on-color)')
+    .filter(([, rule]) => rule.get('color') === 'var(--bg)')
     .filter(([, rule]) => !/var\(--(brand|ink)\)/.test(rule.get('background') ?? 'inherited'))
     .map(([selector]) => selector)
-  // The heading of the login page inherits the brand colour from .login-brand.
-  expect(elsewhere).toEqual(['.login-brand h1'])
+  expect(elsewhere).toEqual([])
 })
 
 test('a rule that removes the focus outline draws a ring in its place', () => {
@@ -186,16 +215,11 @@ test('movement stops for people who ask for less of it', () => {
   expect(reduced).toMatch(/transition-duration: 0s !important/)
   expect(reduced).toMatch(/animation-duration: 0s !important/)
 
-  // Every rule that moves something on hover or press is listed there with `transform: none`.
-  const still = /([^{}]+)\{\s*transform: none;\s*\}/.exec(reduced)![1]
-  const listed = still.split(',').map((selector) => selector.trim())
-  const moving = all
-    .filter(
-      ({ selector, property }) =>
-        property === 'transform' && /:(hover|active|focus)/.test(selector),
-    )
-    .flatMap(({ selector }) => selector.split(',').map((each) => each.trim()))
-  expect(moving.filter((selector) => !listed.includes(selector))).toEqual([])
+  // Nothing moves on hover or press, so there is nothing more to stop.
+  const moving = all.filter(
+    ({ selector, property }) => property === 'transform' && /:(hover|active|focus)/.test(selector),
+  )
+  expect(moving).toEqual([])
 })
 
 test('there is no dark mode', () => {

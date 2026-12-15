@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Cards } from '@phosphor-icons/react'
 import { api } from './api.ts'
 import { useArrival } from './arrival.ts'
 import { GAME_CARDS, GAME_ICONS, GAME_NAMES } from './games.ts'
@@ -110,32 +109,27 @@ export function ConfigurationsPage() {
       <h2>{student ? `${student.display_name} 的遊戲配置` : '遊戲配置'}</h2>
       {error && <p role="alert">{error}</p>}
       <nav className="games" aria-label="新增配置">
-        {GAME_CARDS.map(({ type, Icon, hint }) => (
+        <small>新增配置</small>
+        {GAME_CARDS.map(({ type, Icon }) => (
           <Link
             key={type}
             className="game"
-            data-game={type}
             to={`/students/${studentId}/configurations/new?game=${type}`}
             aria-label={`新增${GAME_NAMES[type]}配置`}
           >
             <Icon weight="fill" aria-hidden />
-            <strong>{GAME_NAMES[type]}</strong>
-            <small>{hint}</small>
+            {GAME_NAMES[type]}
           </Link>
         ))}
       </nav>
       {!items ? (
         !error && <p className="loading">載入中…</p>
       ) : items.length === 0 ? (
-        <div className="empty">
-          <Cards weight="fill" aria-hidden />
-          <p>還沒有配置。</p>
-          <small>從上面選一個遊戲開始。</small>
-        </div>
+        <p className="empty">還沒有配置。從上面選一個遊戲開始。</p>
       ) : (
         <ul className="students" {...arrival}>
           {items.map((item) => (
-            <li key={item.id} className="row wrap" data-game={item.game_type}>
+            <li key={item.id} className="row wrap">
               <GameChip type={item.game_type} />
               <span className="name">
                 {item.name}
@@ -171,11 +165,7 @@ export function ConfigurationsPage() {
 
 function GameChip({ type }: { type: string }) {
   const Icon = GAME_ICONS[type]
-  return (
-    <span className="chip" data-game={type}>
-      {Icon && <Icon weight="fill" aria-hidden />}
-    </span>
-  )
+  return <span className="chip">{Icon && <Icon weight="fill" aria-hidden />}</span>
 }
 
 function DialogueEditor(props: {
@@ -653,7 +643,7 @@ export function ConfigurationEditor() {
   const notice = message?.kind === 'notice' ? message.text : null
 
   return (
-    <main data-game={gameType}>
+    <main>
       <p>
         <Link to={`/students/${studentId}/configurations`}>← 配置列表</Link>
       </p>
@@ -718,7 +708,7 @@ export function ConfigurationEditor() {
               />
             </label>
             <Slots
-              title="三組配對（每張圖會出現兩次）"
+              title="三組配對"
               label="配對"
               slots={pairs}
               onOpen={(index) => setPicking({ game: 'memory_match', group: 'pairs', index })}

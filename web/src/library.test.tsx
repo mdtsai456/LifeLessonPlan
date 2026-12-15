@@ -514,15 +514,18 @@ const APPLE = material(1, '紅蘋果')
 const MILK = material(2, '盒裝鮮乳', { type: 'model', created_by: 'Teacher002', tag_id: 1 })
 const CARROT = material(3, '胡蘿蔔', { is_private: true, tag_id: 1 })
 const card = (name: RegExp) => page().getByRole('button', { name })
+/** Waits until the page lists this many materials. */
+const shows = (count: number) =>
+  waitFor(() => expect(document.querySelectorAll('.materials > li > button')).toHaveLength(count))
 const details = (name: string) => screen.getByRole('region', { name: `${name}的素材詳情` })
 
 test('every material shows its tag on the card, and a tag does not repeat its own', async () => {
   start('/materials', [], { 'GET /api/materials?page=1': pageOf([APPLE, MILK, CARROT]) })
 
-  expect(await screen.findByText('共 3 個素材')).toBeInTheDocument()
-  expect(card(/紅蘋果/)).toHaveTextContent('圖片紅蘋果水果類 · 我建立的')
+  await shows(3)
+  expect(card(/紅蘋果/)).toHaveTextContent(/^紅蘋果水果類$/)
   expect(card(/盒裝鮮乳/)).toHaveTextContent('3D 模型盒裝鮮乳蔬菜類 · Teacher002')
-  expect(card(/胡蘿蔔/)).toHaveTextContent('圖片僅自己胡蘿蔔蔬菜類 · 我建立的')
+  expect(card(/胡蘿蔔/)).toHaveTextContent(/^僅自己胡蘿蔔蔬菜類$/)
   expect(card(/紅蘋果/).querySelector('img')).toHaveAttribute('src', '/api/materials/1/thumbnail')
   expect(screen.getByRole('searchbox', { name: '搜尋素材名稱' })).toBeInTheDocument()
 })
@@ -532,8 +535,8 @@ test('inside a tag the card leaves the tag out', async () => {
     'GET /api/materials?page=1&tag_id=2': pageOf([APPLE]),
   })
 
-  await screen.findByText('共 1 個素材')
-  expect(card(/紅蘋果/)).toHaveTextContent('圖片紅蘋果我建立的')
+  await shows(1)
+  expect(card(/紅蘋果/)).toHaveTextContent(/^紅蘋果$/)
   expect(screen.getByRole('searchbox', { name: '搜尋此種類的素材' })).toBeInTheDocument()
 })
 
@@ -544,7 +547,7 @@ test('searching waits for the typing to stop, and the filters ask the server', a
   })
   const asked = () =>
     calls.filter((call) => call.path.startsWith('/api/materials')).map((call) => call.path)
-  await screen.findByText('共 2 個素材')
+  await shows(2)
 
   routes['GET /api/materials?page=1&q=%E8%98%8B'] = pageOf([APPLE])
   const search = screen.getByRole('searchbox', { name: '搜尋素材名稱' })
@@ -552,7 +555,7 @@ test('searching waits for the typing to stop, and the filters ask the server', a
   await act(() => vi.advanceTimersByTimeAsync(250))
   expect(asked()).toEqual(['/api/materials?page=1'])
   await act(() => vi.advanceTimersByTimeAsync(100))
-  expect(await screen.findByText('共 1 個素材')).toBeInTheDocument()
+  await shows(1)
 
   routes['GET /api/materials?page=1&type=model&q=%E8%98%8B'] = pageOf([])
   fireEvent.click(screen.getByRole('button', { name: '3D 模型' }))
@@ -565,7 +568,7 @@ test('searching waits for the typing to stop, and the filters ask the server', a
   expect(asked().at(-1)).toBe('/api/materials?page=1&type=model&q=%E8%98%8B&mine=true')
 
   fireEvent.click(screen.getByRole('button', { name: '清除篩選' }))
-  expect(await screen.findByText('共 2 個素材')).toBeInTheDocument()
+  await shows(2)
   expect(search).toHaveValue('')
   expect(screen.getByRole('button', { name: '全部' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('checkbox', { name: '只看我建立的' })).not.toBeChecked()
@@ -588,8 +591,7 @@ test('the materials come a page at a time', async () => {
   const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE], 120),
   })
-  await screen.findByText('共 120 個素材')
-  expect(screen.getByText('第 1 / 3 頁')).toBeInTheDocument()
+  expect(await screen.findByText('第 1 / 3 頁')).toBeInTheDocument()
   expect(page().getByRole('button', { name: '上一頁' })).toBeDisabled()
 
   routes['GET /api/materials?page=2'] = pageOf([MILK], 120, 2)
@@ -615,13 +617,13 @@ test('when the last page empties, the page before it is shown', async () => {
   routes['GET /api/materials?page=1'] = pageOf([APPLE], 50)
   fireEvent.click(screen.getByRole('button', { name: '確認刪除' }))
 
-  expect(await screen.findByText('第 1 / 1 頁')).toBeInTheDocument()
-  expect(card(/紅蘋果/)).toBeInTheDocument()
+  expect(await page().findByRole('button', { name: /紅蘋果/ })).toBeInTheDocument()
+  expect(screen.queryByText(/^第 \d+ \/ \d+ 頁$/)).toBeNull()
 })
 
 test('a material opens under its card, one at a time, and closes again', async () => {
   start('/materials', [], { 'GET /api/materials?page=1': pageOf([APPLE, MILK]) })
-  await screen.findByText('共 2 個素材')
+  await shows(2)
 
   fireEvent.click(card(/紅蘋果/))
   expect(card(/紅蘋果/)).toHaveAttribute('aria-expanded', 'true')
@@ -652,7 +654,7 @@ test('changing what is listed closes the material that was open', async () => {
   const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE]),
   })
-  await screen.findByText('共 1 個素材')
+  await shows(1)
   fireEvent.click(card(/紅蘋果/))
 
   routes['GET /api/materials?page=1&type=image'] = pageOf([APPLE])
@@ -662,7 +664,7 @@ test('changing what is listed closes the material that was open', async () => {
 
 test('a picture can be looked at larger, and leads to generating from it', async () => {
   start('/materials', [], { 'GET /api/materials?page=1': pageOf([APPLE]) })
-  await screen.findByText('共 1 個素材')
+  await shows(1)
   fireEvent.click(card(/紅蘋果/))
   const open = within(details('紅蘋果'))
   const zoom = () => open.getByRole('img', { name: '紅蘋果' }).parentElement
@@ -689,7 +691,7 @@ test('a picture can be looked at larger, and leads to generating from it', async
 
 test('a model has nothing to generate from, and what belongs to someone else cannot be changed', async () => {
   start('/materials', [], { 'GET /api/materials?page=1': pageOf([MILK]) })
-  await screen.findByText('共 1 個素材')
+  await shows(1)
   fireEvent.click(card(/盒裝鮮乳/))
   const open = within(details('盒裝鮮乳'))
 
@@ -703,7 +705,7 @@ test('the creator renames a material where it is open', async () => {
   const { routes, calls } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE]),
   })
-  await screen.findByText('共 1 個素材')
+  await shows(1)
   fireEvent.click(card(/紅蘋果/))
 
   fireEvent.click(within(details('紅蘋果')).getByRole('button', { name: '重新命名' }))
@@ -724,7 +726,7 @@ test('a private material is shared only after the page has said it cannot be und
   const { routes, calls } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([CARROT]),
   })
-  await screen.findByText('共 1 個素材')
+  await shows(1)
   fireEvent.click(card(/胡蘿蔔/))
 
   fireEvent.click(within(details('胡蘿蔔')).getByRole('button', { name: '改為共用' }))
@@ -749,7 +751,7 @@ test('a material is deleted after a confirmation, and the tags are counted again
   const { routes, calls } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE, CARROT]),
   })
-  await screen.findByText('共 2 個素材')
+  await shows(2)
   fireEvent.click(card(/紅蘋果/))
 
   fireEvent.click(within(details('紅蘋果')).getByRole('button', { name: '刪除' }))
@@ -760,7 +762,7 @@ test('a material is deleted after a confirmation, and the tags are counted again
   fireEvent.click(screen.getByRole('button', { name: '確認刪除' }))
 
   expect(await screen.findByText('已刪除「紅蘋果」')).toBeInTheDocument()
-  expect(await screen.findByText('共 1 個素材')).toBeInTheDocument()
+  await shows(1)
   expect(screen.queryByRole('region')).toBeNull()
   expect(calls.filter((call) => call.path === '/api/tags')).toHaveLength(2)
 })
@@ -769,7 +771,7 @@ test('when a material cannot be deleted the reason is shown over the page, and i
   const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE]),
   })
-  await screen.findByText('共 1 個素材')
+  await shows(1)
   fireEvent.click(card(/紅蘋果/))
   fireEvent.click(within(details('紅蘋果')).getByRole('button', { name: '刪除' }))
   routes['DELETE /api/materials/1'] = REFUSED(
@@ -787,14 +789,14 @@ test('an answer that arrives after the teacher has moved on is not shown', async
   const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE, MILK]),
   })
-  await screen.findByText('共 2 個素材')
+  await shows(2)
 
   routes['GET /api/materials?page=1&type=image'] = pageOf([APPLE])
   routes['GET /api/materials?page=1&type=model'] = pageOf([MILK])
   const release = holdReply('/api/materials?page=1&type=image')
   fireEvent.click(screen.getByRole('button', { name: '圖片' }))
   fireEvent.click(screen.getByRole('button', { name: '3D 模型' }))
-  expect(await screen.findByText('共 1 個素材')).toBeInTheDocument()
+  await shows(1)
   await act(release)
 
   expect(card(/盒裝鮮乳/)).toBeInTheDocument()
@@ -819,7 +821,7 @@ test('the library asks with nothing native: no select, no dialog, no browser pro
   const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE]),
   })
-  await screen.findByText('共 1 個素材')
+  await shows(1)
   fireEvent.click(card(/紅蘋果/))
   fireEvent.click(within(details('紅蘋果')).getByRole('button', { name: '刪除' }))
   routes['DELETE /api/materials/1'] = { status: 204 }
@@ -860,7 +862,7 @@ test('typing again restarts the wait, so only what was last typed is searched fo
   const { routes, calls } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE, MILK]),
   })
-  await screen.findByText('共 2 個素材')
+  await shows(2)
   fireEvent.click(card(/紅蘋果/))
 
   routes['GET /api/materials?page=1&q=%E8%98%8B%E6%9E%9C'] = pageOf([APPLE])
@@ -872,7 +874,7 @@ test('typing again restarts the wait, so only what was last typed is searched fo
   expect(calls.filter((call) => call.path.includes('q='))).toEqual([])
   await act(() => vi.advanceTimersByTimeAsync(150))
 
-  expect(await screen.findByText('共 1 個素材')).toBeInTheDocument()
+  await shows(1)
   expect(calls.filter((call) => call.path.includes('q=')).map((call) => call.path)).toEqual([
     '/api/materials?page=1&q=%E8%98%8B%E6%9E%9C',
   ])
@@ -882,7 +884,7 @@ test('typing again restarts the wait, so only what was last typed is searched fo
 
 test('the keyboard stays in the details through each step, and Escape leaves one step at a time', async () => {
   start('/materials', [], { 'GET /api/materials?page=1': pageOf([CARROT]) })
-  await screen.findByText('共 1 個素材')
+  await shows(1)
   fireEvent.click(card(/胡蘿蔔/))
   const open = within(details('胡蘿蔔'))
 
@@ -909,7 +911,7 @@ test('after a material is deleted the keyboard goes to the search box', async ()
   const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE]),
   })
-  await screen.findByText('共 1 個素材')
+  await shows(1)
   fireEvent.click(card(/紅蘋果/))
   fireEvent.click(within(details('紅蘋果')).getByRole('button', { name: '刪除' }))
   routes['DELETE /api/materials/1'] = { status: 204 }
@@ -1287,7 +1289,7 @@ test('generating from a picture that is open takes it to the form, already chose
   start('/materials?tag=2', [], {
     'GET /api/materials?page=1&tag_id=2': pageOf([APPLE]),
   })
-  await screen.findByText('共 1 個素材')
+  await shows(1)
   fireEvent.click(card(/紅蘋果/))
   fireEvent.click(within(details('紅蘋果')).getByRole('link', { name: '用這張圖生成模型' }))
 

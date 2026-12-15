@@ -87,7 +87,7 @@ test('lists a student’s configurations, or says there are none', async () => {
   routes['DELETE /api/configurations/7'] = { status: 204 }
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   fireEvent.click(screen.getByRole('button', { name: '刪除' }))
-  expect(await screen.findByText('還沒有配置。')).toBeTruthy()
+  expect(await screen.findByText(/^還沒有配置。/)).toBeTruthy()
 })
 
 test('does not delete when the teacher cancels, and shows why a delete failed', async () => {
@@ -451,7 +451,6 @@ test('the list offers both games and names the game of each configuration', asyn
   expect((await screen.findByText('水果跑酷')).closest('li')).toHaveTextContent('決策跑酷')
   const card = screen.getByRole('link', { name: '新增決策跑酷配置' })
   expect(card.getAttribute('href')).toBe('/students/1/configurations/new?game=decision_parkour')
-  expect(card).toHaveTextContent('邊跑邊選左、中、右跑道')
   expect(screen.getAllByRole('link', { name: /^新增.+配置$/ })).toHaveLength(5)
 })
 
@@ -927,7 +926,7 @@ test('edits a MarketShopping configuration: a product taken off display leaves t
   expect(screen.queryByRole('button', { name: '新增條件' })).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: '清空普通貨架第 1 格（素材 1）' }))
-  expect(screen.getByText('購物清單（1 項，學生要依序購買）')).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /^從購物清單移除第 \d+ 項/ })).toHaveLength(1)
 
   routes['PUT /api/configurations/11'] = {
     status: 422,

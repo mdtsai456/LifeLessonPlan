@@ -11,7 +11,7 @@ import {
 import { Background, Controls, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import type { Edge } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useEffect, useEffectEvent, useReducer, useState } from 'react'
+import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError } from './api.ts'
@@ -78,10 +78,51 @@ const PROMPT = '今天想玩哪個遊戲？'
 const STOP = '結束'
 const BLANK: Draft = { kind: 'game', chosen: [], prompt: PROMPT, labels: {}, end: null }
 const NARROW = '(max-width: 56rem)'
+const STOPS = 'button:not(:disabled), input:not(:disabled), a[href]'
 
 function counter() {
   let next = 0
   return () => `preview-${++next}`
+}
+
+// A layer over the page that keeps the keyboard to itself: Tab goes round inside it, and
+// the focus goes back to where it was when the layer closes.
+function Modal(props: { role: 'dialog' | 'alertdialog'; labelledBy: string; children: ReactNode }) {
+  const layer = useRef<HTMLDivElement>(null)
+  // Read while rendering: by the time an effect runs, autoFocus has already moved it.
+  const [before] = useState(() => document.activeElement)
+  useEffect(() => {
+    const within = layer.current!
+    const stops = () => [...within.querySelectorAll<HTMLElement>(STOPS)]
+    if (!within.contains(document.activeElement)) stops()[0]?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return
+      const all = stops()
+      if (all.length === 0) return
+      const last = all[all.length - 1]
+      const at = document.activeElement
+      // Only at an end, or from outside, is there anything to do: the browser moves the rest.
+      if (within.contains(at) && at !== (event.shiftKey ? all[0] : last)) return
+      ;(event.shiftKey ? last : all[0]).focus()
+      event.preventDefault()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      if (before instanceof HTMLElement && before.isConnected) before.focus()
+    }
+  }, [before])
+  return (
+    <div
+      ref={layer}
+      role={props.role}
+      aria-modal="true"
+      aria-labelledby={props.labelledBy}
+      className="overlay"
+    >
+      {props.children}
+    </div>
+  )
 }
 
 function Dialog(props: { title: string; onClose: () => void; children: ReactNode }) {
@@ -94,7 +135,7 @@ function Dialog(props: { title: string; onClose: () => void; children: ReactNode
     return () => document.removeEventListener('keydown', onKey)
   }, [])
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="flow-dialog-title" className="overlay">
+    <Modal role="dialog" labelledBy="flow-dialog-title">
       <div className="card flow-dialog">
         <div className="row">
           <h3 id="flow-dialog-title">{props.title}</h3>
@@ -104,7 +145,7 @@ function Dialog(props: { title: string; onClose: () => void; children: ReactNode
         </div>
         {props.children}
       </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -177,6 +218,16 @@ function GameFlowEditor() {
     setRevision(stored ? stored.revision : null)
     dispatch({ type: 'finished' })
     setDraft(BLANK)
+  }
+
+  // The latest flow, with the configurations as they are now: it may use one made meanwhile.
+  async function reload() {
+    const [list, stored] = await Promise.all([
+      api<{ items: Summary[] }>(`/api/students/${studentId}/configurations`),
+      latest(),
+    ])
+    setConfigurations(list.items)
+    show(stored)
   }
 
   const load = useEffectEvent(() => {
@@ -424,6 +475,9 @@ function GameFlowEditor() {
 
   const busy = state.status === 'saving' || state.status === 'resolving'
   const conflict = state.status === 'conflict' || state.status === 'resolving'
+  // The conflict is asked about alone: a dialog left open would be answered for a flow
+  // that may be about to change.
+  if (conflict && open) setOpen(null)
   const message = state.status === 'editing' ? state.message : null
   const error =
     state.status === 'conflict' ? state.error : message?.kind === 'error' ? message.text : null
@@ -1191,12 +1245,7 @@ function GameFlowEditor() {
       )}
 
       {conflict && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="conflict-title"
-          className="overlay"
-        >
+        <Modal role="alertdialog" labelledBy="conflict-title">
           <div className="card">
             <h3 id="conflict-title">這份流程已經在別處被修改</h3>
             <p>你看到的不是最新版。要保留哪一個版本？</p>
@@ -1209,16 +1258,12 @@ function GameFlowEditor() {
               >
                 以我的版本覆蓋
               </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => run(async () => show(await latest()))}
-              >
+              <button type="button" disabled={busy} onClick={() => run(reload)}>
                 放棄並載入最新版
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </main>
   )

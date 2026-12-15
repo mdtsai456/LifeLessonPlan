@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { add, EMPTY } from './game-flow-model.ts'
 import { GameFlowPage } from './game-flow.tsx'
-import { fakeServer } from './test-server.ts'
+import { fakeServer, holdReply } from './test-server.ts'
 import type { Call } from './test-server.ts'
 
 afterEach(() => {
@@ -661,4 +661,80 @@ test('going to the picker from the widened canvas brings the picker back', async
   fireEvent.click(screen.getByRole('button', { name: '編輯遊戲「翻牌甲」' }))
   fireEvent.click(dialog().getByRole('button', { name: '更換配置' }))
   expect(document.querySelector('.flow-editor')!.hasAttribute('data-wide')).toBe(false)
+})
+
+test('loading the latest after a conflict also loads the configurations made meanwhile', async () => {
+  const { routes } = start({ status: 200, body: FLOW })
+  await screen.findByText('接下來呢？')
+  tick(/買早餐/)
+  click('加入流程')
+  routes[`PUT ${PATH}`] = CONFLICT
+  click('儲存流程')
+  await screen.findByRole('alertdialog')
+
+  const latest = structuredClone(FLOW)
+  latest.revision = 9
+  ;(latest.nodes[1] as { configuration_id: number }).configuration_id = 30
+  routes[`GET ${PATH}`] = { status: 200, body: latest }
+  routes['GET /api/students/1/configurations'] = {
+    status: 200,
+    body: {
+      items: [
+        ...CONFIGURATIONS.body.items,
+        { id: 30, name: '別處新做的', game_type: 'sort_arena' },
+      ],
+    },
+  }
+  click('放棄並載入最新版')
+  expect(await screen.findByRole('button', { name: '編輯遊戲「別處新做的」' })).toBeTruthy()
+  expect(side().getByLabelText(/別處新做的/)).toBeTruthy()
+})
+
+test('Tab stays inside an open dialog, and closing it gives the focus back', async () => {
+  start({ status: 200, body: FLOW })
+  const node = await screen.findByRole('button', { name: '編輯遊戲「翻牌甲」' })
+  node.focus()
+  fireEvent.click(node)
+  const buttons = dialog()
+    .getAllByRole<HTMLButtonElement>('button')
+    .filter((each) => !each.disabled)
+  const first = buttons[0]
+  const last = buttons[buttons.length - 1]
+  expect(document.activeElement).toBe(first)
+
+  fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
+  expect(document.activeElement).toBe(last)
+  fireEvent.keyDown(last, { key: 'Tab' })
+  expect(document.activeElement).toBe(first)
+
+  // Focus that got out some other way is brought back in.
+  screen.getByRole<HTMLButtonElement>('button', { name: '從頭建立' }).focus()
+  fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+  expect(document.activeElement).toBe(first)
+
+  fireEvent.keyDown(first, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(node)
+})
+
+test('a conflict that arrives while a dialog is open closes the dialog and takes the focus', async () => {
+  const { routes } = start({ status: 200, body: FLOW })
+  await screen.findByText('接下來呢？')
+  tick(/買早餐/)
+  click('加入流程')
+  routes[`PUT ${PATH}`] = CONFLICT
+  const release = holdReply(PATH)
+  click('儲存流程')
+  click('更多')
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  await act(release)
+  const conflict = await screen.findByRole('alertdialog')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(conflict.contains(document.activeElement)).toBe(true)
+
+  const buttons = within(conflict).getAllByRole('button')
+  fireEvent.keyDown(buttons[buttons.length - 1], { key: 'Tab' })
+  buttons[buttons.length - 1].focus()
+  fireEvent.keyDown(buttons[buttons.length - 1], { key: 'Tab' })
+  expect(document.activeElement).toBe(buttons[0])
 })

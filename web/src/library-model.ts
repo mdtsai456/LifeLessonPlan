@@ -92,8 +92,8 @@ export function orderOf(generations: Generation[]): Generation[] {
   )
 }
 
-/** Where the library is served. No page links here until it replaces `/materials`. */
-export const LIBRARY = '/materials-next'
+/** Where the library is served. */
+export const LIBRARY = '/materials'
 
 export type Tab = 'browse' | 'upload' | 'image' | 'model' | 'tasks'
 

@@ -6,7 +6,6 @@ import { GAME_CARDS, GAME_NAMES } from './games.ts'
 import { Layout } from './layout.tsx'
 import { LibraryPage } from './library.tsx'
 import { LIBRARY } from './library-model.ts'
-import { MaterialsPage } from './materials.tsx'
 import { StudentsPage } from './students.tsx'
 
 const GameFlowPage = lazy(() =>
@@ -88,16 +87,6 @@ export default function App() {
               <RequireAuth>
                 <Layout>
                   <ConfigurationEditor />
-                </Layout>
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/materials"
-            element={
-              <RequireAuth>
-                <Layout>
-                  <MaterialsPage />
                 </Layout>
               </RequireAuth>
             }

@@ -388,22 +388,6 @@ textarea:focus-visible {
   color: var(--placeholder);
 }
 
-input[type='file'] {
-  color: var(--muted);
-}
-
-input[type='file']::file-selector-button {
-  margin-right: 0.75rem;
-  padding: 0.4rem 0.8rem;
-  border: 2px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--soft);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 textarea {
   width: 100%;
 }
@@ -482,8 +466,7 @@ button.danger:hover:not(:disabled) {
   gap: 0.5rem;
 }
 
-.row.wrap,
-.filters {
+.row.wrap {
   flex-wrap: wrap;
 }
 
@@ -598,41 +581,13 @@ label.check input {
   list-style: none;
 }
 
-details.panel .plain .row {
-  min-height: 3rem;
-  border-bottom: 1px solid var(--line);
-}
-
 /* The panel's gap does not reach inside an open <details>. */
 details.panel > .row,
 details.panel > .row + button {
   margin-top: 0.5rem;
 }
 
-details.panel .plain + form {
-  margin-top: 0.875rem;
-}
-
-.filters {
-  margin-bottom: 1rem;
-}
-
-.filters button[type='submit'],
-.generation button[type='submit'] {
-  --button-edge: var(--line-strong);
-  border-color: var(--button-edge);
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.filters button[type='submit']:hover:not(:disabled),
-.generation button[type='submit']:hover:not(:disabled) {
-  background: var(--soft);
-}
-
-.filters > input,
-.card.wide > .row > input,
-.generation form.name > input {
+.card.wide > .row > input {
   flex-basis: 10rem;
 }
 
@@ -816,16 +771,6 @@ details.panel .plain + form {
   background: var(--surface);
 }
 
-.grid strong {
-  display: -webkit-box;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  line-height: 1.35;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
 .grid li > button {
   padding: 0.3rem 0.5rem;
   font-size: 0.875rem;
@@ -848,10 +793,6 @@ details.panel .plain + form {
   background: var(--soft);
 }
 
-.grid .row {
-  flex-wrap: wrap;
-}
-
 .pages {
   justify-content: center;
   margin-top: 1.25rem;
@@ -860,11 +801,6 @@ details.panel .plain + form {
 progress {
   width: 100%;
   accent-color: var(--brand);
-}
-
-.grid .row button {
-  padding: 0.25rem 0.5rem;
-  font-size: 0.875rem;
 }
 
 .slot {
@@ -1494,46 +1430,10 @@ details.panel:not([open]) {
   background: var(--surface);
 }
 
-.generation {
-  padding: 0.75rem;
-  border: 2px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--bg);
-}
-
-.generation + .generation {
-  margin-top: 0.5rem;
-}
-
-.generation .running::before {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  margin-right: 0.4em;
-  border: 3px solid var(--brand-line);
-  border-top-color: var(--brand);
-  border-radius: 50%;
-  vertical-align: -0.15em;
-  content: '';
-  animation: spin 0.8s linear infinite;
-}
-
-.generation .failed {
-  color: var(--danger);
-}
-
 @keyframes spin {
   to {
     transform: rotate(1turn);
   }
-}
-
-.generation img {
-  width: 4rem;
-  height: 4rem;
-  border-radius: var(--radius-s);
-  object-fit: contain;
-  background: var(--surface);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1558,14 +1458,6 @@ model-viewer.preview {
   height: min(60vh, 24rem);
   background: var(--soft);
   border-radius: var(--radius-s);
-}
-
-@media (max-width: 48rem) {
-  .generation form.name,
-  .generation .running,
-  .generation .failed {
-    flex-basis: 100%;
-  }
 }
 
 .questions li {
@@ -2182,6 +2074,7 @@ button.source {
   header.with-tags nav.tags {
     flex: 0 0 100%;
     order: 1;
+    min-width: 0;
     margin: 0;
     padding-top: 0.5rem;
   }
@@ -2192,8 +2085,13 @@ button.source {
     width: 100%;
   }
 
+  /* A long name is cut short, so the button never asks for more than the row has. */
   .tags > button strong {
+    min-width: 0;
     margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   #library-tags {

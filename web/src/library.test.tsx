@@ -94,7 +94,7 @@ function start(
     <MemoryRouter initialEntries={['/', at]}>
       <AuthProvider>
         <Routes>
-          <Route path="/materials-next" element={<LibraryPage />} />
+          <Route path="/materials" element={<LibraryPage />} />
           <Route path="*" element={<p>別的頁面</p>} />
         </Routes>
         <Address />
@@ -114,7 +114,7 @@ const tabs = () =>
 const tagList = () => screen.getByRole('navigation', { name: '素材種類' })
 
 test('every material has two tabs, and the tags are listed in the order the server gives', async () => {
-  start('/materials-next')
+  start('/materials')
 
   expect(await screen.findByRole('heading', { level: 2, name: '全部素材' })).toBeInTheDocument()
   expect(tabs()).toEqual(['瀏覽素材', '生成任務'])
@@ -132,7 +132,7 @@ test('every material has two tabs, and the tags are listed in the order the serv
 })
 
 test('a tag has five tabs and is marked in the sidebar', async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
 
   expect(await screen.findByRole('heading', { level: 2, name: '水果類' })).toBeInTheDocument()
   expect(tabs()).toEqual(['瀏覽素材', '上傳圖片', '生成圖片', '生成模型', '生成任務'])
@@ -148,33 +148,33 @@ test('a tag has five tabs and is marked in the sidebar', async () => {
 })
 
 test('choosing a tag and a tab moves the address, and going back returns to each', async () => {
-  start('/materials-next')
+  start('/materials')
   await screen.findByRole('heading', { level: 2, name: '全部素材' })
 
   fireEvent.click(within(tagList()).getByRole('link', { name: '文具' }))
-  expect(address()).toBe('/materials-next?tag=5')
+  expect(address()).toBe('/materials?tag=5')
   fireEvent.click(screen.getByRole('link', { name: '生成模型' }))
-  expect(address()).toBe('/materials-next?tag=5&tab=model')
+  expect(address()).toBe('/materials?tag=5&tab=model')
   expect(screen.getByRole('heading', { level: 2, name: '文具' })).toBeInTheDocument()
 
   // Another tag opens on its materials, whichever tab was open.
   fireEvent.click(within(tagList()).getByRole('link', { name: '水果類' }))
-  expect(address()).toBe('/materials-next?tag=2')
+  expect(address()).toBe('/materials?tag=2')
 
   fireEvent.click(screen.getByRole('button', { name: '上一頁' }))
-  expect(address()).toBe('/materials-next?tag=5&tab=model')
+  expect(address()).toBe('/materials?tag=5&tab=model')
   fireEvent.click(screen.getByRole('button', { name: '上一頁' }))
-  expect(address()).toBe('/materials-next?tag=5')
+  expect(address()).toBe('/materials?tag=5')
   fireEvent.click(screen.getByRole('button', { name: '上一頁' }))
-  expect(address()).toBe('/materials-next')
+  expect(address()).toBe('/materials')
   expect(screen.getByRole('heading', { level: 2, name: '全部素材' })).toBeInTheDocument()
 })
 
 test('an address that names nothing real is put right without a message or a new history entry', async () => {
-  start('/materials-next?tag=99&tab=upload')
+  start('/materials?tag=99&tab=upload')
 
   expect(await screen.findByRole('heading', { level: 2, name: '全部素材' })).toBeInTheDocument()
-  await waitFor(() => expect(address()).toBe('/materials-next'))
+  await waitFor(() => expect(address()).toBe('/materials'))
   expect(screen.queryByRole('alert')).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: '上一頁' }))
@@ -182,14 +182,14 @@ test('an address that names nothing real is put right without a message or a new
 })
 
 test('an address written another way is rewritten the one way', async () => {
-  start('/materials-next?tab=tasks&x=1&tag=2')
+  start('/materials?tab=tasks&x=1&tag=2')
 
   expect(await screen.findByRole('heading', { level: 2, name: '水果類' })).toBeInTheDocument()
-  await waitFor(() => expect(address()).toBe('/materials-next?tag=2&tab=tasks'))
+  await waitFor(() => expect(address()).toBe('/materials?tag=2&tab=tasks'))
 })
 
 test('the sidebar shows what waits in each tag, and the tab counts every task in view', async () => {
-  start('/materials-next?tag=2', [
+  start('/materials?tag=2', [
     generation(1, 2, 'ready'),
     generation(2, 2, 'failed'),
     generation(3, 2, 'running'),
@@ -198,18 +198,18 @@ test('the sidebar shows what waits in each tag, and the tab counts every task in
 
   const fruit = await screen.findByRole('link', { name: '水果類的生成任務，2 筆待處理' })
   expect(fruit).toHaveTextContent('2')
-  expect(fruit).toHaveAttribute('href', '/materials-next?tag=2&tab=tasks')
+  expect(fruit).toHaveAttribute('href', '/materials?tag=2&tab=tasks')
   const stationery = screen.getByRole('link', { name: '文具的生成任務，1 筆生成中' })
   expect(stationery).toHaveTextContent('')
   expect(screen.getByRole('link', { name: '全部素材的生成任務，2 筆待處理' })).toHaveAttribute(
     'href',
-    '/materials-next?tab=tasks',
+    '/materials?tab=tasks',
   )
   expect(screen.queryByRole('link', { name: /蔬菜類的生成任務/ })).toBeNull()
   expect(tabs()).toContain('生成任務3')
 
   fireEvent.click(stationery)
-  expect(address()).toBe('/materials-next?tag=5&tab=tasks')
+  expect(address()).toBe('/materials?tag=5&tab=tasks')
   expect(tabs()).toContain('生成任務1')
 
   fireEvent.click(screen.getByRole('link', { name: '素材庫' }))
@@ -217,7 +217,7 @@ test('the sidebar shows what waits in each tag, and the tab counts every task in
 })
 
 test('with no tasks there is no badge and no number', async () => {
-  start('/materials-next?tag=2')
+  start('/materials?tag=2')
 
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   expect(screen.queryByRole('link', { name: /的生成任務/ })).toBeNull()
@@ -226,7 +226,7 @@ test('with no tasks there is no badge and no number', async () => {
 
 test('tasks are asked for again every five seconds, only while one is running', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  const { routes, calls } = start('/materials-next', [generation(1, 2, 'running')])
+  const { routes, calls } = start('/materials', [generation(1, 2, 'running')])
   const asked = () => calls.filter((call) => call.path === '/api/generations').length
   await screen.findByRole('link', { name: '水果類的生成任務，1 筆生成中' })
   expect(asked()).toBe(1)
@@ -244,7 +244,7 @@ test('tasks are asked for again every five seconds, only while one is running', 
 
 test('tasks that would not load are asked for again, and what was shown stays meanwhile', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  const { routes } = start('/materials-next', [generation(1, 2, 'running')])
+  const { routes } = start('/materials', [generation(1, 2, 'running')])
   await screen.findByRole('link', { name: '水果類的生成任務，1 筆生成中' })
 
   routes['GET /api/generations'] = {
@@ -263,7 +263,7 @@ test('tasks that would not load are asked for again, and what was shown stays me
 
 test('leaving the library stops the asking', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  const { calls } = start('/materials-next', [generation(1, 2, 'running')])
+  const { calls } = start('/materials', [generation(1, 2, 'running')])
   await screen.findByRole('link', { name: '水果類的生成任務，1 筆生成中' })
 
   fireEvent.click(screen.getByRole('button', { name: '上一頁' }))
@@ -273,17 +273,17 @@ test('leaving the library stops the asking', async () => {
 })
 
 test('when the tags cannot be loaded, the error is shown in place of the library', async () => {
-  start('/materials-next?tag=2', [], {
+  start('/materials?tag=2', [], {
     'GET /api/tags': { status: 500, body: { code: 'internal', message: '伺服器發生錯誤' } },
   })
 
   expect(await screen.findByRole('alert')).toHaveTextContent('伺服器發生錯誤')
   expect(screen.queryByRole('navigation', { name: '素材種類' })).toBeNull()
-  expect(address()).toBe('/materials-next?tag=2')
+  expect(address()).toBe('/materials?tag=2')
 })
 
 test('when the tasks cannot be loaded the tags still work, and the page says so', async () => {
-  start('/materials-next?tag=2', [], {
+  start('/materials?tag=2', [], {
     'GET /api/generations': { status: 500, body: { code: 'internal', message: '任務讀不到' } },
   })
 
@@ -293,7 +293,7 @@ test('when the tasks cannot be loaded the tags still work, and the page says so'
 })
 
 test('on a narrow screen the tags fold away, and choosing one folds them again', async () => {
-  start('/materials-next?tag=2')
+  start('/materials?tag=2')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
 
   const toggle = screen.getByRole('button', { name: /選擇種類/ })
@@ -310,7 +310,7 @@ test('on a narrow screen the tags fold away, and choosing one folds them again',
 })
 
 test('folded, the tags still show what waits in the one that is open', async () => {
-  start('/materials-next?tag=2', [generation(1, 2, 'ready'), generation(2, 5, 'ready')])
+  start('/materials?tag=2', [generation(1, 2, 'ready'), generation(2, 5, 'ready')])
   await screen.findByRole('link', { name: '水果類的生成任務，1 筆待處理' })
 
   expect(screen.getByRole('button', { name: /選擇種類/ })).toHaveTextContent('選擇種類水果類1')
@@ -329,7 +329,7 @@ const sent = (calls: { method: string; path: string }[]) =>
   calls.filter((call) => call.method !== 'GET').map((call) => `${call.method} ${call.path}`)
 
 test('only the tags a teacher made have a button for more', async () => {
-  start('/materials-next', [], { 'GET /api/tags': tagsOf(...TAGS, OTHERS) })
+  start('/materials', [], { 'GET /api/tags': tagsOf(...TAGS, OTHERS) })
   await screen.findByRole('heading', { level: 2, name: '全部素材' })
 
   expect(
@@ -340,7 +340,7 @@ test('only the tags a teacher made have a button for more', async () => {
 })
 
 test('a new tag is added in the sidebar, and the page goes to it', async () => {
-  const { routes, calls } = start('/materials-next?tag=2')
+  const { routes, calls } = start('/materials?tag=2')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
 
   fireEvent.click(screen.getByRole('button', { name: '新增種類' }))
@@ -360,7 +360,7 @@ test('a new tag is added in the sidebar, and the page goes to it', async () => {
   fireEvent.click(screen.getByRole('button', { name: '新增' }))
 
   expect(await screen.findByRole('heading', { level: 2, name: '玩具' })).toBeInTheDocument()
-  expect(address()).toBe('/materials-next?tag=9')
+  expect(address()).toBe('/materials?tag=9')
   const post = calls.find((call) => call.method === 'POST')!
   expect(post.body).toEqual({ name: '玩具' })
   expect(post.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
@@ -370,7 +370,7 @@ test('a new tag is added in the sidebar, and the page goes to it', async () => {
 })
 
 test('a name that is empty or too long is turned down beside the tags without being sent', async () => {
-  const { calls } = start('/materials-next')
+  const { calls } = start('/materials')
   await screen.findByRole('heading', { level: 2, name: '全部素材' })
   fireEvent.click(screen.getByRole('button', { name: '新增種類' }))
 
@@ -389,7 +389,7 @@ test('a name that is empty or too long is turned down beside the tags without be
 })
 
 test('a name that is taken is refused beside the tags, and what was typed stays', async () => {
-  const { routes } = start('/materials-next')
+  const { routes } = start('/materials')
   await screen.findByRole('heading', { level: 2, name: '全部素材' })
   fireEvent.click(screen.getByRole('button', { name: '新增種類' }))
   fireEvent.change(screen.getByRole('textbox', { name: '種類名稱' }), {
@@ -401,11 +401,11 @@ test('a name that is taken is refused beside the tags, and what was typed stays'
   expect(await within(tagList()).findByRole('alert')).toHaveTextContent('已經有名為「文具」的種類')
   expect(page().queryByRole('alert')).toBeNull()
   expect(screen.getByRole('textbox', { name: '種類名稱' })).toHaveValue('文具')
-  expect(address()).toBe('/materials-next')
+  expect(address()).toBe('/materials')
 })
 
 test('a tag is renamed in the sidebar', async () => {
-  const { routes, calls } = start('/materials-next?tag=5')
+  const { routes, calls } = start('/materials?tag=5')
   await screen.findByRole('heading', { level: 2, name: '文具' })
 
   const more = screen.getByRole('button', { name: '文具的更多操作' })
@@ -432,14 +432,14 @@ test('a tag is renamed in the sidebar', async () => {
   expect(await screen.findByRole('heading', { level: 2, name: '文具類' })).toBeInTheDocument()
   expect(calls.find((call) => call.method === 'PATCH')!.body).toEqual({ name: '文具類' })
   expect(page().getByRole('status')).toHaveTextContent('已將「文具」改名為「文具類」')
-  expect(address()).toBe('/materials-next?tag=5')
+  expect(address()).toBe('/materials?tag=5')
   await waitFor(() =>
     expect(screen.getByRole('button', { name: '文具類的更多操作' })).toHaveFocus(),
   )
 })
 
 test('Escape closes what is open in the sidebar and gives the keyboard back', async () => {
-  start('/materials-next')
+  start('/materials')
   await screen.findByRole('heading', { level: 2, name: '全部素材' })
 
   fireEvent.click(screen.getByRole('button', { name: '文具的更多操作' }))
@@ -454,7 +454,7 @@ test('Escape closes what is open in the sidebar and gives the keyboard back', as
 })
 
 test('an empty tag is deleted after a confirmation in the sidebar, and its page is left', async () => {
-  const { routes, calls } = start('/materials-next?tag=5&tab=upload')
+  const { routes, calls } = start('/materials?tag=5&tab=upload')
   await screen.findByRole('heading', { level: 2, name: '文具' })
 
   fireEvent.click(screen.getByRole('button', { name: '文具的更多操作' }))
@@ -468,7 +468,7 @@ test('an empty tag is deleted after a confirmation in the sidebar, and its page 
 
   expect(await screen.findByRole('heading', { level: 2, name: '全部素材' })).toBeInTheDocument()
   expect(sent(calls)).toEqual(['DELETE /api/tags/5'])
-  await waitFor(() => expect(address()).toBe('/materials-next'))
+  await waitFor(() => expect(address()).toBe('/materials'))
   expect(page().getByRole('status')).toHaveTextContent('已刪除種類「文具」')
   // The tag took its button with it, so the keyboard goes to the one that is always there.
   await waitFor(() => expect(screen.getByRole('button', { name: '新增種類' })).toHaveFocus())
@@ -476,7 +476,7 @@ test('an empty tag is deleted after a confirmation in the sidebar, and its page 
 
 test('a tag that still holds something says why it cannot be deleted, and asks nothing', async () => {
   const full = { ...TAGS[2], id: 6, name: '玩具', material_count: 3 }
-  const { calls } = start('/materials-next', [generation(1, 5, 'running')], {
+  const { calls } = start('/materials', [generation(1, 5, 'running')], {
     'GET /api/tags': tagsOf(...TAGS, full),
   })
   await screen.findByRole('heading', { level: 2, name: '全部素材' })
@@ -495,7 +495,7 @@ test('a tag that still holds something says why it cannot be deleted, and asks n
 })
 
 test('when the server will not delete a tag after all, its reason is shown where it was asked', async () => {
-  const { routes } = start('/materials-next')
+  const { routes } = start('/materials')
   await screen.findByRole('heading', { level: 2, name: '全部素材' })
   fireEvent.click(screen.getByRole('button', { name: '文具的更多操作' }))
   fireEvent.click(screen.getByRole('button', { name: '刪除種類' }))
@@ -517,7 +517,7 @@ const card = (name: RegExp) => page().getByRole('button', { name })
 const details = (name: string) => screen.getByRole('region', { name: `${name}的素材詳情` })
 
 test('every material shows its tag on the card, and a tag does not repeat its own', async () => {
-  start('/materials-next', [], { 'GET /api/materials?page=1': pageOf([APPLE, MILK, CARROT]) })
+  start('/materials', [], { 'GET /api/materials?page=1': pageOf([APPLE, MILK, CARROT]) })
 
   expect(await screen.findByText('共 3 個素材')).toBeInTheDocument()
   expect(card(/紅蘋果/)).toHaveTextContent('圖片紅蘋果水果類 · 我建立的')
@@ -528,7 +528,7 @@ test('every material shows its tag on the card, and a tag does not repeat its ow
 })
 
 test('inside a tag the card leaves the tag out', async () => {
-  start('/materials-next?tag=2', [], {
+  start('/materials?tag=2', [], {
     'GET /api/materials?page=1&tag_id=2': pageOf([APPLE]),
   })
 
@@ -539,7 +539,7 @@ test('inside a tag the card leaves the tag out', async () => {
 
 test('searching waits for the typing to stop, and the filters ask the server', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  const { routes, calls } = start('/materials-next', [], {
+  const { routes, calls } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE, MILK]),
   })
   const asked = () =>
@@ -572,11 +572,11 @@ test('searching waits for the typing to stop, and the filters ask the server', a
 })
 
 test('a tag with nothing in it points to uploading, and every material just says so', async () => {
-  start('/materials-next?tag=2')
+  start('/materials?tag=2')
   expect(await screen.findByText('這個種類還沒有素材')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '上傳第一張圖片' })).toHaveAttribute(
     'href',
-    '/materials-next?tag=2&tab=upload',
+    '/materials?tag=2&tab=upload',
   )
 
   fireEvent.click(screen.getByRole('link', { name: '素材庫' }))
@@ -585,7 +585,7 @@ test('a tag with nothing in it points to uploading, and every material just says
 })
 
 test('the materials come a page at a time', async () => {
-  const { routes } = start('/materials-next', [], {
+  const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE], 120),
   })
   await screen.findByText('共 120 個素材')
@@ -600,7 +600,7 @@ test('the materials come a page at a time', async () => {
 })
 
 test('when the last page empties, the page before it is shown', async () => {
-  const { routes } = start('/materials-next', [], {
+  const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE], 51),
   })
   await screen.findByText('第 1 / 2 頁')
@@ -620,7 +620,7 @@ test('when the last page empties, the page before it is shown', async () => {
 })
 
 test('a material opens under its card, one at a time, and closes again', async () => {
-  start('/materials-next', [], { 'GET /api/materials?page=1': pageOf([APPLE, MILK]) })
+  start('/materials', [], { 'GET /api/materials?page=1': pageOf([APPLE, MILK]) })
   await screen.findByText('共 2 個素材')
 
   fireEvent.click(card(/紅蘋果/))
@@ -649,7 +649,7 @@ test('a material opens under its card, one at a time, and closes again', async (
 })
 
 test('changing what is listed closes the material that was open', async () => {
-  const { routes } = start('/materials-next', [], {
+  const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE]),
   })
   await screen.findByText('共 1 個素材')
@@ -661,7 +661,7 @@ test('changing what is listed closes the material that was open', async () => {
 })
 
 test('a picture can be looked at larger, and leads to generating from it', async () => {
-  start('/materials-next', [], { 'GET /api/materials?page=1': pageOf([APPLE]) })
+  start('/materials', [], { 'GET /api/materials?page=1': pageOf([APPLE]) })
   await screen.findByText('共 1 個素材')
   fireEvent.click(card(/紅蘋果/))
   const open = within(details('紅蘋果'))
@@ -678,17 +678,17 @@ test('a picture can be looked at larger, and leads to generating from it', async
   // From every material, what is generated goes into the picture's own tag.
   expect(open.getByRole('link', { name: '用這張圖生成圖片' })).toHaveAttribute(
     'href',
-    '/materials-next?tag=2&tab=image',
+    '/materials?tag=2&tab=image',
   )
   expect(open.getByRole('link', { name: '用這張圖生成模型' })).toHaveAttribute(
     'href',
-    '/materials-next?tag=2&tab=model',
+    '/materials?tag=2&tab=model',
   )
   expect(open.getByText('200 KB')).toBeInTheDocument()
 })
 
 test('a model has nothing to generate from, and what belongs to someone else cannot be changed', async () => {
-  start('/materials-next', [], { 'GET /api/materials?page=1': pageOf([MILK]) })
+  start('/materials', [], { 'GET /api/materials?page=1': pageOf([MILK]) })
   await screen.findByText('共 1 個素材')
   fireEvent.click(card(/盒裝鮮乳/))
   const open = within(details('盒裝鮮乳'))
@@ -700,7 +700,7 @@ test('a model has nothing to generate from, and what belongs to someone else can
 })
 
 test('the creator renames a material where it is open', async () => {
-  const { routes, calls } = start('/materials-next', [], {
+  const { routes, calls } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE]),
   })
   await screen.findByText('共 1 個素材')
@@ -721,7 +721,7 @@ test('the creator renames a material where it is open', async () => {
 })
 
 test('a private material is shared only after the page has said it cannot be undone', async () => {
-  const { routes, calls } = start('/materials-next', [], {
+  const { routes, calls } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([CARROT]),
   })
   await screen.findByText('共 1 個素材')
@@ -746,7 +746,7 @@ test('a private material is shared only after the page has said it cannot be und
 })
 
 test('a material is deleted after a confirmation, and the tags are counted again', async () => {
-  const { routes, calls } = start('/materials-next', [], {
+  const { routes, calls } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE, CARROT]),
   })
   await screen.findByText('共 2 個素材')
@@ -766,7 +766,7 @@ test('a material is deleted after a confirmation, and the tags are counted again
 })
 
 test('when a material cannot be deleted the reason is shown over the page, and it stays open', async () => {
-  const { routes } = start('/materials-next', [], {
+  const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE]),
   })
   await screen.findByText('共 1 個素材')
@@ -784,7 +784,7 @@ test('when a material cannot be deleted the reason is shown over the page, and i
 })
 
 test('an answer that arrives after the teacher has moved on is not shown', async () => {
-  const { routes } = start('/materials-next', [], {
+  const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE, MILK]),
   })
   await screen.findByText('共 2 個素材')
@@ -802,7 +802,7 @@ test('an answer that arrives after the teacher has moved on is not shown', async
 })
 
 test('when the materials cannot be read the page says so', async () => {
-  start('/materials-next', [], {
+  start('/materials', [], {
     'GET /api/materials?page=1': {
       status: 500,
       body: { code: 'internal', message: '系統發生錯誤' },
@@ -816,7 +816,7 @@ test('when the materials cannot be read the page says so', async () => {
 test('the library asks with nothing native: no select, no dialog, no browser prompt', async () => {
   const confirm = vi.spyOn(window, 'confirm')
   const prompt = vi.spyOn(window, 'prompt')
-  const { routes } = start('/materials-next', [], {
+  const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE]),
   })
   await screen.findByText('共 1 個素材')
@@ -837,7 +837,7 @@ test('the library asks with nothing native: no select, no dialog, no browser pro
 // ---- What the review of this page found
 
 test('pressing the previous page twice before the first answer never asks for a page before the first', async () => {
-  const { routes, calls } = start('/materials-next', [], {
+  const { routes, calls } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE], 120),
   })
   await screen.findByText('第 1 / 3 頁')
@@ -857,7 +857,7 @@ test('pressing the previous page twice before the first answer never asks for a 
 
 test('typing again restarts the wait, so only what was last typed is searched for', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  const { routes, calls } = start('/materials-next', [], {
+  const { routes, calls } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE, MILK]),
   })
   await screen.findByText('共 2 個素材')
@@ -881,7 +881,7 @@ test('typing again restarts the wait, so only what was last typed is searched fo
 })
 
 test('the keyboard stays in the details through each step, and Escape leaves one step at a time', async () => {
-  start('/materials-next', [], { 'GET /api/materials?page=1': pageOf([CARROT]) })
+  start('/materials', [], { 'GET /api/materials?page=1': pageOf([CARROT]) })
   await screen.findByText('共 1 個素材')
   fireEvent.click(card(/胡蘿蔔/))
   const open = within(details('胡蘿蔔'))
@@ -906,7 +906,7 @@ test('the keyboard stays in the details through each step, and Escape leaves one
 })
 
 test('after a material is deleted the keyboard goes to the search box', async () => {
-  const { routes } = start('/materials-next', [], {
+  const { routes } = start('/materials', [], {
     'GET /api/materials?page=1': pageOf([APPLE]),
   })
   await screen.findByText('共 1 個素材')
@@ -921,7 +921,7 @@ test('after a material is deleted the keyboard goes to the search box', async ()
 })
 
 test('the confirmation for deleting a tag takes the keyboard, so Escape closes it', async () => {
-  start('/materials-next')
+  start('/materials')
   await screen.findByRole('heading', { level: 2, name: '全部素材' })
   fireEvent.click(screen.getByRole('button', { name: '文具的更多操作' }))
   fireEvent.click(screen.getByRole('button', { name: '刪除種類' }))
@@ -934,7 +934,7 @@ test('the confirmation for deleting a tag takes the keyboard, so Escape closes i
 })
 
 test('a rename that is still on its way cannot be closed, so its refusal is seen', async () => {
-  const { routes } = start('/materials-next')
+  const { routes } = start('/materials')
   await screen.findByRole('heading', { level: 2, name: '全部素材' })
   fireEvent.click(screen.getByRole('button', { name: '文具的更多操作' }))
   fireEvent.click(screen.getByRole('button', { name: '重新命名' }))
@@ -955,7 +955,7 @@ test('a rename that is still on its way cannot be closed, so its refusal is seen
 })
 
 test('when the tags cannot be read again after a change, the change is still reported', async () => {
-  const { routes } = start('/materials-next')
+  const { routes } = start('/materials')
   await screen.findByRole('heading', { level: 2, name: '全部素材' })
   fireEvent.click(screen.getByRole('button', { name: '文具的更多操作' }))
   fireEvent.click(screen.getByRole('button', { name: '重新命名' }))
@@ -982,7 +982,7 @@ const choose = (file: File) => fireEvent.change(fileBox(), { target: { files: [f
 const uploadButton = () => screen.getByRole('button', { name: '上傳到這個種類' })
 
 test('a picture is uploaded into the tag that is open, and the teacher is shown the tag after', async () => {
-  const { calls } = start('/materials-next?tag=2&tab=upload')
+  const { calls } = start('/materials?tag=2&tab=upload')
   const uploads = fakeUploads()
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   expect(uploadButton()).toBeDisabled()
@@ -1002,13 +1002,14 @@ test('a picture is uploaded into the tag that is open, and the teacher is shown 
   expect(uploads[0].form.get('is_private')).toBe('true')
   expect((uploads[0].form.get('file') as File).name).toBe('蘋果.png')
   expect(uploads[0].headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+  expect(uploads[0].headers['X-CSRF-Protection']).toBe('1')
 
   act(() => uploads[0].progress(1, 4))
   expect(screen.getByRole('progressbar', { name: '上傳進度' })).toHaveValue(0.25)
   expect(uploadButton()).toBeDisabled()
 
   await act(async () => uploads[0].respond(201, { id: 9 }))
-  await waitFor(() => expect(address()).toBe('/materials-next?tag=2'))
+  await waitFor(() => expect(address()).toBe('/materials?tag=2'))
   expect(page().getByRole('status')).toHaveTextContent('已上傳「蘋果」')
   expect(calls.filter((call) => call.path === '/api/tags')).toHaveLength(2)
   // Nothing asked which tag: there is nothing to pick one with.
@@ -1016,7 +1017,7 @@ test('a picture is uploaded into the tag that is open, and the teacher is shown 
 })
 
 test('a file of the wrong kind or size is turned down when it is picked, and not kept', async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
   const uploads = fakeUploads()
   await screen.findByRole('heading', { level: 2, name: '水果類' })
 
@@ -1035,7 +1036,7 @@ test('a file of the wrong kind or size is turned down when it is picked, and not
 })
 
 test('a picture can be dropped on the form, and changing it follows the name unless one was written', async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
 
   fireEvent.drop(fileBox().closest('label')!, { dataTransfer: { files: [picture('香蕉.png')] } })
@@ -1052,7 +1053,7 @@ test('a picture can be dropped on the form, and changing it follows the name unl
 })
 
 test('an upload that fails keeps what was filled in, and trying again is the same request', async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
   const uploads = fakeUploads()
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   choose(picture())
@@ -1062,7 +1063,7 @@ test('an upload that fails keeps what was filled in, and trying again is the sam
   expect(await page().findByRole('alert')).toHaveTextContent('連線失敗，請再試一次')
   expect(screen.getByText('蘋果.png')).toBeInTheDocument()
   expect(screen.getByRole('textbox', { name: '素材名稱' })).toHaveValue('蘋果')
-  expect(address()).toBe('/materials-next?tag=2&tab=upload')
+  expect(address()).toBe('/materials?tag=2&tab=upload')
 
   // It never arrived as far as the page knows, so the server must be able to tell it is the same.
   fireEvent.click(uploadButton())
@@ -1081,14 +1082,14 @@ test('an upload that fails keeps what was filled in, and trying again is the sam
 })
 
 test('a teacher who leaves while a picture uploads is left where they went, and told when it is done', async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
   const uploads = fakeUploads()
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   choose(picture())
   fireEvent.click(uploadButton())
 
   fireEvent.click(screen.getByRole('link', { name: '生成圖片' }))
-  expect(address()).toBe('/materials-next?tag=2&tab=image')
+  expect(address()).toBe('/materials?tag=2&tab=image')
   fireEvent.change(screen.getByRole('textbox', { name: '描述要生成的圖片' }), {
     target: { value: '紅蘋果' },
   })
@@ -1098,13 +1099,13 @@ test('a teacher who leaves while a picture uploads is left where they went, and 
 
   await act(async () => uploads[0].respond(201, { id: 9 }))
   expect(await page().findByRole('status')).toHaveTextContent('已上傳「蘋果」')
-  expect(address()).toBe('/materials-next?tag=2&tab=image')
+  expect(address()).toBe('/materials?tag=2&tab=image')
   expect(screen.queryByText('圖片上傳中，請稍候')).toBeNull()
   expect(screen.getByRole('button', { name: '開始生成' })).toBeEnabled()
 })
 
 test('each tag keeps what was filled in and not sent, across tags and tabs', async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   choose(picture())
   fireEvent.change(screen.getByRole('textbox', { name: '素材名稱' }), {
@@ -1139,7 +1140,7 @@ const posted = (calls: Call[]) =>
 const STARTED = { status: 201, body: generation(7, 2, 'running') }
 
 test('a picture is generated from words into the tag that is open, and its task is counted', async () => {
-  const { routes, calls } = start('/materials-next?tag=2&tab=image')
+  const { routes, calls } = start('/materials?tag=2&tab=image')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   expect(screen.getByText('依描述生成一張圖片。')).toBeInTheDocument()
   expect(generateButton()).toBeDisabled()
@@ -1163,7 +1164,7 @@ test('a picture is generated from words into the tag that is open, and its task 
   })
   expect(posted(calls)[0].headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
   expect(prompt).toHaveValue('')
-  expect(address()).toBe('/materials-next?tag=2&tab=image')
+  expect(address()).toBe('/materials?tag=2&tab=image')
   expect(
     await screen.findByRole('link', { name: '水果類的生成任務，1 筆生成中' }),
   ).toBeInTheDocument()
@@ -1171,7 +1172,7 @@ test('a picture is generated from words into the tag that is open, and its task 
 })
 
 test('pressing twice starts one generation', async () => {
-  const { routes, calls } = start('/materials-next?tag=2&tab=model')
+  const { routes, calls } = start('/materials?tag=2&tab=model')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   expect(screen.getByText('先依描述生成一張示意圖給你確認，再用它生成模型。')).toBeInTheDocument()
   fireEvent.change(screen.getByRole('textbox', { name: '描述要生成的物品' }), {
@@ -1195,7 +1196,7 @@ test('pressing twice starts one generation', async () => {
 })
 
 test('a picture from another tag is changed into a new one in the tag that is open', async () => {
-  const { routes, calls } = start('/materials-next?tag=5&tab=image', [], {
+  const { routes, calls } = start('/materials?tag=5&tab=image', [], {
     'GET /api/materials?page=1&tag_id=5&type=image': pageOf([]),
     'GET /api/materials?page=1&type=image': pageOf([APPLE, CARROT]),
   })
@@ -1237,7 +1238,7 @@ test('a picture from another tag is changed into a new one in the tag that is op
 
 test('the pictures to start from are searched once the typing stops, and never include models', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  const { routes, calls } = start('/materials-next?tag=2&tab=image', [], {
+  const { routes, calls } = start('/materials?tag=2&tab=image', [], {
     'GET /api/materials?page=1&tag_id=2&type=image': pageOf([APPLE], 60),
   })
   await screen.findByRole('heading', { level: 2, name: '水果類' })
@@ -1257,7 +1258,7 @@ test('the pictures to start from are searched once the typing stops, and never i
 })
 
 test('a model is made straight from a picture, which needs no words', async () => {
-  const { routes, calls } = start('/materials-next?tag=2&tab=model', [], {
+  const { routes, calls } = start('/materials?tag=2&tab=model', [], {
     'GET /api/materials?page=1&tag_id=2&type=image': pageOf([APPLE]),
   })
   await screen.findByRole('heading', { level: 2, name: '水果類' })
@@ -1283,14 +1284,14 @@ test('a model is made straight from a picture, which needs no words', async () =
 })
 
 test('generating from a picture that is open takes it to the form, already chosen', async () => {
-  start('/materials-next?tag=2', [], {
+  start('/materials?tag=2', [], {
     'GET /api/materials?page=1&tag_id=2': pageOf([APPLE]),
   })
   await screen.findByText('共 1 個素材')
   fireEvent.click(card(/紅蘋果/))
   fireEvent.click(within(details('紅蘋果')).getByRole('link', { name: '用這張圖生成模型' }))
 
-  await waitFor(() => expect(address()).toBe('/materials-next?tag=2&tab=model'))
+  await waitFor(() => expect(address()).toBe('/materials?tag=2&tab=model'))
   expect(screen.getByRole('button', { name: '圖片生成' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByText('來源圖片：紅蘋果')).toBeInTheDocument()
   expect(generateButton()).toBeEnabled()
@@ -1300,7 +1301,7 @@ test('generating from a picture that is open takes it to the form, already chose
 })
 
 test('a generation that got no answer is sent again as the same request, until it is changed', async () => {
-  const { routes, calls } = start('/materials-next?tag=2&tab=image')
+  const { routes, calls } = start('/materials?tag=2&tab=image')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
   fireEvent.change(prompt, { target: { value: '紅蘋果' } })
@@ -1324,7 +1325,7 @@ test('a generation that got no answer is sent again as the same request, until i
 })
 
 test('when generation is refused the reason is shown, and what was written stays', async () => {
-  const { routes } = start('/materials-next?tag=2&tab=image')
+  const { routes } = start('/materials?tag=2&tab=image')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
   fireEvent.change(prompt, { target: { value: '紅蘋果' } })
@@ -1342,7 +1343,7 @@ test('when generation is refused the reason is shown, and what was written stays
 // ---- What the review of the forms found
 
 test('pressing upload twice sends the picture once', async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
   const uploads = fakeUploads()
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   choose(picture())
@@ -1354,7 +1355,7 @@ test('pressing upload twice sends the picture once', async () => {
 })
 
 test('an upload that got no answer becomes a new request once the teacher changes it', async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
   const uploads = fakeUploads()
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   choose(picture())
@@ -1377,7 +1378,7 @@ test('an upload that got no answer becomes a new request once the teacher change
 })
 
 test("an answer that is not the server's own keeps the upload the same request", async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
   const uploads = fakeUploads()
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   choose(picture())
@@ -1388,10 +1389,14 @@ test("an answer that is not the server's own keeps the upload the same request",
   expect(await page().findByRole('alert')).toHaveTextContent('上傳失敗，請再試一次')
   fireEvent.click(uploadButton())
   expect(uploads[1].headers['Idempotency-Key']).toBe(uploads[0].headers['Idempotency-Key'])
+
+  // One that turned the picture away for its size says what to look at.
+  await act(async () => uploads[1].respond(413, '<html>Request Entity Too Large</html>'))
+  expect(await page().findByRole('alert')).toHaveTextContent('上傳失敗，請確認檔案大小後再試一次')
 })
 
 test('what is put in while a picture uploads is still there when it is done', async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
   const uploads = fakeUploads()
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   choose(picture())
@@ -1407,7 +1412,7 @@ test('what is put in while a picture uploads is still there when it is done', as
 })
 
 test('what is written while a generation is sent is still there when it has started', async () => {
-  const { routes } = start('/materials-next?tag=2&tab=image')
+  const { routes } = start('/materials?tag=2&tab=image')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
   fireEvent.change(prompt, { target: { value: '紅蘋果' } })
@@ -1422,7 +1427,7 @@ test('what is written while a generation is sent is still there when it has star
 })
 
 test('the progress of an upload is shown only in the tag it goes into', async () => {
-  start('/materials-next?tag=2&tab=upload')
+  start('/materials?tag=2&tab=upload')
   const uploads = fakeUploads()
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   choose(picture())
@@ -1442,11 +1447,11 @@ test('the progress of an upload is shown only in the tag it goes into', async ()
 
   // Back on the form it was sent from, the teacher is shown the tag once it is in.
   await act(async () => uploads[0].respond(201, { id: 9 }))
-  await waitFor(() => expect(address()).toBe('/materials-next?tag=2'))
+  await waitFor(() => expect(address()).toBe('/materials?tag=2'))
 })
 
 test('the keyboard follows a picture that is chosen, and the list when choosing again', async () => {
-  start('/materials-next?tag=2&tab=image', [], {
+  start('/materials?tag=2&tab=image', [], {
     'GET /api/materials?page=1&tag_id=2&type=image': pageOf([APPLE]),
   })
   await screen.findByRole('heading', { level: 2, name: '水果類' })
@@ -1459,7 +1464,7 @@ test('the keyboard follows a picture that is chosen, and the list when choosing 
 })
 
 test('the pictures to start from come a page at a time, and are read again after something is sent', async () => {
-  const { routes, calls } = start('/materials-next?tag=2&tab=image', [], {
+  const { routes, calls } = start('/materials?tag=2&tab=image', [], {
     'GET /api/materials?page=1&tag_id=2&type=image': pageOf([APPLE], 60),
   })
   await screen.findByRole('heading', { level: 2, name: '水果類' })
@@ -1488,7 +1493,7 @@ test('the pictures to start from come a page at a time, and are read again after
 })
 
 test('a picture taken to the form after a generation got no answer makes it a new request', async () => {
-  const { routes, calls } = start('/materials-next?tag=2&tab=model', [], {
+  const { routes, calls } = start('/materials?tag=2&tab=model', [], {
     'GET /api/materials?page=1&tag_id=2': pageOf([APPLE]),
   })
   await screen.findByRole('heading', { level: 2, name: '水果類' })
@@ -1523,7 +1528,7 @@ const taskNames = () =>
     .map((item) => item.querySelector('strong')!.textContent)
 
 test('a tag with no tasks says so, and says how long results are kept', async () => {
-  start('/materials-next?tag=2&tab=tasks')
+  start('/materials?tag=2&tab=tasks')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
 
   expect(taskList().getByText('目前沒有生成任務')).toBeInTheDocument()
@@ -1531,7 +1536,7 @@ test('a tag with no tasks says so, and says how long results are kept', async ()
 })
 
 test('tasks are listed for their own tag, those that wait for the teacher first', async () => {
-  start('/materials-next?tag=2&tab=tasks', [
+  start('/materials?tag=2&tab=tasks', [
     task(1, 'running', { prompt: '生成中的', created_at: '2026-12-15T05:00:00Z' }),
     task(2, 'ready', { prompt: '舊的結果', has_image: true, created_at: '2026-12-15T01:00:00Z' }),
     task(3, 'failed', {
@@ -1556,7 +1561,7 @@ test('tasks are listed for their own tag, those that wait for the teacher first'
 })
 
 test("every tag's tasks are listed together, each with the tag it is for", async () => {
-  start('/materials-next?tab=tasks', [
+  start('/materials?tab=tasks', [
     task(1, 'ready', { prompt: '水果的', has_image: true }),
     { ...task(4, 'running', { prompt: '文具的' }), tag_id: 5 },
   ])
@@ -1568,7 +1573,7 @@ test("every tag's tasks are listed together, each with the tag it is for", async
 })
 
 test('a result is added to the library under the name written on it, and the list empties', async () => {
-  const { routes, calls } = start('/materials-next?tag=2&tab=tasks', [
+  const { routes, calls } = start('/materials?tag=2&tab=tasks', [
     task(7, 'ready', { has_image: true }),
   ])
   await screen.findByRole('heading', { level: 2, name: '水果類' })
@@ -1587,12 +1592,12 @@ test('a result is added to the library under the name written on it, and the lis
     is_private: true,
   })
   expect(await taskList().findByText('目前沒有生成任務')).toBeInTheDocument()
-  expect(address()).toBe('/materials-next?tag=2&tab=tasks')
+  expect(address()).toBe('/materials?tag=2&tab=tasks')
   expect(screen.getByRole('region', { name: '生成任務' })).toHaveFocus()
 })
 
 test('the name and privacy written on a result are still there after going elsewhere', async () => {
-  start('/materials-next?tag=2&tab=tasks', [task(7, 'ready', { has_image: true })])
+  start('/materials?tag=2&tab=tasks', [task(7, 'ready', { has_image: true })])
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   fireEvent.change(taskList().getByRole('textbox'), { target: { value: '青蘋果' } })
   fireEvent.click(taskList().getByRole('checkbox', { name: '只有我能用' }))
@@ -1608,7 +1613,7 @@ test('the name and privacy written on a result are still there after going elsew
 
 test('a result made from a private picture is named after it and starts out private', async () => {
   start(
-    '/materials-next?tag=2&tab=tasks',
+    '/materials?tag=2&tab=tasks',
     [
       task(7, 'ready', {
         output: 'model',
@@ -1635,7 +1640,7 @@ test('a result made from a private picture is named after it and starts out priv
 })
 
 test('a model that will not load can be asked for again', async () => {
-  start('/materials-next?tag=2&tab=tasks', [task(7, 'ready', { output: 'model' })])
+  start('/materials?tag=2&tab=tasks', [task(7, 'ready', { output: 'model' })])
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   const first = document.querySelector('model-viewer')!
   fireEvent(first, new Event('error'))
@@ -1648,7 +1653,7 @@ test('a model that will not load can be asked for again', async () => {
 })
 
 test('a picture that is approved goes on to become a model', async () => {
-  const { routes, calls } = start('/materials-next?tag=2&tab=tasks', [
+  const { routes, calls } = start('/materials?tag=2&tab=tasks', [
     task(7, 'review', { output: 'model', has_image: true }),
   ])
   await screen.findByRole('heading', { level: 2, name: '水果類' })
@@ -1667,7 +1672,7 @@ test('a picture that is approved goes on to become a model', async () => {
 })
 
 test('a task that is running is cancelled only after being asked again', async () => {
-  const { routes, calls } = start('/materials-next?tag=2&tab=tasks', [task(7, 'running')])
+  const { routes, calls } = start('/materials?tag=2&tab=tasks', [task(7, 'running')])
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   fireEvent.click(taskList().getByRole('button', { name: '取消' }))
   expect(taskList().getByText('確定取消這筆生成嗎？')).toBeInTheDocument()
@@ -1692,9 +1697,7 @@ test('a task that is running is cancelled only after being asked again', async (
 })
 
 test('a result that is removed is gone, and one that cannot be says why', async () => {
-  const { routes } = start('/materials-next?tag=2&tab=tasks', [
-    task(7, 'ready', { has_image: true }),
-  ])
+  const { routes } = start('/materials?tag=2&tab=tasks', [task(7, 'ready', { has_image: true })])
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   fireEvent.click(taskList().getByRole('button', { name: '移除' }))
   fireEvent.click(taskList().getByRole('button', { name: '確認移除' }))
@@ -1710,7 +1713,7 @@ test('a result that is removed is gone, and one that cannot be says why', async 
 
 test('a task that failed is taken back to its form, to be sent again by the teacher', async () => {
   const { calls } = start(
-    '/materials-next?tag=2&tab=tasks',
+    '/materials?tag=2&tab=tasks',
     [
       task(7, 'failed', {
         prompt: '切成兩半',
@@ -1725,7 +1728,7 @@ test('a task that failed is taken back to its form, to be sent again by the teac
   await act(async () => {})
   fireEvent.click(taskList().getByRole('button', { name: '再試一次' }))
 
-  await waitFor(() => expect(address()).toBe('/materials-next?tag=2&tab=image'))
+  await waitFor(() => expect(address()).toBe('/materials?tag=2&tab=image'))
   expect(screen.getByRole('textbox', { name: '描述要怎麼修改' })).toHaveValue('切成兩半')
   expect(screen.getByText('來源圖片：紅蘋果')).toBeInTheDocument()
   expect(screen.getByRole('textbox', { name: '描述要怎麼修改' })).toHaveFocus()
@@ -1733,7 +1736,7 @@ test('a task that failed is taken back to its form, to be sent again by the teac
 })
 
 test('after a generation starts the form is ready for the next, with a way to its task', async () => {
-  const { routes } = start('/materials-next?tag=2&tab=image')
+  const { routes } = start('/materials?tag=2&tab=image')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
   fireEvent.change(prompt, { target: { value: '紅蘋果' } })
@@ -1750,7 +1753,7 @@ test('after a generation starts the form is ready for the next, with a way to it
   const scrolled = vi.fn()
   Element.prototype.scrollIntoView = scrolled
   fireEvent.click(screen.getByRole('link', { name: '查看任務' }))
-  await waitFor(() => expect(address()).toBe('/materials-next?tag=2&tab=tasks'))
+  await waitFor(() => expect(address()).toBe('/materials?tag=2&tab=tasks'))
 
   const shown = (await taskList().findByText('紅蘋果')).closest('li')!
   expect(shown).toHaveFocus()
@@ -1762,7 +1765,7 @@ test('after a generation starts the form is ready for the next, with a way to it
 })
 
 test('ten generations in a row each leave the teacher on the form', async () => {
-  const { routes, calls } = start('/materials-next?tag=2&tab=image')
+  const { routes, calls } = start('/materials?tag=2&tab=image')
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   routes['POST /api/generations'] = STARTED
   const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
@@ -1774,13 +1777,13 @@ test('ten generations in a row each leave the teacher on the form', async () => 
     await waitFor(() => expect(prompt).toBeEnabled())
   }
 
-  expect(address()).toBe('/materials-next?tag=2&tab=image')
+  expect(address()).toBe('/materials?tag=2&tab=image')
   expect(new Set(posted(calls).map((call) => call.headers['Idempotency-Key'])).size).toBe(10)
 })
 
 test('a result whose source picture cannot be read starts out private', async () => {
   // Nothing answers for the picture: whether it was private is not known.
-  const { calls } = start('/materials-next?tag=2&tab=tasks', [
+  const { calls } = start('/materials?tag=2&tab=tasks', [
     task(7, 'ready', { output: 'model', prompt: '胡蘿蔔', source_material_id: 3 }),
     task(8, 'failed', { prompt: '切成兩半', source_material_id: 3 }),
   ])
@@ -1791,13 +1794,13 @@ test('a result whose source picture cannot be read starts out private', async ()
   await waitFor(() => expect(taskList().getByRole('button', { name: '再試一次' })).toBeEnabled())
   expect(taskList().getByRole('checkbox', { name: '只有我能用' })).toBeChecked()
   fireEvent.click(taskList().getByRole('button', { name: '再試一次' }))
-  await waitFor(() => expect(address()).toBe('/materials-next?tag=2&tab=image'))
+  await waitFor(() => expect(address()).toBe('/materials?tag=2&tab=image'))
   expect(screen.getByRole('textbox', { name: '描述要生成的圖片' })).toHaveValue('切成兩半')
   expect(calls.filter((call) => call.path === '/api/materials/3')).toHaveLength(1)
 })
 
 test('a question about a task is dropped when the task has moved on', async () => {
-  const { routes } = start('/materials-next?tag=2&tab=tasks', [task(7, 'running')])
+  const { routes } = start('/materials?tag=2&tab=tasks', [task(7, 'running')])
   await screen.findByRole('heading', { level: 2, name: '水果類' })
   fireEvent.click(taskList().getByRole('button', { name: '取消' }))
   expect(taskList().getByRole('button', { name: '確認取消' })).toBeInTheDocument()
@@ -1818,4 +1821,35 @@ test('a question about a task is dropped when the task has moved on', async () =
   expect(await taskList().findByRole('button', { name: '確認加入素材庫' })).toBeInTheDocument()
   expect(taskList().queryByRole('button', { name: /^確認(取消|移除)$/ })).toBeNull()
   expect(taskList().getByRole('button', { name: '移除' })).toBeInTheDocument()
+})
+
+test('a list of tasks that arrives after a newer one does not bring a removed task back', async () => {
+  const { routes } = start('/materials?tag=2&tab=tasks', [
+    task(4, 'failed', { prompt: '第一個' }),
+    task(5, 'failed', { prompt: '第二個' }),
+  ])
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  routes['DELETE /api/generations/4'] = { status: 204 }
+  routes['DELETE /api/generations/5'] = { status: 204 }
+  const card = (prompt: string) => within(taskList().getByText(prompt).closest('li')!)
+
+  routes['GET /api/generations'] = {
+    status: 200,
+    body: { items: [task(5, 'failed', { prompt: '第二個' })] },
+  }
+  const letGo = holdReply('/api/generations')
+  fireEvent.click(card('第一個').getByRole('button', { name: '移除' }))
+  fireEvent.click(card('第一個').getByRole('button', { name: '確認移除' }))
+  await page().findByRole('status')
+
+  routes['GET /api/generations'] = { status: 200, body: { items: [] } }
+  fireEvent.click(card('第二個').getByRole('button', { name: '移除' }))
+  await waitFor(() =>
+    expect(card('第二個').getByRole('button', { name: '確認移除' })).toBeEnabled(),
+  )
+  fireEvent.click(card('第二個').getByRole('button', { name: '確認移除' }))
+  expect(await taskList().findByText('目前沒有生成任務')).toBeInTheDocument()
+  await act(letGo)
+
+  expect(taskList().getByText('目前沒有生成任務')).toBeInTheDocument()
 })

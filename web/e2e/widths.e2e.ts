@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { deleteNamed } from './clean-up.ts'
+import { png } from './png.ts'
 
 // The widths every page is checked at: desktop, small laptop, tablet, phone.
 const WIDTHS = [1440, 1024, 768, 390]
@@ -49,16 +50,16 @@ test('no page is wider than the screen at any supported width', async ({ page })
   }
 })
 
-// The new material library is not linked from anywhere yet, and promises one width more.
+// The material library promises one width more, and has places of its own to look at.
 test('the material library fits down to the narrowest phone', async ({ page }) => {
   await signIn(page)
   await expect(page.getByRole('heading', { level: 2 })).toBeVisible()
 
-  for (const width of [...WIDTHS, 320]) {
+  for (const width of [...WIDTHS, 1280, 320]) {
     await page.setViewportSize({ width, height: 900 })
     for (const [path, heading] of [
-      ['/materials-next', '全部素材'],
-      ['/materials-next?tag=2&tab=tasks', '水果類'],
+      ['/materials', '全部素材'],
+      ['/materials?tag=2&tab=tasks', '水果類'],
     ]) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible()
@@ -69,12 +70,79 @@ test('the material library fits down to the narrowest phone', async ({ page }) =
     // Wide, the tags are always there; narrow, they wait behind a button.
     const tag = page.getByRole('navigation', { name: '素材種類' }).getByRole('link', {
       name: '蔬菜類',
+      exact: true,
     })
     if (width > 768) await expect(tag).toBeVisible()
     else {
       await expect(tag).toBeHidden()
       await page.getByRole('button', { name: /選擇種類/ }).click()
       await expect(tag).toBeVisible()
+      expect(await overflowOf(page), `tags open at ${width}px`).toBeLessThanOrEqual(0)
+    }
+  }
+})
+
+// What stretches the library: many tags, long names, and counts of two digits. They are made
+// up in the browser, so the server's own tags and tasks are left alone.
+test('the material library holds long names, many tags and large counts', async ({ page }) => {
+  const long = '名字很長很長的種類'.repeat(5)
+  await page.route(/\/api\/tags$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: {
+            items: Array.from({ length: 30 }, (_, n) => ({
+              id: n + 1,
+              name: n % 3 ? `種類 ${n + 1}` : `${long}${n}`,
+              is_system: n < 4,
+              created_by: n < 4 ? null : 'Teacher001',
+              material_count: 0,
+            })),
+          },
+        })
+      : route.fallback(),
+  )
+  await page.route(/\/api\/generations\/\d+\/image/, (route) =>
+    route.fulfill({ contentType: 'image/png', body: png(220, 60, 60) }),
+  )
+  await page.route(/\/api\/generations$/, (route) =>
+    route.fulfill({
+      json: {
+        items: Array.from({ length: 12 }, (_, n) => ({
+          id: n + 1,
+          tag_id: 1,
+          prompt: '描述很長很長的生成任務'.repeat(15),
+          source_material_id: null,
+          output: 'image',
+          has_image: true,
+          status: n % 2 ? 'failed' : 'ready',
+          error: n % 2 ? '失敗的原因也可能很長'.repeat(8) : '',
+          size_bytes: 123456789,
+          triangles: 1234567,
+          created_at: new Date(2026, 0, 1, 0, n).toISOString(),
+        })),
+      },
+    }),
+  )
+  await signIn(page)
+  await expect(page.getByRole('heading', { level: 2 })).toBeVisible()
+
+  for (const width of [...WIDTHS, 1280, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [path, heading] of [
+      ['/materials', '全部素材'],
+      ['/materials?tag=1&tab=tasks', `${long}0`],
+      ['/materials?tab=tasks', '全部素材'],
+    ]) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible()
+      if (path !== '/materials')
+        await expect(
+          page.getByRole('region', { name: '生成任務' }).getByRole('listitem'),
+        ).toHaveCount(12)
+      expect(await overflowOf(page), `${path} at ${width}px`).toBeLessThanOrEqual(0)
+    }
+    if (width <= 768) {
+      await page.getByRole('button', { name: /選擇種類/ }).click()
       expect(await overflowOf(page), `tags open at ${width}px`).toBeLessThanOrEqual(0)
     }
   }

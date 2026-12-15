@@ -4,6 +4,7 @@ import {
   hrefOf,
   LIBRARY,
   nameOf,
+  orderOf,
   placeOf,
   problemOf,
   tabsOf,
@@ -118,4 +119,17 @@ test('a material is named after its file, without the ending, and no longer than
   expect(nameOf('a.b.jpeg')).toBe('a.b')
   expect(nameOf('沒有副檔名')).toBe('沒有副檔名')
   expect(nameOf(`${'長'.repeat(60)}.png`)).toBe('長'.repeat(50))
+})
+
+test('tasks that wait for the teacher come first, and the newest first among equals', () => {
+  const task = (id: number, status: Generation['status'], created_at: string) =>
+    ({ id, status, created_at }) as Generation
+  const ordered = orderOf([
+    task(1, 'running', '2026-12-15T03:00:00Z'),
+    task(2, 'ready', '2026-12-15T01:00:00Z'),
+    task(3, 'failed', '2026-12-15T02:00:00Z'),
+    task(4, 'running', '2026-12-15T04:00:00Z'),
+    task(5, 'review', '2026-12-15T02:00:00Z'),
+  ])
+  expect(ordered.map(({ id }) => id)).toEqual([5, 3, 2, 4, 1])
 })

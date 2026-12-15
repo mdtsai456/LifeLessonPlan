@@ -1,10 +1,11 @@
 import { MagnifyingGlass, Sparkle } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
+import { Link, useLocation } from 'react-router'
 import { ApiError, api } from './api.ts'
 import { lastOf, useMaterials } from './library-materials.ts'
-import { PROMPT_MAX } from './library-model.ts'
-import type { GenerateDraft, Send, Source, Tag } from './library-model.ts'
+import { hrefOf, PROMPT_MAX } from './library-model.ts'
+import type { GenerateDraft, Generation, Send, Source, Tag } from './library-model.ts'
 
 const thumbnailOf = (id: number) => `/api/materials/${id}/thumbnail`
 
@@ -173,6 +174,9 @@ export function Generate({
   send: Send
 }) {
   const { from, source } = draft
+  // The task this form started last, so the teacher can go and look at it.
+  const [started, setStarted] = useState<Generation | null>(null)
+  const words = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLElement>(null)
   const reselect = useRef<HTMLButtonElement>(null)
   const settled = useRef(false)
@@ -186,6 +190,11 @@ export function Generate({
     }
     ;(source ? reselect : picker).current?.focus()
   }, [source])
+  // A task that failed was put back here to be tried again: the keyboard is taken to it.
+  const filled: unknown = useLocation().state?.filled
+  useEffect(() => {
+    if (filled) (words.current ?? reselect.current ?? picker.current)?.focus()
+  }, [filled])
   // A model made from a picture needs no words; the task is named after the picture.
   const described = !(output === 'model' && from === 'image')
   const prompt = described ? draft.prompt.trim() : (source?.name.slice(0, PROMPT_MAX) ?? '')
@@ -195,14 +204,15 @@ export function Generate({
   const change = (next: Partial<GenerateDraft>) =>
     edit((before) => ({ ...before, ...next, key: null }))
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault()
     if (!ready) return
     const key = draft.key ?? crypto.randomUUID()
     edit((before) => ({ ...before, key }))
-    send('page', async () => {
+    let made: Generation | undefined
+    await send('page', async () => {
       try {
-        await api('/api/generations', {
+        made = await api<Generation>('/api/generations', {
           method: 'POST',
           body: {
             prompt,
@@ -227,6 +237,11 @@ export function Generate({
       )
       return '已開始生成，完成後會出現在「生成任務」。'
     })
+    if (!made) return
+    setStarted(made)
+    // Ready for the next one. A model made from a picture has no words; the list of pictures
+    // takes the keyboard there, as it does whenever it comes back.
+    words.current?.focus()
   }
 
   return (
@@ -271,6 +286,7 @@ export function Generate({
                 ? '描述要生成的圖片'
                 : '描述要生成的物品'}
             <textarea
+              ref={words}
               value={draft.prompt}
               onChange={(event) => change({ prompt: event.target.value })}
               placeholder={from === 'image' ? '例如：切成兩半' : '例如：紅蘋果'}
@@ -288,6 +304,11 @@ export function Generate({
         開始生成
       </button>
       {uploading && <small>圖片上傳中，請稍候</small>}
+      {started && (
+        <Link className="pill" to={hrefOf({ tag, tab: 'tasks' })} state={{ task: started.id }}>
+          查看任務
+        </Link>
+      )}
     </form>
   )
 }

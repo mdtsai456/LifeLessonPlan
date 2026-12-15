@@ -81,6 +81,17 @@ export function problemOf(file: { type: string; size: number }): string | null {
 /** The name a material gets from its file until the teacher writes another. */
 export const nameOf = (fileName: string) => fileName.replace(/\.[^.]+$/, '').slice(0, NAME_MAX)
 
+/** The name and privacy written on a result and not yet confirmed; what is absent is as offered. */
+export type Confirming = { name?: string; isPrivate?: boolean }
+
+/** Tasks in the order they are listed: those that wait for the teacher first, newest first. */
+export function orderOf(generations: Generation[]): Generation[] {
+  const rank = (task: Generation) => (task.status === 'running' ? 1 : 0)
+  return [...generations].sort(
+    (a, b) => rank(a) - rank(b) || b.created_at.localeCompare(a.created_at) || b.id - a.id,
+  )
+}
+
 /** Where the library is served. No page links here until it replaces `/materials`. */
 export const LIBRARY = '/materials-next'
 

@@ -8,8 +8,9 @@ import { Layout } from './layout.tsx'
 import { Browse } from './library-browse.tsx'
 import { Generate } from './library-generate.tsx'
 import { EVERYTHING, hrefOf, LIBRARY, NO_DRAFT, placeOf, tabsOf, tasksOf } from './library-model.ts'
-import type { Draft, Generation, Place, Send, Tab, Tag } from './library-model.ts'
+import type { Confirming, Draft, Generation, Place, Send, Tab, Tag } from './library-model.ts'
 import { TagList, TaskBadge } from './library-tags.tsx'
+import { Tasks } from './library-tasks.tsx'
 import { Upload } from './library-upload.tsx'
 import { messageOf, useRequest } from './request.ts'
 
@@ -106,6 +107,7 @@ export function LibraryPage() {
   const me = teacherOf(useAuth().session)?.username
   const [search] = useSearchParams()
   const [drafts, setDrafts] = useState<Record<number, Draft>>({})
+  const [confirmings, setConfirmings] = useState<Record<number, Confirming>>({})
   // The picture on its way: the tag it goes into and how much of it has been sent.
   const [uploaded, setUploaded] = useState<{ tag: number; fraction: number } | null>(null)
   const navigate = useNavigate()
@@ -161,7 +163,6 @@ export function LibraryPage() {
   const message = state.status === 'ready' ? state.message : null
   const besideTags = message?.kind === 'error' && from === 'tags'
   const inView = tasksOf(tasks.items, place.tag)
-  const { label, Icon } = TABS[place.tab]
   return (
     <Layout
       library={
@@ -241,11 +242,30 @@ export function LibraryPage() {
             send={send}
           />
         ) : (
-          <div className="empty">
-            <Icon weight="fill" aria-hidden />
-            <p>「{label}」還在準備中</p>
-            新的素材庫正在分批完成，這個分頁之後會開放。
-          </div>
+          <Tasks
+            tasks={inView}
+            tags={tags}
+            everywhere={tag === null}
+            confirmings={confirmings}
+            working={working}
+            send={send}
+            onConfirming={(id, next) => setConfirmings((all) => ({ ...all, [id]: next }))}
+            onRetry={(task, source) => {
+              // Back in the form as it was asked for, in place of whatever was being written
+              // there; sending it again is the teacher's to do.
+              const described = !(task.output === 'model' && source !== null)
+              edit(task.tag_id, (draft) => ({
+                ...draft,
+                [task.output]: {
+                  from: source ? 'image' : 'text',
+                  prompt: described ? task.prompt : '',
+                  source,
+                  key: null,
+                },
+              }))
+              navigate(hrefOf({ tag: task.tag_id, tab: task.output }), { state: { filled: true } })
+            }}
+          />
         )}
       </main>
     </Layout>

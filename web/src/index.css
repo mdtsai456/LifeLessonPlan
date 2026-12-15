@@ -2220,3 +2220,61 @@ button.source {
     text-align: left;
   }
 }
+
+/* The tasks: one card each, those that wait for the teacher opened up. */
+.tasks > ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+.tasks li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tasks li[data-status='ready'],
+.tasks li[data-status='review'] {
+  border-color: var(--brand-line);
+}
+
+.tasks li[data-status='failed'] {
+  border-color: var(--danger);
+}
+
+.tasks li > p {
+  margin: 0;
+}
+
+.tasks .name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tasks .failed {
+  color: var(--danger);
+}
+
+.tasks .failed svg {
+  margin-right: 0.3rem;
+  vertical-align: -0.15em;
+}
+
+.tasks img.result {
+  width: 100%;
+  max-height: 24rem;
+  border-radius: var(--radius-s);
+  background: var(--soft);
+  object-fit: contain;
+}
+
+.tasks form input:not([type]) {
+  flex: 1 1 12rem;
+  min-width: 0;
+}

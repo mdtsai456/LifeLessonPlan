@@ -1509,3 +1509,313 @@ test('a picture taken to the form after a generation got no answer makes it a ne
   expect(keys).toHaveLength(2)
   expect(keys[1]).not.toBe(keys[0])
 })
+
+// ---- The tasks
+
+const task = (id: number, status: string, extra: object = {}) => ({
+  ...generation(id, 2, status),
+  ...extra,
+})
+const taskList = () => within(screen.getByRole('region', { name: '生成任務' }))
+const taskNames = () =>
+  taskList()
+    .getAllByRole('listitem')
+    .map((item) => item.querySelector('strong')!.textContent)
+
+test('a tag with no tasks says so, and says how long results are kept', async () => {
+  start('/materials-next?tag=2&tab=tasks')
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+
+  expect(taskList().getByText('目前沒有生成任務')).toBeInTheDocument()
+  expect(taskList().getByText('生成結果保留 24 小時，逾時自動清除')).toBeInTheDocument()
+})
+
+test('tasks are listed for their own tag, those that wait for the teacher first', async () => {
+  start('/materials-next?tag=2&tab=tasks', [
+    task(1, 'running', { prompt: '生成中的', created_at: '2026-12-15T05:00:00Z' }),
+    task(2, 'ready', { prompt: '舊的結果', has_image: true, created_at: '2026-12-15T01:00:00Z' }),
+    task(3, 'failed', {
+      prompt: '失敗的',
+      error: '生成服務忙碌',
+      created_at: '2026-12-15T02:00:00Z',
+    }),
+    { ...task(4, 'ready', { prompt: '文具的', has_image: true }), tag_id: 5 },
+  ])
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+
+  expect(taskNames()).toEqual(['失敗的', '舊的結果', '生成中的'])
+  expect(taskList().getByText('生成服務忙碌')).toBeInTheDocument()
+  expect(taskList().getByRole('progressbar', { name: '「生成中的」生成中' })).not.toHaveAttribute(
+    'value',
+  )
+  expect(taskList().getByRole('img', { name: '生成的圖片「舊的結果」' })).toHaveAttribute(
+    'src',
+    '/api/generations/2/image',
+  )
+  expect(taskList().queryByText(/加入「/)).toBeNull()
+})
+
+test("every tag's tasks are listed together, each with the tag it is for", async () => {
+  start('/materials-next?tab=tasks', [
+    task(1, 'ready', { prompt: '水果的', has_image: true }),
+    { ...task(4, 'running', { prompt: '文具的' }), tag_id: 5 },
+  ])
+  await screen.findByRole('heading', { level: 2, name: '全部素材' })
+
+  expect(taskNames()).toEqual(['水果的', '文具的'])
+  expect(taskList().getByText('加入「水果類」')).toBeInTheDocument()
+  expect(taskList().getByText('加入「文具」')).toBeInTheDocument()
+})
+
+test('a result is added to the library under the name written on it, and the list empties', async () => {
+  const { routes, calls } = start('/materials-next?tag=2&tab=tasks', [
+    task(7, 'ready', { has_image: true }),
+  ])
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  const name = taskList().getByRole('textbox', { name: '「紅蘋果」加入素材庫的名稱' })
+  expect(name).toHaveValue('紅蘋果')
+  fireEvent.change(name, { target: { value: ' 大紅蘋果 ' } })
+  fireEvent.click(taskList().getByRole('checkbox', { name: '只有我能用' }))
+
+  routes['POST /api/generations/7/confirm'] = { status: 201, body: material(9, '大紅蘋果') }
+  routes['GET /api/generations'] = { status: 200, body: { items: [] } }
+  fireEvent.click(taskList().getByRole('button', { name: '確認加入素材庫' }))
+
+  expect(await page().findByRole('status')).toHaveTextContent('已將「大紅蘋果」加入素材庫')
+  expect(calls.find((call) => call.path === '/api/generations/7/confirm')?.body).toEqual({
+    name: '大紅蘋果',
+    is_private: true,
+  })
+  expect(await taskList().findByText('目前沒有生成任務')).toBeInTheDocument()
+  expect(address()).toBe('/materials-next?tag=2&tab=tasks')
+  expect(screen.getByRole('region', { name: '生成任務' })).toHaveFocus()
+})
+
+test('the name and privacy written on a result are still there after going elsewhere', async () => {
+  start('/materials-next?tag=2&tab=tasks', [task(7, 'ready', { has_image: true })])
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.change(taskList().getByRole('textbox'), { target: { value: '青蘋果' } })
+  fireEvent.click(taskList().getByRole('checkbox', { name: '只有我能用' }))
+
+  fireEvent.click(within(tagList()).getByRole('link', { name: '文具' }))
+  await screen.findByRole('heading', { level: 2, name: '文具' })
+  fireEvent.click(within(tagList()).getByRole('link', { name: '水果類的生成任務，1 筆待處理' }))
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+
+  expect(taskList().getByRole('textbox')).toHaveValue('青蘋果')
+  expect(taskList().getByRole('checkbox', { name: '只有我能用' })).toBeChecked()
+})
+
+test('a result made from a private picture is named after it and starts out private', async () => {
+  start(
+    '/materials-next?tag=2&tab=tasks',
+    [
+      task(7, 'ready', {
+        output: 'model',
+        prompt: '胡蘿蔔',
+        source_material_id: 3,
+        size_bytes: 2 * 1024 * 1024,
+        triangles: 1200,
+      }),
+    ],
+    { 'GET /api/materials/3': { status: 200, body: CARROT } },
+  )
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+
+  await waitFor(() =>
+    expect(taskList().getByRole('checkbox', { name: '只有我能用' })).toBeChecked(),
+  )
+  expect(taskList().getByRole('textbox')).toHaveValue('胡蘿蔔')
+  expect(taskList().getByText('2.0 MB，1200 個三角面')).toBeInTheDocument()
+  expect(taskList().getByRole('link', { name: '下載模型' })).toHaveAttribute(
+    'href',
+    '/api/generations/7/file',
+  )
+  expect(document.querySelector('model-viewer')).toHaveAttribute('src', '/api/generations/7/file')
+})
+
+test('a model that will not load can be asked for again', async () => {
+  start('/materials-next?tag=2&tab=tasks', [task(7, 'ready', { output: 'model' })])
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  const first = document.querySelector('model-viewer')!
+  fireEvent(first, new Event('error'))
+
+  expect(taskList().getByText('模型載入失敗')).toBeInTheDocument()
+  expect(document.querySelector('model-viewer')).toBeNull()
+  fireEvent.click(taskList().getByRole('button', { name: '再載入一次' }))
+  expect(document.querySelector('model-viewer')).not.toBe(first)
+  expect(document.querySelector('model-viewer')).toBeInTheDocument()
+})
+
+test('a picture that is approved goes on to become a model', async () => {
+  const { routes, calls } = start('/materials-next?tag=2&tab=tasks', [
+    task(7, 'review', { output: 'model', has_image: true }),
+  ])
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  expect(taskList().getByRole('img', { name: '「紅蘋果」的示意圖' })).toBeInTheDocument()
+
+  routes['POST /api/generations/7/model'] = { status: 204 }
+  routes['GET /api/generations'] = {
+    status: 200,
+    body: { items: [task(7, 'running', { output: 'model', has_image: true })] },
+  }
+  fireEvent.click(taskList().getByRole('button', { name: '用這張圖生成模型' }))
+
+  expect(await page().findByRole('status')).toHaveTextContent('已開始用這張圖生成模型')
+  expect(calls.some((call) => call.path === '/api/generations/7/model')).toBe(true)
+  expect(await taskList().findByRole('progressbar')).toBeInTheDocument()
+})
+
+test('a task that is running is cancelled only after being asked again', async () => {
+  const { routes, calls } = start('/materials-next?tag=2&tab=tasks', [task(7, 'running')])
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.click(taskList().getByRole('button', { name: '取消' }))
+  expect(taskList().getByText('確定取消這筆生成嗎？')).toBeInTheDocument()
+
+  fireEvent.click(taskList().getByRole('button', { name: '繼續生成' }))
+  expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+  expect(taskList().getByRole('button', { name: '取消' })).toHaveFocus()
+
+  // The keyboard is on the answer that removes nothing, and Escape is that answer too.
+  fireEvent.click(taskList().getByRole('button', { name: '取消' }))
+  expect(taskList().getByRole('button', { name: '繼續生成' })).toHaveFocus()
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  expect(taskList().queryByText('確定取消這筆生成嗎？')).toBeNull()
+
+  fireEvent.click(taskList().getByRole('button', { name: '取消' }))
+  routes['DELETE /api/generations/7'] = { status: 204 }
+  routes['GET /api/generations'] = { status: 200, body: { items: [] } }
+  fireEvent.click(taskList().getByRole('button', { name: '確認取消' }))
+
+  expect(await page().findByRole('status')).toHaveTextContent('已取消生成')
+  expect(await taskList().findByText('目前沒有生成任務')).toBeInTheDocument()
+})
+
+test('a result that is removed is gone, and one that cannot be says why', async () => {
+  const { routes } = start('/materials-next?tag=2&tab=tasks', [
+    task(7, 'ready', { has_image: true }),
+  ])
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.click(taskList().getByRole('button', { name: '移除' }))
+  fireEvent.click(taskList().getByRole('button', { name: '確認移除' }))
+  // Nothing answers: the network is down.
+  expect(await page().findByRole('alert')).toBeInTheDocument()
+  expect(taskList().getByRole('button', { name: '確認移除' })).toBeEnabled()
+
+  routes['DELETE /api/generations/7'] = { status: 204 }
+  routes['GET /api/generations'] = { status: 200, body: { items: [] } }
+  fireEvent.click(taskList().getByRole('button', { name: '確認移除' }))
+  expect(await page().findByRole('status')).toHaveTextContent('已移除生成結果')
+})
+
+test('a task that failed is taken back to its form, to be sent again by the teacher', async () => {
+  const { calls } = start(
+    '/materials-next?tag=2&tab=tasks',
+    [
+      task(7, 'failed', {
+        prompt: '切成兩半',
+        source_material_id: 1,
+        error: '生成服務忙碌',
+      }),
+    ],
+    { 'GET /api/materials/1': { status: 200, body: APPLE } },
+  )
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  await waitFor(() => expect(calls.some((call) => call.path === '/api/materials/1')).toBe(true))
+  await act(async () => {})
+  fireEvent.click(taskList().getByRole('button', { name: '再試一次' }))
+
+  await waitFor(() => expect(address()).toBe('/materials-next?tag=2&tab=image'))
+  expect(screen.getByRole('textbox', { name: '描述要怎麼修改' })).toHaveValue('切成兩半')
+  expect(screen.getByText('來源圖片：紅蘋果')).toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: '描述要怎麼修改' })).toHaveFocus()
+  expect(posted(calls)).toHaveLength(0)
+})
+
+test('after a generation starts the form is ready for the next, with a way to its task', async () => {
+  const { routes } = start('/materials-next?tag=2&tab=image')
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
+  fireEvent.change(prompt, { target: { value: '紅蘋果' } })
+  routes['POST /api/generations'] = STARTED
+  routes['GET /api/generations'] = {
+    status: 200,
+    body: { items: [task(7, 'running'), task(6, 'running', { prompt: '先前的' })] },
+  }
+  fireEvent.click(generateButton())
+  await page().findByRole('status')
+
+  expect(prompt).toHaveFocus()
+  fireEvent.change(prompt, { target: { value: '下一張' } })
+  const scrolled = vi.fn()
+  Element.prototype.scrollIntoView = scrolled
+  fireEvent.click(screen.getByRole('link', { name: '查看任務' }))
+  await waitFor(() => expect(address()).toBe('/materials-next?tag=2&tab=tasks'))
+
+  const shown = (await taskList().findByText('紅蘋果')).closest('li')!
+  expect(shown).toHaveFocus()
+  expect(scrolled.mock.contexts).toContain(shown)
+
+  // What was being written for the next one is still in the form.
+  fireEvent.click(screen.getByRole('link', { name: '生成圖片' }))
+  expect(screen.getByRole('textbox', { name: '描述要生成的圖片' })).toHaveValue('下一張')
+})
+
+test('ten generations in a row each leave the teacher on the form', async () => {
+  const { routes, calls } = start('/materials-next?tag=2&tab=image')
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  routes['POST /api/generations'] = STARTED
+  const prompt = screen.getByRole('textbox', { name: '描述要生成的圖片' })
+  for (let n = 1; n <= 10; n++) {
+    fireEvent.change(prompt, { target: { value: `第 ${n} 張` } })
+    fireEvent.click(generateButton())
+    await waitFor(() => expect(posted(calls)).toHaveLength(n))
+    await waitFor(() => expect(prompt).toHaveValue(''))
+    await waitFor(() => expect(prompt).toBeEnabled())
+  }
+
+  expect(address()).toBe('/materials-next?tag=2&tab=image')
+  expect(new Set(posted(calls).map((call) => call.headers['Idempotency-Key'])).size).toBe(10)
+})
+
+test('a result whose source picture cannot be read starts out private', async () => {
+  // Nothing answers for the picture: whether it was private is not known.
+  const { calls } = start('/materials-next?tag=2&tab=tasks', [
+    task(7, 'ready', { output: 'model', prompt: '胡蘿蔔', source_material_id: 3 }),
+    task(8, 'failed', { prompt: '切成兩半', source_material_id: 3 }),
+  ])
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  expect(taskList().getByRole('checkbox', { name: '只有我能用' })).toBeChecked()
+
+  // Once it is known that it cannot be read, the task is tried again without it.
+  await waitFor(() => expect(taskList().getByRole('button', { name: '再試一次' })).toBeEnabled())
+  expect(taskList().getByRole('checkbox', { name: '只有我能用' })).toBeChecked()
+  fireEvent.click(taskList().getByRole('button', { name: '再試一次' }))
+  await waitFor(() => expect(address()).toBe('/materials-next?tag=2&tab=image'))
+  expect(screen.getByRole('textbox', { name: '描述要生成的圖片' })).toHaveValue('切成兩半')
+  expect(calls.filter((call) => call.path === '/api/materials/3')).toHaveLength(1)
+})
+
+test('a question about a task is dropped when the task has moved on', async () => {
+  const { routes } = start('/materials-next?tag=2&tab=tasks', [task(7, 'running')])
+  await screen.findByRole('heading', { level: 2, name: '水果類' })
+  fireEvent.click(taskList().getByRole('button', { name: '取消' }))
+  expect(taskList().getByRole('button', { name: '確認取消' })).toBeInTheDocument()
+
+  // Something else is sent, and the tasks read after it show this one finished.
+  routes['GET /api/generations'] = {
+    status: 200,
+    body: { items: [task(7, 'ready', { has_image: true })] },
+  }
+  fireEvent.click(screen.getByRole('button', { name: '文具的更多操作' }))
+  fireEvent.click(screen.getByRole('button', { name: '重新命名' }))
+  fireEvent.change(screen.getByRole('textbox', { name: '種類名稱' }), {
+    target: { value: '文具類' },
+  })
+  routes['PATCH /api/tags/5'] = { status: 200, body: { ...TAGS[2], name: '文具類' } }
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+
+  expect(await taskList().findByRole('button', { name: '確認加入素材庫' })).toBeInTheDocument()
+  expect(taskList().queryByRole('button', { name: /^確認(取消|移除)$/ })).toBeNull()
+  expect(taskList().getByRole('button', { name: '移除' })).toBeInTheDocument()
+})

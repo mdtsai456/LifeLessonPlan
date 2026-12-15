@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { add, EMPTY } from './game-flow-model.ts'
 import { GameFlowPage } from './game-flow.tsx'
@@ -737,4 +737,188 @@ test('a conflict that arrives while a dialog is open closes the dialog and takes
   buttons[buttons.length - 1].focus()
   fireEvent.keyDown(buttons[buttons.length - 1], { key: 'Tab' })
   expect(document.activeElement).toBe(buttons[0])
+})
+
+test('after adding to every branch the next activity goes to every branch again', async () => {
+  start({ status: 200, body: FLOW })
+  fireEvent.click(await screen.findByRole('button', { name: '編輯選擇「接下來呢？」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '接續所有分支（1 條）' }))
+  tick(/買早餐/)
+  click('加入流程')
+  expect(document.querySelector('.flow-place')!.textContent).toContain('的所有分支')
+  tick(/翻牌甲/)
+  click('加入流程')
+  expect(screen.getByText(`${FLOW.nodes.length + 2} / 50`)).toBeTruthy()
+})
+
+test('the wording panel says that adding and removing an option do not wait', async () => {
+  start({ status: 200, body: FLOW })
+  fireEvent.click(await screen.findByRole('button', { name: '編輯選擇「接下來呢？」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '題目與文字' }))
+  expect(side().getByText(/加入或移除選項會馬上生效.*「復原」/)).toBeTruthy()
+})
+
+const popped = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+test('the back button asks before leaving unsaved changes, and staying keeps them', async () => {
+  start({ status: 200, body: FLOW })
+  await screen.findByText('接下來呢？')
+  const back = vi.spyOn(window.history, 'back')
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  tick(/買早餐/)
+  click('加入流程')
+
+  await act(async () => {
+    window.history.back()
+    await popped()
+  })
+  expect(confirm).toHaveBeenCalledWith('流程有還沒儲存的變更，確定要離開嗎？')
+  expect(back).toHaveBeenCalledTimes(1)
+  expect(screen.getByText('有還沒儲存的變更')).toBeTruthy()
+  expect(screen.getByRole('button', { name: /復原/ })).toBeEnabled()
+
+  // Staying keeps the guard: the next press asks again, and a yes goes on back.
+  confirm.mockReturnValue(true)
+  await act(async () => {
+    window.history.back()
+    await popped()
+  })
+  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(back).toHaveBeenCalledTimes(3)
+})
+
+test('the back button leaves without asking once the changes are saved', async () => {
+  const { routes } = start({ status: 200, body: FLOW })
+  await screen.findByText('接下來呢？')
+  const back = vi.spyOn(window.history, 'back')
+  const confirm = vi.spyOn(window, 'confirm')
+  tick(/買早餐/)
+  click('加入流程')
+  routes[`PUT ${PATH}`] = SAVED
+  click('儲存流程')
+  await screen.findByRole('status')
+
+  await act(async () => {
+    window.history.back()
+    await popped()
+  })
+  expect(confirm).not.toHaveBeenCalled()
+  expect(back).toHaveBeenCalledTimes(2)
+})
+
+test('a page that was never changed leaves the history alone', async () => {
+  const length = window.history.length
+  start({ status: 200, body: FLOW })
+  await screen.findByText('接下來呢？')
+  expect(window.history.length).toBe(length)
+})
+
+// The site with the browser's own history, which is what the back button works on.
+function Where() {
+  const navigate = useNavigate()
+  return (
+    <>
+      <output data-where>{useLocation().pathname}</output>
+      <button type="button" onClick={(event) => navigate(event.currentTarget.value)}>
+        前往
+      </button>
+    </>
+  )
+}
+function site() {
+  fakeServer({
+    'GET /api/students/1/configurations': CONFIGURATIONS,
+    'GET /api/students': STUDENTS,
+    [`GET ${PATH}`]: { status: 200, body: FLOW },
+  })
+  return render(
+    <BrowserRouter>
+      <Where />
+      <Routes>
+        <Route path="/students/:studentId/game-flow" element={<GameFlowPage />} />
+        <Route path="*" element={<p>別的頁面</p>} />
+      </Routes>
+    </BrowserRouter>,
+  )
+}
+const where = () => document.querySelector('[data-where]')!.textContent
+const visit = (to: string) =>
+  act(async () => {
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: '前往' })
+    button.value = to
+    button.click()
+  })
+const travel = (by: number) =>
+  act(async () => {
+    window.history.go(by)
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+async function changed(from: string[]) {
+  const shown = site()
+  for (const each of from) await visit(each)
+  await visit('/students/1/game-flow')
+  await screen.findByText('接下來呢？')
+  tick(/買早餐/)
+  click('加入流程')
+  return shown
+}
+
+test('in the site, staying after the back button keeps the page and leaving goes one page back', async () => {
+  await changed(['/a1', '/b1'])
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  await travel(-1)
+  expect(where()).toBe('/students/1/game-flow')
+  expect(screen.getByText('有還沒儲存的變更')).toBeTruthy()
+
+  confirm.mockReturnValue(true)
+  await travel(-1)
+  expect(where()).toBe('/b1')
+  expect(confirm).toHaveBeenCalledTimes(2)
+  // Coming forward again shows the page as saved; one step back passes both its entries.
+  await travel(1)
+  await travel(1)
+  expect(where()).toBe('/students/1/game-flow')
+  await travel(-1)
+  expect(where()).toBe('/b1')
+  expect(confirm).toHaveBeenCalledTimes(2)
+})
+
+test('going back several pages at once goes where it was told, and the history is left alone', async () => {
+  await changed(['/a2', '/b2'])
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  await travel(-2)
+  expect(where()).toBe('/b2')
+  expect(confirm).not.toHaveBeenCalled()
+  await travel(1)
+  expect(where()).toBe('/students/1/game-flow')
+})
+
+test('a page reloaded on its second history entry still asks, and leaving leaves', async () => {
+  const first = await changed(['/a3', '/b3'])
+  first.unmount()
+  site()
+  await screen.findByText('接下來呢？')
+  const length = window.history.length
+  tick(/買早餐/)
+  click('加入流程')
+  expect(window.history.length).toBe(length)
+
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  await travel(-1)
+  expect(confirm).toHaveBeenCalledTimes(1)
+  expect(screen.getByText('有還沒儲存的變更')).toBeTruthy()
+  confirm.mockReturnValue(true)
+  await travel(-1)
+  expect(where()).toBe('/b3')
+})
+
+test('leaving by the back button does not also set off the question for closing the tab', async () => {
+  await changed(['/a4'])
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  // The page is still mounted and still has changes when the second step back starts.
+  vi.spyOn(window.history, 'back').mockImplementation(() => {})
+  await travel(-1)
+  const leaving = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(leaving)
+  expect(leaving.defaultPrevented).toBe(false)
 })

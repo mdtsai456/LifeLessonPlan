@@ -161,6 +161,10 @@ export function adjusted(
   newId: () => string,
 ) {
   const before = representable(flow, choice)
+  const cleared = [...before.keys()].filter((id) => !chosen.includes(id))
+  // With every option cleared there is no choice left to make, and nothing to apply.
+  if (cleared.length === nodeOf(flow, choice)!.options!.length && chosen.length === 0)
+    return { flow, lost: [], collapsed: false }
   let result = flow
   for (const id of chosen)
     if (!before.has(id))

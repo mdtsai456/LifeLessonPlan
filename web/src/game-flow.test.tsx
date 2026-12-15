@@ -569,3 +569,96 @@ test('shows an error when the page cannot be loaded', async () => {
   )
   expect((await screen.findByRole('alert')).textContent).toBe('連線失敗，請再試一次')
 })
+
+test('a choice with every game unticked cannot be applied, and the page stays up', async () => {
+  start()
+  await screen.findByRole('heading', { name: '小明的遊戲流程' })
+  fireEvent.click(screen.getByRole('button', { name: /讓學生選擇/ }))
+  tick(/翻牌甲/)
+  tick(/買早餐/)
+  click('加入流程')
+  fireEvent.click(await screen.findByRole('button', { name: '編輯選擇「今天想玩哪個遊戲？」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '調整遊戲配置' }))
+  tick(/翻牌甲/)
+  tick(/買早餐/)
+  expect(screen.getByRole('button', { name: '套用變更' })).toBeDisabled()
+})
+
+test('when the choice being worded goes, the picker really is back to adding', async () => {
+  start({ status: 200, body: FLOW })
+  fireEvent.click(await screen.findByRole('button', { name: '編輯遊戲「翻牌乙」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '移除此分支' }))
+  fireEvent.click(screen.getByRole('button', { name: '編輯選擇「接下來呢？」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '題目與文字' }))
+  click('移除選項 2')
+  fireEvent.click(dialog().getByRole('button', { name: '移除此分支' }))
+  fireEvent.click(await screen.findByRole('button', { name: '編輯遊戲「翻牌甲」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '更換配置' }))
+  expect(screen.getByRole('heading', { name: '更換「翻牌甲」的配置' })).toBeTruthy()
+})
+
+test('undoing away the game being replaced goes back to adding with nothing picked', async () => {
+  start({ status: 200, body: FLOW })
+  await screen.findByRole('button', { name: '編輯遊戲「翻牌乙」' })
+  tick(/買早餐/)
+  click('加入流程')
+  fireEvent.click(await screen.findByRole('button', { name: '編輯遊戲「買早餐」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '更換配置' }))
+  click('復原')
+  expect(screen.getByRole('button', { name: /加入流程/ })).toBeDisabled()
+  fireEvent.click(await screen.findByRole('button', { name: '編輯遊戲「翻牌甲」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '在這之後加入' }))
+  expect(document.querySelector('.flow-place')!.textContent).toContain('翻牌甲')
+})
+
+test('an option to stop cannot be added to a flow that is full', async () => {
+  const options = Array.from({ length: 24 }, (_, i) => ({ label: `${i}`, configuration_id: 12 }))
+  let next = 0
+  const full = add(EMPTY, { source: 'start' }, { prompt: '', options }, () => `n${++next}`)
+  start({
+    status: 200,
+    body: { revision: 1, edges: full.edges, nodes: full.nodes.map((n) => ({ ...n, ...at })) },
+  })
+  await screen.findByText('50 / 50')
+  fireEvent.click(screen.getByRole('button', { name: /編輯選擇「沒有題目的選擇」/ }))
+  fireEvent.click(dialog().getByRole('button', { name: '題目與文字' }))
+  expect(screen.getByRole('button', { name: '加一個讓學生結束的選項' })).toBeDisabled()
+  expect(screen.getByText(/已經有 50 個節點/)).toBeTruthy()
+})
+
+test('a flow moved back to what was saved has no unsaved changes', async () => {
+  const { routes } = start()
+  await screen.findByRole('heading', { name: '小明的遊戲流程' })
+  tick(/翻牌甲/)
+  click('加入流程')
+  tick(/買早餐/)
+  click('加入流程')
+  routes[`PUT ${PATH}`] = SAVED
+  click('儲存流程')
+  await screen.findByRole('status')
+  fireEvent.click(await screen.findByRole('button', { name: '編輯遊戲「買早餐」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '往前移' }))
+  expect(screen.getByText('有還沒儲存的變更')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '編輯遊戲「買早餐」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '往後移' }))
+  expect(screen.queryByText('有還沒儲存的變更')).toBeNull()
+})
+
+test('a new configuration cannot be applied while the option text is blank', async () => {
+  start({ status: 200, body: FLOW })
+  fireEvent.click(await screen.findByRole('button', { name: '編輯遊戲「翻牌乙」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '更換配置' }))
+  tick(/買早餐/)
+  expect(screen.getByRole('button', { name: '套用變更' })).toBeEnabled()
+  fireEvent.change(screen.getByLabelText('這個選項給學生看的文字'), { target: { value: ' ' } })
+  expect(screen.getByRole('button', { name: '套用變更' })).toBeDisabled()
+})
+
+test('going to the picker from the widened canvas brings the picker back', async () => {
+  start({ status: 200, body: FLOW })
+  fireEvent.click(await screen.findByRole('button', { name: '放大' }))
+  expect(document.querySelector('.flow-editor')!.hasAttribute('data-wide')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: '編輯遊戲「翻牌甲」' }))
+  fireEvent.click(dialog().getByRole('button', { name: '更換配置' }))
+  expect(document.querySelector('.flow-editor')!.hasAttribute('data-wide')).toBe(false)
+})

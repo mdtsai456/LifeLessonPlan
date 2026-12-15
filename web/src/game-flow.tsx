@@ -108,6 +108,15 @@ function Dialog(props: { title: string; onClose: () => void; children: ReactNode
   )
 }
 
+// A flow as text that does not depend on the order its nodes and edges are kept in.
+function written(flow: Flow): string {
+  const key = (edge: Flow['edges'][number]) => `${edge.source} ${edge.option_id ?? ''}`
+  return JSON.stringify({
+    nodes: [...flow.nodes].sort((a, b) => a.id.localeCompare(b.id)),
+    edges: [...flow.edges].sort((a, b) => key(a).localeCompare(key(b))),
+  })
+}
+
 export function GameFlowPage() {
   return (
     <ReactFlowProvider>
@@ -143,7 +152,14 @@ function GameFlowEditor() {
   const flow = history.present
   const mode = settled(rawMode, flow)
   const names = new Map(configurations.map((item) => [item.id, item.name]))
-  const dirty = JSON.stringify(flow) !== JSON.stringify(saved)
+
+  // An undo, or a removal, took away the activity being changed: the change is over.
+  if (rawMode.status !== 'adding' && mode !== rawMode) {
+    dispatch({ type: 'finished' })
+    setDraft(BLANK)
+    setRelabel(null)
+  }
+  const dirty = written(flow) !== written(saved)
 
   async function latest(): Promise<Stored | null> {
     try {
@@ -185,7 +201,8 @@ function GameFlowEditor() {
     if (!dirty) return
     const onUnload = (event: BeforeUnloadEvent) => event.preventDefault()
     const onClick = (event: MouseEvent) => {
-      if (!(event.target as Element).closest('a[href]')) return
+      const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
+      if (!link || link.target === '_blank') return
       if (!window.confirm('流程有還沒儲存的變更，確定要離開嗎？')) event.preventDefault()
     }
     window.addEventListener('beforeunload', onUnload)
@@ -225,7 +242,8 @@ function GameFlowEditor() {
   function planned(newId: () => string): Flow | null {
     if (mode.status === 'adding') {
       const activity = activityOf(draft, names)
-      return activity && placed(flow, at, activity, newId)
+      const next = activity && placed(flow, at, activity, newId)
+      return next === flow ? null : next
     }
     if (mode.status === 'replacing') {
       let next = flow
@@ -233,6 +251,7 @@ function GameFlowEditor() {
         next = replaceConfiguration(flow, mode.game, draft.chosen[0], names)
       const into = optionInto(next, mode.game)
       if (into && relabel !== null) {
+        if (!relabel.trim()) return null
         const choice = nodeOf(next, into.choice)!
         next = setTexts(
           next,
@@ -282,6 +301,12 @@ function GameFlowEditor() {
   }, [shownFlow.nodes.length, outline, wide, tab, fitView])
 
   const commit = (next: Flow) => setHistory((current) => applied(current, next))
+
+  // The picker, which the widened canvas hides.
+  function toPicker() {
+    setTab('pick')
+    setWide(false)
+  }
 
   function finish() {
     dispatch({ type: 'finished' })
@@ -735,6 +760,7 @@ function GameFlowEditor() {
               {repeated && <p className="flow-warning">有選項的文字相同，學生可能分不清楚。</p>}
               <button
                 type="button"
+                disabled={flow.nodes.length >= MAX_NODES}
                 onClick={() =>
                   commit(addOption(flow, subject!.id, { label: STOP }, () => crypto.randomUUID()))
                 }
@@ -742,6 +768,13 @@ function GameFlowEditor() {
                 <Plus weight="fill" aria-hidden />
                 加一個讓學生結束的選項
               </button>
+              {flow.nodes.length >= MAX_NODES && (
+                <p>
+                  <small>
+                    已經有 {flow.nodes.length} 個節點，到上限 {MAX_NODES} 個了，不能再加選項。
+                  </small>
+                </p>
+              )}
             </>
           )}
 
@@ -830,7 +863,7 @@ function GameFlowEditor() {
                 open: (id) => setOpen({ kind: 'node', id }),
                 place: (source) => {
                   dispatch({ type: 'placed', at: { source } })
-                  setTab('pick')
+                  toPicker()
                 },
               }}
             >
@@ -864,7 +897,7 @@ function GameFlowEditor() {
               onClick={() => {
                 dispatch({ type: 'placed', at: { source: opened.id } })
                 setOpen(null)
-                setTab('pick')
+                toPicker()
               }}
             >
               在這之後加入
@@ -876,7 +909,7 @@ function GameFlowEditor() {
                 setDraft({ ...BLANK, chosen: [opened.configuration_id!] })
                 setRelabel(null)
                 setOpen(null)
-                setTab('pick')
+                toPicker()
               }}
             >
               更換配置
@@ -933,7 +966,7 @@ function GameFlowEditor() {
                   chosen: [...representable(flow, opened.id).keys()],
                 })
                 setOpen(null)
-                setTab('pick')
+                toPicker()
               }}
             >
               調整遊戲配置
@@ -944,7 +977,7 @@ function GameFlowEditor() {
                 dispatch({ type: 'word', choice: opened.id })
                 setTextsDraft({ prompt: opened.prompt ?? '', labels: {}, order: [] })
                 setOpen(null)
-                setTab('pick')
+                toPicker()
               }}
             >
               題目與文字
@@ -955,7 +988,7 @@ function GameFlowEditor() {
               onClick={() => {
                 dispatch({ type: 'placed', at: { all: opened.id } })
                 setOpen(null)
-                setTab('pick')
+                toPicker()
               }}
             >
               接續所有分支（{openSlots(flow, opened.id).length} 條）

@@ -30,7 +30,7 @@ test('every npm script the README names exists', () => {
 test('the table of state machines lists each one, with the states it has', () => {
   const rows = [
     ...read('docs/state-machines.md').matchAll(
-      /^\| `(\w+)[^|]*\| `web\/(src\/[\w.]+)` \|[^|]*\|(.*)\|$/gm,
+      /^\| `(\w+)[^|]*\| `web\/(src\/[\w.-]+)` \|[^|]*\|(.*)\|$/gm,
     ),
   ].map(([, type, file, states]) => ({
     type,

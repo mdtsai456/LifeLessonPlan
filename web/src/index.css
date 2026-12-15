@@ -1025,55 +1025,391 @@ progress {
 }
 
 .flow-page {
-  max-width: 72rem;
+  max-width: 80rem;
+}
+
+.flow-head h2 {
+  margin: 0 auto 0 0;
+}
+
+.flow-tabs {
+  display: none;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.flow-tabs button {
+  flex: 1;
+}
+
+.flow-tabs button[aria-selected='true'],
+.flow-page button[aria-pressed='true'] {
+  --button-edge: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-edge);
 }
 
 .flow-editor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 24rem minmax(0, 1fr);
   gap: 1rem;
-  height: 60vh;
-  min-height: 24rem;
+  align-items: start;
   margin-bottom: 1rem;
 }
 
-.flow-editor > .panel,
-.flow-editor > .empty {
-  align-content: start;
+.flow-side {
+  max-height: 80vh;
   margin: 0;
   overflow-y: auto;
 }
 
-@media (max-width: 56rem) {
-  .flow-editor {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    height: auto;
-    min-height: 0;
-  }
+.flow-side > button.primary {
+  justify-self: stretch;
+}
 
-  .flow-canvas {
-    height: 60vh;
-    min-height: 24rem;
-  }
+.flow-side h3 {
+  margin: 0;
+}
+
+.flow-main {
+  min-width: 0;
+}
+
+.flow-tools {
+  margin-bottom: 0.5rem;
+}
+
+.flow-tools button {
+  padding: 0.25rem 0.625rem;
+}
+
+.flow-head button svg,
+.flow-tools button svg,
+.flow-side > button svg {
+  margin-right: 0.25rem;
+  vertical-align: -0.125em;
+}
+
+.flow-tools strong {
+  color: var(--strong);
+}
+
+.flow-count {
+  margin-right: auto;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-s);
+  background: var(--info-soft);
+  color: var(--info);
+  font-weight: 700;
 }
 
 .flow-canvas {
+  height: 70vh;
+  min-height: 24rem;
   border: 2px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
+@media (min-width: 56.0625rem) {
+  .flow-editor[data-wide] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flow-editor[data-wide] .flow-side {
+    display: none;
+  }
+}
+
+@media (max-width: 56rem) {
+  .flow-tabs {
+    display: flex;
+  }
+
+  .flow-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flow-editor[data-tab='pick'] .flow-main,
+  .flow-editor[data-tab='flow'] .flow-side {
+    display: none;
+  }
+
+  .flow-side {
+    max-height: none;
+  }
+
+  .flow-canvas {
+    height: 65vh;
+  }
+}
+
+.flow-place,
+.flow-kinds button,
+.flow-actions button {
+  display: grid;
+  gap: 0.125rem;
+  justify-items: start;
+  width: 100%;
+  text-align: left;
+}
+
+.flow-place small,
+.flow-kinds small,
+.flow-actions small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.flow-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.flow-kinds svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.flow-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.flow-actions .row button {
+  flex: 1;
+}
+
+.flow-dialog {
+  max-width: 26rem;
+  margin-top: 10vh;
+}
+
+.flow-dialog > .row:first-child {
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.flow-dialog h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.flow-texts {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.flow-texts summary {
+  color: var(--brand);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.flow-texts[open] summary {
+  margin-bottom: 0.625rem;
+}
+
+.flow-texts label + label {
+  margin-top: 0.625rem;
+}
+
+.flow-option-row {
+  display: grid;
+  gap: 0.375rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px solid var(--line);
+}
+
+.flow-option-row button {
+  padding: 0.125rem 0.625rem;
+}
+
+.flow-warning {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-s);
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.config-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.config-filter button {
+  padding: 0.125rem 0.625rem;
+  font-weight: 600;
+}
+
+.config-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.5rem;
+}
+
+.panel .config-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.5rem 0.625rem;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  box-shadow: 0 var(--edge) 0 var(--line-strong);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.panel .config-card:has(input:checked) {
+  border-color: var(--game-ink);
+  background: var(--game-tint);
+  box-shadow: 0 var(--edge) 0 var(--game-edge);
+}
+
+.config-card svg {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  padding: 0.25rem;
+  border-radius: 0.5rem;
+  background: var(--game-tint);
+  color: var(--game-ink);
+}
+
+.config-card:has(input:checked) svg {
+  background: var(--surface);
+}
+
+.config-card span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.config-card strong {
+  overflow-wrap: anywhere;
+}
+
+.flow-node strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.config-card small {
+  color: var(--muted);
+}
+
+.config-card input {
+  order: 1;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--brand);
+}
+
+.config-none,
+.config-count {
+  margin: 0;
+  color: var(--muted);
+}
+
+.config-count {
+  align-items: center;
+}
+
+.config-count button {
+  padding: 0 0.5rem;
+}
+
+.flow-slot {
+  position: relative;
+  display: flex;
+  width: 200px;
+}
+
+.flow-slot.preview {
+  opacity: 0.6;
+}
+
+.flow-slot.preview .flow-node {
+  border-style: dashed;
+  opacity: 1;
+}
+
+/* React Flow lets clicks fall through a node that can be neither dragged nor selected. */
+.flow-slot button {
+  pointer-events: all;
+}
+
+.flow-slot .react-flow__handle {
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  min-height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flow-slot .react-flow__handle.rail {
+  left: 20px;
+}
+
+.flow-label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  max-width: 190px;
+  margin-bottom: 6px;
+  padding: 0 0.5rem;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .flow-node {
   --node-edge: var(--line-strong);
-  min-width: 7rem;
-  padding: 0.5rem 0.75rem;
+  --button-edge: var(--node-edge);
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem;
   border: 2px solid var(--node-edge);
   border-radius: var(--radius-s);
   background: var(--surface);
   box-shadow: 0 var(--edge) 0 var(--node-edge);
-  text-align: center;
+  font-weight: 700;
+  text-align: left;
+}
+
+.flow-node svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.flow-node span {
+  display: grid;
+  min-width: 0;
+}
+
+.flow-node small {
+  font-weight: 400;
 }
 
 .flow-node.start {
@@ -1088,49 +1424,52 @@ progress {
   color: var(--on-color);
 }
 
-.flow-node.choice {
+.flow-node.choice,
+button.flow-node.choice:hover:not(:disabled) {
   --node-edge: var(--brand-line);
   background: var(--brand-soft);
   color: var(--brand-edge);
 }
 
-.flow-node.game[data-game] {
+.flow-node.game[data-game],
+button.flow-node.game[data-game]:hover:not(:disabled) {
   --node-edge: var(--game-edge);
   background: var(--game-tint);
   color: var(--game-ink);
 }
 
-.flow-node.selected,
-.react-flow__node.selected .flow-node {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 2px var(--brand);
-}
-
 .flow-node.broken,
-.flow-node.game[data-game].broken {
+.flow-node.game[data-game].broken,
+button.flow-node.broken:hover:not(:disabled) {
   --node-edge: var(--danger);
   background: var(--danger-soft);
   color: var(--danger);
 }
 
-.flow-options {
+.flow-ending {
   display: flex;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-
-.flow-option {
-  position: relative;
   flex: 1;
-  padding: 0.125rem 0.5rem 0.5rem;
-  border-top: 2px solid var(--brand-line);
-  white-space: nowrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
 }
 
-.react-flow__handle {
-  width: 14px;
-  height: 14px;
-  background: var(--brand);
+.flow-continue {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.flow-canvas .react-flow__edge-path {
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.flow-canvas .react-flow__node {
+  cursor: default;
 }
 
 .panel > button {

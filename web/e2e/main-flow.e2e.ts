@@ -89,18 +89,18 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   await page.getByRole('button', { name: '儲存' }).click()
   await expect(page.getByText('主流程配置')).toBeVisible()
 
-  // Game flow: start → game → end
+  // Game flow: start → game → a choice between the game again and stopping
   await page.getByRole('link', { name: '← 學生列表' }).click()
   await row.getByRole('link', { name: '遊戲流程' }).click()
-  await page.getByRole('button', { name: '新增遊戲節點' }).click()
-  await page.getByLabel('配置').selectOption({ label: '主流程配置' })
-  await page.getByRole('button', { name: '新增結束節點' }).click()
-  const nodes = page.locator('.react-flow__node')
-  await nodes.nth(0).locator('.react-flow__handle.source').click()
-  await nodes.nth(1).locator('.react-flow__handle.target').click()
-  await nodes.nth(1).locator('.react-flow__handle.source').click()
-  await nodes.nth(2).locator('.react-flow__handle.target').click()
-  await page.getByRole('button', { name: '儲存' }).click()
+  const side = page.getByRole('region', { name: '挑選配置' })
+  await side.getByLabel(/主流程配置/).check()
+  await side.getByRole('button', { name: '加入流程' }).click()
+  await side.getByRole('button', { name: /讓學生選擇/ }).click()
+  await side.getByLabel(/主流程配置/).check()
+  await side.getByText('題目與文字').click()
+  await side.getByLabel('加一個讓學生結束的選項').check()
+  await side.getByRole('button', { name: '加入流程' }).click()
+  await page.getByRole('button', { name: '儲存流程' }).click()
   await expect(page.getByRole('status')).toHaveText('已儲存')
 
   // Unity
@@ -110,8 +110,25 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   expect(flowResponse.status()).toBe(200)
   expect(await flowResponse.text()).not.toContain(name)
   const flow = await flowResponse.json()
-  expect(flow.nodes.map((node: { type: string }) => node.type)).toEqual(['start', 'game', 'end'])
-  expect(flow.edges).toHaveLength(2)
+  expect(flow.nodes.map((node: { type: string }) => node.type).sort()).toEqual([
+    'choice',
+    'end',
+    'end',
+    'game',
+    'game',
+    'start',
+  ])
+  expect(flow.edges).toHaveLength(5)
+  const choice = flow.nodes.find((node: { type: string }) => node.type === 'choice')
+  expect(choice.prompt).toBe('今天想玩哪個遊戲？')
+  expect(choice.options.map((option: { label: string }) => option.label)).toEqual([
+    '主流程配置',
+    '結束',
+  ])
+  for (const option of choice.options)
+    expect(
+      flow.edges.filter((edge: { option_id?: string }) => edge.option_id === option.id),
+    ).toHaveLength(1)
   expect(flow.configurations).toHaveLength(1)
   const { configuration_id, revision } = flow.configurations[0]
 
@@ -137,8 +154,9 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   const classmate = page.getByRole('listitem').filter({ hasText: `${name}乙` })
   const classmateCode = await classmate.locator('code').innerText()
   await row.getByRole('link', { name: '遊戲流程' }).click()
+  await page.getByRole('button', { name: '更多' }).click()
   await page.getByRole('button', { name: '整套複製給其他學生' }).click()
-  const panel = page.getByRole('region')
+  const panel = page.getByRole('region', { name: /複製給/ })
   await panel.getByLabel(`${name}甲`).check()
   await panel.getByLabel(`${name}乙`).check()
   await panel.getByRole('button', { name: '複製給 2 位學生' }).click()

@@ -465,6 +465,11 @@ def test_the_picture_and_tag_of_a_generation_cannot_be_deleted_until_it_is_gone(
     refused = teacher.delete(f"/api/tags/{tag}")
     assert (refused.status_code, refused.json()["code"]) == (409, "tag_not_empty")
 
+    renamed = teacher.patch(f"/api/tags/{tag}", json={"name": "改名後"})
+    assert renamed.status_code == 200
+    assert [(item["id"], item["tag_id"]) for item in pending(teacher)] == [(generation, tag)]
+    assert teacher.delete(f"/api/tags/{tag}").status_code == 409
+
     assert teacher.delete(f"/api/generations/{generation}").status_code == 204
     assert teacher.delete(f"/api/materials/{picture}").status_code == 204
     assert teacher.delete(f"/api/tags/{tag}").status_code == 204

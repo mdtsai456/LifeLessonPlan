@@ -249,6 +249,35 @@ paths:
         in: path
         required: true
         schema: { type: integer }
+    patch:
+      tags: [tags]
+      summary: 重新命名 Tag
+      description: >-
+        只有建立者能改，系統 Tag 不能改。名稱會先去掉首尾空白，不能和其他 Tag 同名。
+        `id` 不變，底下的素材與生成結果都留在這個 Tag，所有老師都會看到新名稱。
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: 改名後的 Tag
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tag" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
     delete:
       tags: [tags]
       summary: 刪除 Tag

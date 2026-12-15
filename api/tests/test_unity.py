@@ -16,6 +16,7 @@ from tests.test_contracts import DOCS, validator
 from tests.test_game_flows import put, tree
 from tests.test_materials import png, upload
 from tests.test_students import add as add_student
+from tests.test_tags import add_tag
 
 HEADERS = {"X-Unity-Key": KEY, "X-Probe": "02750963"}
 CODE = "Teacher001Student001"
@@ -227,6 +228,20 @@ def test_the_ip_is_the_one_railway_saw_and_not_one_the_caller_wrote(
     sent = {"X-Real-IP": "203.0.113.7", "X-Forwarded-For": "198.51.100.9"}
     assert is_error(flow(client, "Code9", sent), 429, "rate_limited")
     assert flow(client, "Code9", {"X-Real-IP": "203.0.113.8"}).status_code == 401
+
+
+def test_a_renamed_tag_keeps_its_id_and_shows_its_new_name(
+    teacher: TestClient, student: int
+) -> None:
+    tag = add_tag(teacher, "文具").json()["id"]
+    ids = images(teacher, tag_id=tag)
+    created = create(teacher, student, ids).json()["id"]
+    assert teacher.patch(f"/api/tags/{tag}", json={"name": "玩具"}).status_code == 200
+
+    materials = configuration(teacher, created).json()["materials"]
+
+    assert sorted(material["material_id"] for material in materials) == sorted(ids)
+    assert {(material["tag_id"], material["tag_name"]) for material in materials} == {(tag, "玩具")}
 
 
 def test_the_limits_come_from_the_settings_file() -> None:

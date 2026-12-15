@@ -11,6 +11,7 @@ export const ROW = 110
 const LABELS = 40
 export const INDENT = 40
 
+const startOf = (flow: Flow) => flow.nodes.find((node) => node.type === 'start')!.id
 const isChoice = (flow: Flow, id: string) =>
   flow.nodes.find((node) => node.id === id)!.type === 'choice'
 
@@ -35,7 +36,7 @@ export function treeLayout(flow: Flow): Record<string, Position> {
       left += width(child) + COLUMN_GAP
     }
   }
-  place('start', 0, 0)
+  place(startOf(flow), 0, 0)
   return at
 }
 
@@ -53,6 +54,6 @@ export function outlineLayout(flow: Flow): Record<string, Position> {
       place(child, choice ? depth + 1 : depth)
     }
   }
-  place('start', 0)
+  place(startOf(flow), 0)
   return at
 }

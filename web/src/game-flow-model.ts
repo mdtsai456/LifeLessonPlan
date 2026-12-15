@@ -1,6 +1,9 @@
 // The game flow as the editor holds it, and every change a teacher can make to it.
-// Each function returns a new flow that the API accepts, or the same flow when the
-// change does not apply. Positions are not kept here: game-flow-layout.ts computes them.
+// Given a flow the API accepts and the ids of nodes of the right type, each function
+// returns another such flow, or the same flow when the change does not apply. The one
+// rule they leave to the page is MAX_NODES: the page counts the result before it
+// applies it, so that it can say by how much it is over.
+// Positions are not kept here: game-flow-layout.ts computes them.
 
 export type Option = { id: string; label: string }
 export type FlowNode = {
@@ -34,7 +37,12 @@ export function fromApi(stored: {
       delete rest.position
       return rest
     }),
-    edges: stored.edges,
+    // Only an edge that leaves a choice belongs to an option.
+    edges: stored.edges.map(({ source, target, option_id }) => ({
+      source,
+      target,
+      ...(option_id && nodeOf(stored, source)?.type === 'choice' ? { option_id } : {}),
+    })),
   }
 }
 
@@ -45,7 +53,12 @@ export function toApi(flow: Flow, positions: Record<string, Position>) {
       type: node.type,
       position: positions[node.id],
       ...(node.type === 'game' ? { configuration_id: node.configuration_id } : {}),
-      ...(node.type === 'choice' ? { prompt: node.prompt ?? '', options: node.options } : {}),
+      ...(node.type === 'choice'
+        ? {
+            prompt: node.prompt ?? '',
+            options: node.options!.map(({ id, label }) => ({ id, label })),
+          }
+        : {}),
     })),
     edges: flow.edges.map((edge) => ({
       source: edge.source,
@@ -96,7 +109,8 @@ function without(flow: Flow, ids: string[]): Flow {
 
 // A flow whose start leads to no game has nothing worth keeping.
 function tidy(flow: Flow): Flow {
-  return flow.nodes.some((node) => node.type === 'game') ? flow : EMPTY
+  if (flow.nodes.some((node) => node.type === 'game')) return flow
+  return { nodes: flow.nodes.filter((node) => node.type === 'start'), edges: [] }
 }
 
 function copyOf(flow: Flow, root: string, newId: () => string): Flow & { root: string } {
@@ -126,7 +140,17 @@ function copyOf(flow: Flow, root: string, newId: () => string): Flow & { root: s
 
 // Puts the activity at the slot. What hung there before follows the new game; for a
 // choice it follows the first game branch and a copy of it follows each other one.
+// A choice needs two options with labels, a game among them, and does not go
+// straight under an option of another choice.
 export function add(flow: Flow, slot: Slot, activity: Activity, newId: () => string): Flow {
+  if (
+    'options' in activity &&
+    (slot.option_id ||
+      activity.options.length < 2 ||
+      !activity.options.some((pick) => pick.configuration_id) ||
+      activity.options.some((pick) => !pick.label.trim()))
+  )
+    return flow
   const nodes = [...flow.nodes]
   const edges = flow.edges.filter((edge) => !leaving(slot)(edge))
   const before = targetOf(flow, slot)
@@ -298,6 +322,14 @@ export function removeChoice(flow: Flow, choice: string, keep?: string): Flow {
 
 // The options are the choice's own, in the order and with the labels they should have.
 export function setTexts(flow: Flow, choice: string, prompt: string, options: Option[]): Flow {
+  const own = nodeOf(flow, choice)!.options!.map((option) => option.id)
+  const given = new Set(options.map((option) => option.id))
+  if (
+    options.length !== own.length ||
+    !own.every((id) => given.has(id)) ||
+    options.some((option) => !option.label.trim())
+  )
+    return flow
   return {
     nodes: flow.nodes.map((node) => (node.id === choice ? { ...node, prompt, options } : node)),
     edges: flow.edges,

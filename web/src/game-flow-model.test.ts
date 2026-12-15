@@ -459,3 +459,157 @@ test('only the fields the API accepts are sent', () => {
   })
   expect(JSON.stringify(toApi(dirty, { start: at, g: at, c: at }))).not.toContain('option_id')
 })
+
+// A flow the old editor could not draw but the API accepts: an option straight to a choice.
+// start → c0 ─ x → c1 ─ p → g1 → e1
+//             │       └ q → e2
+//             └ y → g2 → e3
+const NESTED: Flow = frozen({
+  nodes: [
+    { id: 'start', type: 'start' },
+    {
+      id: 'c0',
+      type: 'choice',
+      prompt: '',
+      options: [
+        { id: 'x', label: '玩' },
+        { id: 'y', label: '買' },
+      ],
+    },
+    {
+      id: 'c1',
+      type: 'choice',
+      prompt: '',
+      options: [
+        { id: 'p', label: '配對' },
+        { id: 'q', label: '休息' },
+      ],
+    },
+    { id: 'g1', type: 'game', configuration_id: 1 },
+    { id: 'g2', type: 'game', configuration_id: 2 },
+    { id: 'e1', type: 'end' },
+    { id: 'e2', type: 'end' },
+    { id: 'e3', type: 'end' },
+  ],
+  edges: [
+    { source: 'start', target: 'c0' },
+    { source: 'c0', option_id: 'x', target: 'c1' },
+    { source: 'c0', option_id: 'y', target: 'g2' },
+    { source: 'c1', option_id: 'p', target: 'g1' },
+    { source: 'c1', option_id: 'q', target: 'e2' },
+    { source: 'g1', target: 'e1' },
+    { source: 'g2', target: 'e3' },
+  ],
+})
+
+test('a new choice needs two options with labels, and a game among them', () => {
+  const at = { source: 'start' }
+  const stop = { label: '休息' }
+  const play = { label: '玩', configuration_id: 1 }
+  expect(add(BASE, at, { prompt: '', options: [stop, { label: '回家' }] }, counter())).toBe(BASE)
+  expect(add(BASE, at, { prompt: '', options: [play] }, counter())).toBe(BASE)
+  expect(add(BASE, at, { prompt: '', options: [play, { label: ' ' }] }, counter())).toBe(BASE)
+  expect(add(BASE, at, { prompt: '', options: [] }, counter())).toBe(BASE)
+})
+
+test('a choice is not added straight under an option', () => {
+  const activity = {
+    prompt: '',
+    options: [{ label: '玩', configuration_id: 1 }, { label: '休息' }],
+  }
+  expect(add(BASE, { source: 'c1', option_id: 'b' }, activity, counter())).toBe(BASE)
+})
+
+test('texts are refused unless they are the same options, each with a label', () => {
+  const [a, b, c] = node(BASE, 'c1').options!
+  expect(setTexts(BASE, 'c1', '', [a, b])).toBe(BASE)
+  expect(setTexts(BASE, 'c1', '', [a, b, { id: 'z', label: '新的' }])).toBe(BASE)
+  expect(setTexts(BASE, 'c1', '', [a, b, b])).toBe(BASE)
+  expect(setTexts(BASE, 'c1', '', [a, b, { ...c, label: '  ' }])).toBe(BASE)
+})
+
+test('an option straight to a choice survives the removals around it', () => {
+  const outer = removeOption(NESTED, 'c0', 'y')
+  expect(problems(outer)).toEqual([])
+  expect(next(outer, 'start')).toBe('c1')
+
+  const inner = removeOption(NESTED, 'c1', 'q')
+  expect(problems(inner)).toEqual([])
+  expect(next(inner, 'c0', 'x')).toBe('g1')
+
+  const none = removeChoice(NESTED, 'c1')
+  expect(problems(none)).toEqual([])
+  expect(node(none, next(none, 'c0', 'x')).type).toBe('end')
+
+  const kept = removeChoice(NESTED, 'c0', 'x')
+  expect(problems(kept)).toEqual([])
+  expect(next(kept, 'start')).toBe('c1')
+})
+
+test('an option straight to a choice is copied as it is', () => {
+  const flow = add(
+    NESTED,
+    { source: 'start' },
+    {
+      prompt: '',
+      options: [
+        { label: '甲', configuration_id: 8 },
+        { label: '乙', configuration_id: 9 },
+      ],
+    },
+    counter(),
+  )
+  expect(problems(flow)).toEqual([])
+  expect(flow.nodes).toHaveLength(NESTED.nodes.length * 2 + 2)
+  const straight = flow.edges.filter(
+    (edge) => edge.option_id && node(flow, edge.target).type === 'choice',
+  )
+  expect(straight).toHaveLength(2)
+})
+
+test('a choice added to all branches goes to every tail, whatever its depth', () => {
+  const flow = addToAll(
+    NESTED,
+    'c0',
+    { prompt: '還要嗎？', options: [{ label: '再一次', configuration_id: 5 }, { label: '不要' }] },
+    counter(),
+  )
+  expect(problems(flow)).toEqual([])
+  expect(node(flow, next(flow, 'g1')).prompt).toBe('還要嗎？')
+  expect(node(flow, next(flow, 'g2')).prompt).toBe('還要嗎？')
+  expect(next(flow, 'c1', 'q')).toBe('e2')
+})
+
+test('a start node keeps its id when the flow empties', () => {
+  const flow: Flow = {
+    nodes: [
+      { id: 's0', type: 'start' },
+      { id: 'g', type: 'game', configuration_id: 1 },
+      { id: 'e', type: 'end' },
+    ],
+    edges: [
+      { source: 's0', target: 'g' },
+      { source: 'g', target: 'e' },
+    ],
+  }
+  expect(removeGame(flow, 'g')).toEqual({ nodes: [{ id: 's0', type: 'start' }], edges: [] })
+})
+
+test('an option id on an edge that leaves no choice is dropped on loading', () => {
+  const flow = fromApi({
+    nodes: BASE.nodes,
+    edges: BASE.edges.map((edge) => (edge.source === 'g1' ? { ...edge, option_id: 'zzz' } : edge)),
+  })
+  expect(flow).toEqual(BASE)
+})
+
+test('an option is sent with its id and label only', () => {
+  const flow = setTexts(
+    BASE,
+    'c1',
+    '',
+    node(BASE, 'c1').options!.map((option) => ({ ...option, selected: true })),
+  )
+  const sent = toApi(flow, {}).nodes.find((each) => each.id === 'c1')!
+  expect(sent.options).toEqual(node(BASE, 'c1').options)
+})

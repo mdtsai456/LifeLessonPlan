@@ -7,7 +7,7 @@ import {
   ROW,
   treeLayout,
 } from './game-flow-layout.ts'
-import { add, EMPTY } from './game-flow-model.ts'
+import { add, EMPTY, toApi } from './game-flow-model.ts'
 import type { Flow } from './game-flow-model.ts'
 
 function counter() {
@@ -92,3 +92,35 @@ test('the outline is no wider with more branches, only with deeper ones', () => 
   expect(widest(nested(12))).toBe(widest(nested(2)))
   expect(widest(nested(2))).toBe(2 * INDENT)
 })
+
+// An option straight to a choice, and a start node with another id: the API accepts both.
+const STORED: Flow = {
+  nodes: [
+    { id: 's0', type: 'start' },
+    { id: 'c0', type: 'choice', options: ['x', 'y'].map((id) => ({ id, label: id })) },
+    { id: 'c1', type: 'choice', options: ['p', 'q'].map((id) => ({ id, label: id })) },
+    { id: 'g1', type: 'game', configuration_id: 1 },
+    { id: 'e1', type: 'end' },
+    { id: 'e2', type: 'end' },
+    { id: 'e3', type: 'end' },
+  ],
+  edges: [
+    { source: 's0', target: 'c0' },
+    { source: 'c0', option_id: 'x', target: 'c1' },
+    { source: 'c0', option_id: 'y', target: 'e3' },
+    { source: 'c1', option_id: 'p', target: 'g1' },
+    { source: 'c1', option_id: 'q', target: 'e2' },
+    { source: 'g1', target: 'e1' },
+  ],
+}
+
+test.each([treeLayout, outlineLayout])(
+  '%o gives every node of a stored flow a position to save',
+  (layout) => {
+    const sent = toApi(STORED, layout(STORED))
+    for (const node of sent.nodes)
+      expect(node.position).toEqual({ x: expect.any(Number), y: expect.any(Number) })
+    const places = sent.nodes.map((node) => `${node.position.x},${node.position.y}`)
+    expect(new Set(places).size).toBe(places.length)
+  },
+)

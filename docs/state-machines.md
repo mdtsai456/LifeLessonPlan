@@ -20,7 +20,7 @@
 
 | 型別 | 檔案 | 用在 | 狀態 |
 | --- | --- | --- | --- |
-| `Request<Data>` | `web/src/request.ts` | 學生列表、配置列表 | `loading` 載入中；`unavailable` 載入失敗；`ready` 可以操作，帶資料與一則訊息；`working` 送出中 |
+| `Request<Data>` | `web/src/request.ts` | 學生列表、配置列表、新素材庫的種類清單 | `loading` 載入中；`unavailable` 載入失敗；`ready` 可以操作，帶資料與一則訊息；`working` 送出中 |
 | `Editor<Problem>` | `web/src/editor.ts` | 配置編輯表單、遊戲流程頁 | `loading`；`unavailable`；`editing` 編輯中，帶一則訊息；`saving` 儲存中；`conflict` 版本衝突，等老師選擇；`resolving` 正在執行那個選擇 |
 | `Sending` | `web/src/materials.tsx` | 素材庫 | `idle` 沒在送出，可帶一則錯誤；`working` 送出中；`uploading` 上傳中，帶進度 |
 | `Mode` | `web/src/game-flow-editing.ts` | 遊戲流程頁的挑選器 | `adding` 把新活動加到某個位置；`replacing` 替一個遊戲更換配置；`adjusting` 增減一個選擇的遊戲；`wording` 改一個選擇的題目與選項文字 |
@@ -37,6 +37,7 @@
   - 素材庫有三份各自載入、會因篩選與輪詢重抓的清單，也沒有整頁的「載入中」，所以只把「送出」寫成狀態機，清單照舊各自存放。
   - 複製面板沒有載入，卻有「從結果畫面再送一次」，失敗時要回到原本的畫面。
   - 遊戲流程頁的儲存與衝突用 `useEditor`，但左邊的挑選器另外有「現在是在加入，還是在改某一個活動」，所以多一個 `Mode`。編輯中的流程與復原紀錄是資料，放在頁面的 `useState`。
+- 新的素材庫（`web/src/library.tsx`，取代舊頁面之前只在 `/materials-next`）把「現在在哪個種類、哪個分頁」放在網址，不放在狀態裡：`web/src/library-model.ts` 的 `placeOf` 從網址讀出位置，讀不出來的就近修正。種類清單用 `useRequest` 載入；生成任務是另一份會輪詢的清單，照舊各自存放。
 - 只有兩種狀態、成功後元件就消失的小表單（登入表單），用一個 `useState` 存 union 就夠，不必寫 `step`。
 
 共用的兩個檔案只在形狀真的相同時才用。第三個頁面需要同樣的東西之前，不要先把自己寫的狀態機搬成共用。

@@ -2025,6 +2025,148 @@ button.material[aria-expanded='true'] {
   background: var(--brand-line);
 }
 
+/* The whole area takes a click or a drop: the file input covers it, unseen. */
+.panel label.dropzone {
+  position: relative;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1.5rem 1rem;
+  border: 2px dashed var(--brand-line);
+  border-radius: var(--radius);
+  background: var(--brand-soft);
+  text-align: center;
+  cursor: pointer;
+}
+
+.dropzone[data-over='true'],
+.dropzone:hover {
+  border-color: var(--brand);
+}
+
+.dropzone:focus-within {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.dropzone svg {
+  width: 2rem;
+  height: 2rem;
+  color: var(--brand);
+}
+
+.dropzone small {
+  font-weight: 400;
+}
+
+.dropzone input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chosen {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0;
+}
+
+.chosen img {
+  width: 8rem;
+  height: 8rem;
+  border-radius: var(--radius-s);
+  background: var(--soft);
+  object-fit: contain;
+}
+
+.chosen figcaption {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel > p,
+.panel > small {
+  margin: 0;
+}
+
+.panel > .count {
+  justify-self: end;
+  margin-top: -0.5rem;
+  color: var(--muted);
+}
+
+.panel > button svg {
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.3rem;
+  vertical-align: -0.15em;
+}
+
+.sources {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.sources p {
+  margin: 0;
+}
+
+/* A form lays its labels out as a column; the search box keeps its icon beside the field. */
+.panel label.search {
+  display: flex;
+}
+
+.sources ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.5rem;
+  max-height: 20rem;
+  padding: 0.25rem;
+  overflow-y: auto;
+}
+
+button.source {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+  width: 100%;
+  height: 100%;
+  padding: 0.4rem;
+  border-color: var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+
+.source img,
+.picked img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-s);
+  background: var(--soft);
+  object-fit: contain;
+}
+
+.picked img {
+  width: 4rem;
+}
+
+.source strong,
+.source small {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (max-width: 48rem) {
   header.with-tags {
     flex-wrap: wrap;

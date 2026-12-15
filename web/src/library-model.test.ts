@@ -1,5 +1,14 @@
 import { expect, test } from 'vitest'
-import { badgeOf, hrefOf, LIBRARY, placeOf, tabsOf, tasksOf } from './library-model.ts'
+import {
+  badgeOf,
+  hrefOf,
+  LIBRARY,
+  nameOf,
+  placeOf,
+  problemOf,
+  tabsOf,
+  tasksOf,
+} from './library-model.ts'
 import type { Generation, Tag } from './library-model.ts'
 
 const tag = (id: number, name: string): Tag => ({
@@ -93,4 +102,20 @@ test('the badge counts what waits for the teacher, and turns only when nothing d
       generation(5, 2, 'running'),
     ]),
   ).toEqual({ kind: 'waiting', count: 2 })
+})
+
+test('a file is turned down for its kind or its size, and for nothing else', () => {
+  expect(problemOf({ type: 'image/png', size: 10 * 1024 * 1024 })).toBeNull()
+  expect(problemOf({ type: 'image/webp', size: 1 })).toBeNull()
+  expect(problemOf({ type: 'image/gif', size: 1 })).toBe('只接受 PNG、JPEG 或 WebP 圖片。')
+  expect(problemOf({ type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 })).toBe(
+    '檔案有 10.0 MB，超過 10 MB 的上限。',
+  )
+})
+
+test('a material is named after its file, without the ending, and no longer than a name may be', () => {
+  expect(nameOf('紅蘋果.png')).toBe('紅蘋果')
+  expect(nameOf('a.b.jpeg')).toBe('a.b')
+  expect(nameOf('沒有副檔名')).toBe('沒有副檔名')
+  expect(nameOf(`${'長'.repeat(60)}.png`)).toBe('長'.repeat(50))
 })

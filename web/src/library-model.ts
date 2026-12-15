@@ -31,6 +31,56 @@ export const EVERYTHING = '全部素材'
  */
 export type Send = (from: 'tags' | 'page', action: () => Promise<string>) => Promise<void>
 
+/** A picture a generation starts from. */
+export type Source = { id: number; name: string }
+
+/**
+ * What a teacher has filled in and not yet sent. Each tag keeps its own, for as long as the page
+ * is open. `key` is the Idempotency-Key of a request that was sent and not answered: sending the
+ * same thing again uses it, so the server does the work once.
+ */
+export type UploadDraft = {
+  file: File | null
+  /** An address the browser made for showing the file before it is sent. */
+  preview: string | null
+  name: string
+  isPrivate: boolean
+  key: string | null
+}
+export type GenerateDraft = {
+  from: 'text' | 'image'
+  prompt: string
+  source: Source | null
+  key: string | null
+}
+export type Draft = { upload: UploadDraft; image: GenerateDraft; model: GenerateDraft }
+
+const NOTHING_TO_GENERATE: GenerateDraft = { from: 'text', prompt: '', source: null, key: null }
+export const NO_DRAFT: Draft = {
+  upload: { file: null, preview: null, name: '', isPrivate: false, key: null },
+  image: NOTHING_TO_GENERATE,
+  model: NOTHING_TO_GENERATE,
+}
+
+export const NAME_MAX = 50
+export const PROMPT_MAX = 200
+const UPLOAD_MAX_BYTES = 10 * 1024 * 1024
+export const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+
+export function sizeOf(bytes: number) {
+  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
+}
+
+/** Why a file cannot be uploaded, or null when it can. The server checks again. */
+export function problemOf(file: { type: string; size: number }): string | null {
+  if (!UPLOAD_TYPES.includes(file.type)) return '只接受 PNG、JPEG 或 WebP 圖片。'
+  if (file.size > UPLOAD_MAX_BYTES) return `檔案有 ${sizeOf(file.size)}，超過 10 MB 的上限。`
+  return null
+}
+
+/** The name a material gets from its file until the teacher writes another. */
+export const nameOf = (fileName: string) => fileName.replace(/\.[^.]+$/, '').slice(0, NAME_MAX)
+
 /** Where the library is served. No page links here until it replaces `/materials`. */
 export const LIBRARY = '/materials-next'
 

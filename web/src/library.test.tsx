@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useEffect } from 'react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AuthProvider } from './auth.tsx'
@@ -61,9 +62,15 @@ const generation = (id: number, tag_id: number, status: string) => ({
   created_at: '2026-12-15T00:00:00Z',
 })
 
+// Every address the page has been at, for a test that has to wait out a detour.
+let visited: string[] = []
+
 function Address() {
   const location = useLocation()
   const navigate = useNavigate()
+  useEffect(() => {
+    visited.push(location.pathname + location.search)
+  }, [location])
   return (
     <footer>
       <output>{location.pathname + location.search}</output>
@@ -90,6 +97,7 @@ function start(
     ...instead,
   }
   const calls = fakeServer(routes)
+  visited = []
   render(
     <MemoryRouter initialEntries={['/', at]}>
       <AuthProvider>
@@ -383,7 +391,8 @@ test('a notice kept where the page could not go leaves on the next move', async 
   fireEvent.click(screen.getByRole('button', { name: '新增' }))
 
   expect(await page().findByRole('status')).toHaveTextContent('已新增種類「玩具」')
-  await waitFor(() => expect(address()).toBe('/materials'))
+  // It went to the new tag's address and was brought back, and only then is it settled.
+  await waitFor(() => expect(visited.slice(-2)).toEqual(['/materials?tag=9', '/materials']))
   expect(page().getByRole('status')).toBeInTheDocument()
 
   fireEvent.click(within(tagList()).getByRole('link', { name: '文具' }))

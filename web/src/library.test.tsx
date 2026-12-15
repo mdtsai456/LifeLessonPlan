@@ -369,6 +369,27 @@ test('a new tag is added in the sidebar, and the page goes to it', async () => {
   expect(within(tagList()).getByRole('link', { current: 'page' })).toHaveTextContent('玩具')
 })
 
+test('a notice kept where the page could not go leaves on the next move', async () => {
+  const { routes } = start('/materials')
+  await screen.findByRole('heading', { level: 2, name: '全部素材' })
+  fireEvent.click(screen.getByRole('button', { name: '新增種類' }))
+  fireEvent.change(screen.getByRole('textbox', { name: '種類名稱' }), { target: { value: '玩具' } })
+  routes['POST /api/tags'] = {
+    status: 201,
+    body: { id: 9, name: '玩具', is_system: false, created_by: 'Teacher001', material_count: 0 },
+  }
+  // The tags cannot be read again, so the page has not heard of the new one and stays.
+  routes['GET /api/tags'] = { status: 500, body: {} }
+  fireEvent.click(screen.getByRole('button', { name: '新增' }))
+
+  expect(await page().findByRole('status')).toHaveTextContent('已新增種類「玩具」')
+  await waitFor(() => expect(address()).toBe('/materials'))
+  expect(page().getByRole('status')).toBeInTheDocument()
+
+  fireEvent.click(within(tagList()).getByRole('link', { name: '文具' }))
+  await waitFor(() => expect(page().queryByRole('status')).toBeNull())
+})
+
 test('a name that is empty or too long is turned down beside the tags without being sent', async () => {
   const { calls } = start('/materials')
   await screen.findByRole('heading', { level: 2, name: '全部素材' })

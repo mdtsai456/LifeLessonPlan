@@ -120,11 +120,12 @@ export function LibraryPage() {
   })
   // A message is about what was just done, so it goes when the teacher moves to another tag or
   // tab. The place is compared, not the address: an address being put right is not a move.
-  // A move the page makes itself, through `go`, takes the message along.
-  const told = useRef<{ where: string | null; message: Message | null; led: boolean }>({
+  // A move the page makes itself, through `go`, takes the message along: `led` is the address
+  // it is on its way to, until that address is reached, whether or not it then has to be put right.
+  const told = useRef<{ where: string | null; message: Message | null; led: string | null }>({
     where: null,
     message: null,
-    led: false,
+    led: null,
   })
   useEffect(() => {
     const before = told.current
@@ -134,11 +135,12 @@ export function LibraryPage() {
         ? hrefOf(placeOf(search, state.data))
         : null
     const moved = where !== before.where
-    told.current = { where, message, led: before.led && !moved }
-    if (message && message === before.message && moved && !before.led) dismiss()
+    const arrived = moved || LIBRARY + asking === before.led
+    told.current = { where, message, led: arrived ? null : before.led }
+    if (message && message === before.message && moved && before.led === null) dismiss()
   })
   const go = (to: Place) => {
-    if (hrefOf(to) !== told.current.where) told.current.led = true
+    if (hrefOf(to) !== LIBRARY + whereNow.current) told.current.led = hrefOf(to)
     navigate(hrefOf(to))
   }
   // Where the last request came from, which is where its refusal is shown.

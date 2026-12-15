@@ -68,11 +68,11 @@ export function toApi(flow: Flow, positions: Record<string, Position>) {
   }
 }
 
-const nodeOf = (flow: Flow, id: string) => flow.nodes.find((node) => node.id === id)
+export const nodeOf = (flow: Flow, id: string) => flow.nodes.find((node) => node.id === id)
 const leaving = (slot: Slot) => (edge: FlowEdge) =>
   edge.source === slot.source && edge.option_id === slot.option_id
-const targetOf = (flow: Flow, slot: Slot) => flow.edges.find(leaving(slot))?.target
-const slotOf = (flow: Flow, id: string): Slot | undefined => {
+export const targetOf = (flow: Flow, slot: Slot) => flow.edges.find(leaving(slot))?.target
+export const slotOf = (flow: Flow, id: string): Slot | undefined => {
   const edge = flow.edges.find((each) => each.target === id)
   return edge && { source: edge.source, ...(edge.option_id ? { option_id: edge.option_id } : {}) }
 }
@@ -88,7 +88,7 @@ export function childrenOf(flow: Flow, id: string): string[] {
 }
 
 // The node and everything after it, parents before children.
-function subtree(flow: Flow, root: string): string[] {
+export function subtree(flow: Flow, root: string): string[] {
   return [root, ...childrenOf(flow, root).flatMap((child) => subtree(flow, child))]
 }
 
@@ -193,9 +193,11 @@ export function add(flow: Flow, slot: Slot, activity: Activity, newId: () => str
   return { nodes, edges }
 }
 
+export const startOf = (flow: Flow) => flow.nodes.find((node) => node.type === 'start')!.id
+
 // The ends under a node that follow a game. An end an option points at is the
 // student's own choice to stop, and nothing is added before it.
-function openSlots(flow: Flow, root: string): Slot[] {
+export function openSlots(flow: Flow, root: string): Slot[] {
   return subtree(flow, root)
     .filter((id) => nodeOf(flow, id)!.type === 'end')
     .map((id) => slotOf(flow, id)!)

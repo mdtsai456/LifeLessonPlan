@@ -1,7 +1,7 @@
 // Where each node of a game flow is drawn. A position is the top-left corner of a
 // box NODE_WIDTH wide; the page gives every node that width.
 
-import { childrenOf } from './game-flow-model.ts'
+import { childrenOf, startOf } from './game-flow-model.ts'
 import type { Flow, Position } from './game-flow-model.ts'
 
 export const NODE_WIDTH = 200
@@ -11,7 +11,6 @@ export const ROW = 110
 const LABELS = 40
 export const INDENT = 40
 
-const startOf = (flow: Flow) => flow.nodes.find((node) => node.type === 'start')!.id
 const isChoice = (flow: Flow, id: string) =>
   flow.nodes.find((node) => node.id === id)!.type === 'choice'
 

@@ -1,46 +1,17 @@
-import { Shapes, UsersThree } from '@phosphor-icons/react'
 import { lazy, Suspense } from 'react'
-import type { ReactNode } from 'react'
-import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router'
-import { AuthProvider, LoginForm, RequireAuth, teacherOf, useAuth } from './auth.tsx'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { AuthProvider, LoginForm, RequireAuth, useAuth } from './auth.tsx'
 import { ConfigurationEditor, ConfigurationsPage } from './configurations.tsx'
 import { GAME_CARDS, GAME_NAMES } from './games.ts'
+import { Layout } from './layout.tsx'
+import { LibraryPage } from './library.tsx'
+import { LIBRARY } from './library-model.ts'
 import { MaterialsPage } from './materials.tsx'
 import { StudentsPage } from './students.tsx'
 
 const GameFlowPage = lazy(() =>
   import('./game-flow.tsx').then((module) => ({ default: module.GameFlowPage })),
 )
-
-function Layout({ children }: { children: ReactNode }) {
-  const { session, logout } = useAuth()
-  return (
-    <div className="app">
-      <header>
-        <picture>
-          <source media="(max-width: 48rem)" srcSet="/itri-mark.png" />
-          <img className="logo" src="/itri-logo.png" alt="工業技術研究院" />
-        </picture>
-        <h1>生活教案</h1>
-        <nav>
-          <NavLink to="/">
-            <UsersThree weight="fill" aria-hidden />
-            學生
-          </NavLink>
-          <NavLink to="/materials">
-            <Shapes weight="fill" aria-hidden />
-            素材庫
-          </NavLink>
-        </nav>
-        <span>{teacherOf(session)?.username}</span>
-        <button type="button" onClick={logout}>
-          登出
-        </button>
-      </header>
-      {children}
-    </div>
-  )
-}
 
 function LoginPage() {
   const { session } = useAuth()
@@ -128,6 +99,14 @@ export default function App() {
                 <Layout>
                   <MaterialsPage />
                 </Layout>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path={LIBRARY}
+            element={
+              <RequireAuth>
+                <LibraryPage />
               </RequireAuth>
             }
           />

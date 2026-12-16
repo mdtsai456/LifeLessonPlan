@@ -10,6 +10,7 @@ ever sends the same request again. A restart picks the unfinished rows up from t
 
 import asyncio
 import base64
+import io
 import json
 import logging
 import uuid
@@ -18,6 +19,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
+from PIL import Image
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
@@ -156,9 +158,14 @@ def send(engine: Engine, storage: Storage, generator: Generator, generation_id: 
                 arguments = {"prompt": generation.prompt, "image_size": SETTINGS["image_size"]}
             else:
                 picture = session.get_one(db.Material, source).object_key
+                # Without the picture's own size the edit model redraws the whole scene as a
+                # square. This fetches the picture once more; Pillow then reads only its header.
+                with Image.open(io.BytesIO(storage.get(picture))) as stored:
+                    width, height = stored.size
                 arguments = {
                     "prompt": generation.prompt,
-                    "image_url": source_picture(storage, picture),
+                    "image_urls": [source_picture(storage, picture)],
+                    "image_size": {"width": width, "height": height},
                 }
         else:
             picture = (

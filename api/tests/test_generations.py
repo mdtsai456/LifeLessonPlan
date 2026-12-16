@@ -914,8 +914,11 @@ def test_a_picture_is_generated_from_a_library_picture_which_stays_as_it_was(
     generation = start_picture(teacher, picture).json()
     model, arguments = generator.submitted[0]
     assert (model, generator.keys) == ("editor", [IMAGE_KEY])
-    assert set(arguments) == {"prompt", "image_url"}
-    assert sent_picture(arguments) == before
+    assert set(arguments) == {"prompt", "image_urls", "image_size"}
+    (sent,) = arguments["image_urls"]
+    assert sent_picture({"image_url": sent}) == before
+    # Without the picture's own size the edit model redraws the scene as a square.
+    assert arguments["image_size"] == {"width": 40, "height": 30}
 
     generator.finish(png())
     poll(engine, storage, generator)
@@ -1004,7 +1007,7 @@ def test_each_of_the_six_picture_models_can_be_changed_from_the_environment(
 
     monkeypatch.setenv("FAL_IMAGE_API_KEY", "not-a-real-key")
     assert Fal().image_models() == ["fal-ai/z-image/turbo"]
-    assert Fal().edit_models() == ["fal-ai/qwen-image-edit"]
+    assert Fal().edit_models() == ["fal-ai/qwen-image-edit-2509"]
     for kind in kinds:
         for tier in ("CHEAPEST", "CHEAPER", "CHEAP"):
             monkeypatch.setenv(f"{kind}_{tier}_MODEL", f"{kind}/{tier}".lower())

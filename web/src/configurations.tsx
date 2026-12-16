@@ -608,8 +608,13 @@ export function ConfigurationEditor() {
   if (saved === null && state.status === 'editing') setSaved(written)
   const dirty = saved !== null && written !== saved
   useLeaving(dirty, LEAVING)
-  // What the last save was turned down for is about content that has now changed.
-  useEffect(() => edited(), [edited, written])
+  // What the last save was turned down for is about content that has now changed. Said while
+  // rendering the change: an effect would run after a save pressed right behind it.
+  const [seen, setSeen] = useState(written)
+  if (seen !== written) {
+    setSeen(written)
+    edited()
+  }
 
   function problem() {
     if (shopping) return marketProblem(market)

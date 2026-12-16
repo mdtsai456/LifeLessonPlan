@@ -394,6 +394,7 @@ def test_list_filters_by_tag_name_and_creator(teacher: TestClient, other: TestCl
 
     assert names("") == ["100%_果汁", "青蘋果", "紅蘋果", "高麗菜"]
     assert names("tag_id=2") == ["100%_果汁", "青蘋果", "紅蘋果"]
+    assert names("exclude_tag_id=2") == ["高麗菜"]
     assert names("q=蘋果") == ["青蘋果", "紅蘋果"]
     assert names("q=%25_") == ["100%_果汁"]
     assert names("mine=true") == ["紅蘋果", "高麗菜"]

@@ -193,10 +193,10 @@ function DialogueEditor(props: {
     onChange(next)
   }
   return (
-    <details className="panel">
-      <summary>
+    <fieldset className="panel">
+      <legend>
         {title}（{lines.length} 句）
-      </summary>
+      </legend>
       {lines.length === 0 && <p>至少要有一句。</p>}
       {lines.map((line, index) => (
         <div key={line.key} className="row wrap">
@@ -239,7 +239,7 @@ function DialogueEditor(props: {
       >
         新增一句
       </button>
-    </details>
+    </fieldset>
   )
 }
 
@@ -276,6 +276,7 @@ function MaterialPicker(props: {
       props.tagId ?? (props.tagName ? tags.find((tag) => tag.name === props.tagName)?.id : tagId)
     if (props.tagName && !only) return
     if (only) query.set('tag_id', String(only))
+    if (props.excludedTagId !== undefined) query.set('exclude_tag_id', String(props.excludedTagId))
     if (q) query.set('q', q)
     let current = true
     api<MaterialPage>(`/api/materials?${query}`).then(
@@ -289,7 +290,7 @@ function MaterialPicker(props: {
     return () => {
       current = false
     }
-  }, [pageNumber, tagId, q, props.type, props.tagName, props.tagId, tags])
+  }, [pageNumber, tagId, q, props.type, props.tagName, props.tagId, props.excludedTagId, tags])
 
   const onlyName = props.tagName ?? tags.find((tag) => tag.id === props.tagId)?.name
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
@@ -315,11 +316,13 @@ function MaterialPicker(props: {
               }}
             >
               <option value="">全部種類</option>
-              {tags.map((tag) => (
-                <option key={tag.id} value={tag.id}>
-                  {tag.name}
-                </option>
-              ))}
+              {tags
+                .filter((tag) => tag.id !== props.excludedTagId)
+                .map((tag) => (
+                  <option key={tag.id} value={tag.id}>
+                    {tag.name}
+                  </option>
+                ))}
             </select>
           )}
           <input
@@ -354,19 +357,17 @@ function MaterialPicker(props: {
           <ul className="grid">
             {page.items.map((material) => {
               const taken = props.taken.includes(material.id)
-              const excluded =
-                props.excludedTagId !== undefined && material.tag_id === props.excludedTagId
               return (
                 <li key={material.id}>
                   <button
                     type="button"
                     className="pick"
-                    disabled={taken || excluded}
+                    disabled={taken}
                     onClick={() => props.onPick(material.id, material.tag_id)}
                   >
                     <img src={`/api/materials/${material.id}/thumbnail`} alt="" loading="lazy" />
                     {material.name}
-                    {taken ? '（已選用）' : excluded && '（與正確圖片同種類）'}
+                    {taken && '（已選用）'}
                   </button>
                 </li>
               )
@@ -598,7 +599,7 @@ export function ConfigurationEditor() {
   function dialogueProblem() {
     if (opening.length === 0) return '開場對話至少要有一句'
     if (ending.length === 0) return '結束對話至少要有一句'
-    // Not left to the browser: it cannot point at a line inside a section that is closed.
+    // Not left to the browser: its message would not say which dialogue the line is in.
     const blank = (lines: Line[]) => lines.some((line) => line.text.trim() === '')
     if (blank(opening)) return '開場對話有空白的句子，請填寫或刪除'
     if (blank(ending)) return '結束對話有空白的句子，請填寫或刪除'

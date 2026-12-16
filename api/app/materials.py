@@ -97,6 +97,7 @@ def list_materials(
     teacher: Teacher,
     session: ReadDb,
     tag_id: int | None = None,
+    exclude_tag_id: int | None = None,
     type: Literal["image", "model"] | None = None,
     q: str | None = None,
     mine: bool = False,
@@ -108,6 +109,8 @@ def list_materials(
     conditions = [visible_to(teacher)]
     if tag_id is not None:
         conditions.append(db.Material.tag_id == tag_id)
+    if exclude_tag_id is not None:
+        conditions.append(db.Material.tag_id != exclude_tag_id)
     if type is not None:
         conditions.append(db.Material.type == type)
     if q:

@@ -946,6 +946,7 @@ components:
         | `configuration_in_use` | 409 | 配置仍被 Game Flow 引用 |
         | `generation_unavailable` | 503 | 尚未設定生成服務 |
         | `generation_not_ready` | 409 | 生成結果還不能確認或使用 |
+        | `generation_limit_reached` | 409 | 這位老師進行中或尚未確認的生成已達上限 |
         | `same_student` | 422 | 複製結果：不能把 Game Flow 複製給同一位學生 |
         | `game_flow_exists` | 409 | 複製結果：目標學生已有 Game Flow |
         | `student_not_found` | 404 | Unity API：沒有這個 Student Code |
@@ -974,6 +975,7 @@ components:
         - configuration_in_use
         - generation_unavailable
         - generation_not_ready
+        - generation_limit_reached
         - same_student
         - game_flow_exists
         - student_not_found

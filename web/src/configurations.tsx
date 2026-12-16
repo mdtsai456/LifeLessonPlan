@@ -5,7 +5,13 @@ import { api } from './api.ts'
 import { useArrival } from './arrival.ts'
 import { GAME_CARDS, GAME_ICONS, GAME_NAMES } from './games.ts'
 import { CopyPanel } from './copy.tsx'
-import { materialsOf, newQuestion, ParkourFields, withMaterial } from './decision-parkour.tsx'
+import {
+  materialsOf,
+  newQuestion,
+  ParkourFields,
+  QUESTIONS,
+  withMaterial,
+} from './decision-parkour.tsx'
 import type { Question, Slot } from './decision-parkour.tsx'
 import { ArenaFields, GOALS, newCategory } from './sort-arena.tsx'
 import type { Category } from './sort-arena.tsx'
@@ -426,11 +432,9 @@ export function ConfigurationEditor() {
   )
   const [theme, setTheme] = useState('')
   const [speed, setSpeed] = useState('1')
-  const [questions, setQuestions] = useState<Question[]>(() => [
-    newQuestion(),
-    newQuestion(),
-    newQuestion(),
-  ])
+  const [questions, setQuestions] = useState<Question[]>(() =>
+    Array.from({ length: QUESTIONS }, () => newQuestion()),
+  )
   const [name, setName] = useState('')
   const [seconds, setSeconds] = useState('5')
   const [pairs, setPairs] = useState<Slot[]>([null, null, null])

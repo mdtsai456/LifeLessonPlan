@@ -446,6 +446,16 @@ test('problems the server finds are listed with the node they are about', async 
       'broken',
     ),
   )
+
+  // The problems are about the flow as it was; a change takes them away.
+  tick(/翻牌乙/)
+  click('加入流程')
+  await waitFor(() => {
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: '編輯遊戲「翻牌甲」' }).className).not.toContain(
+      'broken',
+    )
+  })
 })
 
 test('on a conflict the teacher can overwrite, even when the flow was deleted meanwhile', async () => {

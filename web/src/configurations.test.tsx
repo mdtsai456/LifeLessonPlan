@@ -229,6 +229,10 @@ test('creates a configuration from picked materials and dialogue', async () => {
   })
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(screen.getByRole('alert').textContent).toBe('九張圖片都要選好才能儲存')
+  // The error is about what was there; a change takes it away.
+  fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '新的配置' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+  fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '新配置' } })
 
   for (const [label, first, count] of [
     ['正確', 1, 4],

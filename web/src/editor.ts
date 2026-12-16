@@ -11,11 +11,12 @@ import type { Message } from './request.ts'
  *   loading ──loaded──▶ editing ──started──▶ saving ──conflicted──▶ conflict ──started──▶ resolving
  *      │                 ▲  ▲ ◀─succeeded / failed─┘                  ▲ ◀─failed / conflicted─┘ │
  *      └─loadFailed─▶    │  └──────────────────────succeeded────────────────────────────────────┘
- *        unavailable     └─refused
+ *        unavailable     └─refused / edited
  *
  * `editing` carries at most one message: the error, the notice or the list of problems left
  * by the last save. `refused` puts an error or problems there without saving, for content
- * the page turns down.
+ * the page turns down. `edited` takes the error or the problems away: the content they were
+ * about has changed. A notice stays.
  * `conflict` is the choice between the teacher's version and the latest one; it stays open,
  * with the error, when the choice could not be carried out. A choice that fails with
  * problems goes back to `editing`, where they can be fixed.
@@ -43,6 +44,7 @@ export type EditorEvent<Problem = never> =
   | ({ type: 'failed' } & Reason<Problem>)
   | { type: 'conflicted' }
   | { type: 'retried' }
+  | { type: 'edited' }
 
 function told<Problem>(reason: Reason<Problem>): Editor<Problem> {
   return {
@@ -68,6 +70,8 @@ export function step<Problem = never>(
     case 'editing':
       if (event.type === 'started') return { status: 'saving' }
       if (event.type === 'refused') return told(event)
+      if (event.type === 'edited' && state.message && state.message.kind !== 'notice')
+        return { status: 'editing', message: null }
       return state
     case 'conflict':
       if (event.type === 'started') return { status: 'resolving' }
@@ -103,6 +107,7 @@ export function useEditor<Problem = never>(
     [],
   )
   const refuse = (reason: Reason<Problem>) => dispatch({ type: 'refused', ...reason })
+  const edited = useCallback(() => dispatch({ type: 'edited' }), [])
 
   // A page opened as the session ran out could not load; signing in again is its second chance.
   const signIns = useSignIns()
@@ -133,5 +138,5 @@ export function useEditor<Problem = never>(
     }
   }
 
-  return { state, loaded, loadFailed, refuse, run, retries }
+  return { state, loaded, loadFailed, refuse, edited, run, retries }
 }

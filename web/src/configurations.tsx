@@ -480,7 +480,7 @@ export function ConfigurationEditor() {
   const navigate = useNavigate()
   const configurationId = params.configurationId ? Number(params.configurationId) : null
   const [studentId, setStudentId] = useState(params.studentId ? Number(params.studentId) : null)
-  const { state, loaded, loadFailed, refuse, run, retries } = useEditor(
+  const { state, loaded, loadFailed, refuse, edited, run, retries } = useEditor(
     configurationId === null ? 'editing' : 'loading',
   )
   const asked = useSearchParams()[0].get('game') ?? ''
@@ -608,6 +608,8 @@ export function ConfigurationEditor() {
   if (saved === null && state.status === 'editing') setSaved(written)
   const dirty = saved !== null && written !== saved
   useLeaving(dirty, LEAVING)
+  // What the last save was turned down for is about content that has now changed.
+  useEffect(() => edited(), [edited, written])
 
   function problem() {
     if (shopping) return marketProblem(market)

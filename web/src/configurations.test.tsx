@@ -62,6 +62,12 @@ const MATERIALS = {
     page_size: 50,
   },
 }
+/** Opens the menu called `label` and takes `option` from its list. */
+async function choose(label: string, option: string) {
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${label}：`) }))
+  fireEvent.click(await screen.findByRole('option', { name: option }))
+}
+
 const TAGS = {
   status: 200,
   body: {
@@ -319,14 +325,14 @@ test('the correct pictures are held to one tag, which the distractors may not ha
   fireEvent.click(screen.getByRole('button', { name: '正確 2：尚未選擇' }))
   let dialog = await screen.findByRole('dialog')
   expect(await within(dialog).findByText('只顯示「水果類」')).toBeTruthy()
-  expect(within(dialog).queryByLabelText('依種類篩選')).toBeNull()
+  expect(within(dialog).queryByRole('button', { name: /^依種類篩選/ })).toBeNull()
   expect(calls.at(-1)!.path).toBe('/api/materials?page=1&type=image&tag_id=2')
   fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
 
   // The only correct picture can be swapped for one of any tag.
   fireEvent.click(screen.getByRole('button', { name: '正確 1：素材 1' }))
   dialog = await screen.findByRole('dialog')
-  expect(await within(dialog).findByLabelText('依種類篩選')).toBeTruthy()
+  expect(await within(dialog).findByRole('button', { name: /^依種類篩選/ })).toBeTruthy()
   fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
 
   fireEvent.click(screen.getByRole('button', { name: '干擾 1：尚未選擇' }))
@@ -382,7 +388,7 @@ test('a configuration of three and three must be completed by the new rules', as
   // The correct pictures have two tags, so the picker holds to neither.
   fireEvent.click(screen.getByRole('button', { name: '正確 4：尚未選擇' }))
   const dialog = await screen.findByRole('dialog')
-  expect(await within(dialog).findByLabelText('依種類篩選')).toBeTruthy()
+  expect(await within(dialog).findByRole('button', { name: /^依種類篩選/ })).toBeTruthy()
   fireEvent.click(await within(dialog).findByRole('button', { name: '圖4' }))
   await pickPicture('干擾 4：尚未選擇', '圖8')
   await pickPicture('干擾 5：尚未選擇', '圖9')
@@ -453,9 +459,7 @@ test('the picker filters by tag, searches and pages', async () => {
   fireEvent.click(screen.getByRole('button', { name: '上一頁' }))
   expect(await screen.findByText('第 1 / 3 頁')).toBeTruthy()
 
-  fireEvent.change(await screen.findByLabelText('依種類篩選'), {
-    target: { value: '2' },
-  })
+  await choose('依種類篩選', '水果類')
   fireEvent.change(screen.getByLabelText('搜尋名稱'), {
     target: { value: '蘋' },
   })
@@ -475,9 +479,7 @@ test('the picker ignores materials that arrive after a newer filter was chosen',
   })
   const letGo = holdReply('/api/materials?page=1&type=image')
   fireEvent.click(screen.getByRole('button', { name: '正確 1：尚未選擇' }))
-  await screen.findByRole('option', { name: '水果類' })
-
-  fireEvent.change(screen.getByLabelText('依種類篩選'), { target: { value: '2' } })
+  await choose('依種類篩選', '水果類')
   expect(await screen.findByText('沒有符合的圖片。請先到素材庫上傳。')).toBeTruthy()
   await act(letGo)
 
@@ -1185,7 +1187,11 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   expect(within(who).getByRole('button', { pressed: true }).textContent).toBe('購物車總額')
   fireEvent.click(within(who).getByRole('button', { name: '某個分類的總額' }))
   expect(within(who).getByRole('button', { pressed: true }).textContent).toBe('某個分類的總額')
-  fireEvent.change(screen.getByLabelText('第 2 個條件的分類'), { target: { value: '2' } })
+  fireEvent.change(screen.getByLabelText('第 2 個條件的數值'), { target: { value: '40' } })
+  save()
+  expect(alertText()).toBe('第 2 個條件還沒選分類')
+  await choose('第 2 個條件的分類', '水果類')
+  expect(screen.getByRole('button', { name: '第 2 個條件的分類：水果類' })).toBeTruthy()
   const how = screen.getByRole('group', { name: '第 2 個條件的比較' })
   expect(
     within(how)
@@ -1194,7 +1200,6 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   ).toEqual(['=', '≥', '≤'])
   fireEvent.click(within(how).getByRole('button', { name: '至少' }))
   expect(within(how).getByRole('button', { pressed: true }).textContent).toBe('≥')
-  fireEvent.change(screen.getByLabelText('第 2 個條件的數值'), { target: { value: '40' } })
   expect(
     within(screen.getByRole('group', { name: '第 1 個條件的對象' }))
       .getAllByRole('button')

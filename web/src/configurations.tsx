@@ -27,6 +27,7 @@ import {
 import type { MarketSettings } from './market-shopping.tsx'
 import { messageOf, useRequest } from './request.ts'
 import { useEditor } from './editor.ts'
+import { Menu } from './menu.tsx'
 import { useLeaving } from './leaving.ts'
 import { useSubmissionKey } from './submission-key.ts'
 
@@ -339,23 +340,20 @@ function MaterialPicker(props: {
           {props.tagName || props.tagId !== undefined ? (
             onlyName && <span>只顯示「{onlyName}」</span>
           ) : (
-            <select
-              aria-label="依種類篩選"
+            <Menu
+              label="依種類篩選"
               value={tagId}
-              onChange={(event) => {
-                setTagId(event.target.value)
+              options={[
+                { value: '', label: '全部種類' },
+                ...tags
+                  .filter((tag) => tag.id !== props.excludedTagId)
+                  .map((tag) => ({ value: String(tag.id), label: tag.name })),
+              ]}
+              onChange={(value) => {
+                setTagId(value)
                 setPageNumber(1)
               }}
-            >
-              <option value="">全部種類</option>
-              {tags
-                .filter((tag) => tag.id !== props.excludedTagId)
-                .map((tag) => (
-                  <option key={tag.id} value={tag.id}>
-                    {tag.name}
-                  </option>
-                ))}
-            </select>
+            />
           )}
           <input
             aria-label="搜尋名稱"

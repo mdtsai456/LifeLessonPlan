@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "memory-match.schema.json",
   "title": "MemoryMatch settings",
-  "description": "schema_version 2。伺服器另外檢查：八個素材互不相同、皆為 image 類型、皆為共用或屬於該老師；四張正確圖片同一個種類，干擾圖片都不是那個種類。schema_version 1 的配置是三張正確圖片與三張干擾圖片，沒有種類規則，其餘相同。",
+  "description": "schema_version 3：四張正確圖片與五張干擾圖片，九張牌排成 3×3。伺服器另外檢查：九個素材互不相同、皆為 image 類型、皆為共用或屬於該老師；四張正確圖片同一個種類，干擾圖片都不是那個種類。schema_version 2 的配置是四張干擾圖片，其餘相同。schema_version 1 的配置是三張正確圖片與三張干擾圖片，沒有種類規則，其餘相同。",
   "type": "object",
   "required": ["memory_seconds", "pair_material_ids", "distractor_material_ids"],
   "additionalProperties": false,
@@ -17,8 +17,8 @@
       "$ref": "#/$defs/fourMaterials"
     },
     "distractor_material_ids": {
-      "description": "四張干擾圖片使用的素材，種類都和正確圖片不同。",
-      "$ref": "#/$defs/fourMaterials"
+      "description": "五張干擾圖片使用的素材，種類都和正確圖片不同。",
+      "$ref": "#/$defs/fiveMaterials"
     }
   },
   "$defs": {
@@ -27,6 +27,13 @@
       "items": { "type": "integer", "minimum": 1 },
       "minItems": 4,
       "maxItems": 4,
+      "uniqueItems": true
+    },
+    "fiveMaterials": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 },
+      "minItems": 5,
+      "maxItems": 5,
       "uniqueItems": true
     }
   }

@@ -28,6 +28,7 @@ from app.materials import visible_to
 from app.students import own_student
 
 LIMITS = CONFIG["limits"]
+MEMORY = CONFIG["memory_match"]
 PARKOUR = CONFIG["decision_parkour"]
 ARENA = CONFIG["sort_arena"]
 VACUUM = CONFIG["pair_vacuum"]
@@ -66,7 +67,6 @@ class Line(BaseModel):
 
 Dialogue = Annotated[list[Line], Field(min_length=1, max_length=LIMITS["dialogue_max_lines"])]
 MaterialId = Annotated[int, Field(ge=1)]
-FourMaterials = Annotated[list[MaterialId], Field(min_length=4, max_length=4)]
 GameType = Literal[
     "memory_match", "decision_parkour", "sort_arena", "pair_vacuum", "market_shopping"
 ]
@@ -89,11 +89,15 @@ class Settings(BaseModel):
 
 
 class MemoryMatchSettings(Settings):
-    """The four correct pictures share one tag, and no distractor has that tag."""
+    """The correct pictures share one tag, and no distractor has that tag."""
 
     memory_seconds: Annotated[float, Field(gt=0)]
-    pair_material_ids: FourMaterials
-    distractor_material_ids: FourMaterials
+    pair_material_ids: Annotated[
+        list[MaterialId], Field(min_length=MEMORY["correct"], max_length=MEMORY["correct"])
+    ]
+    distractor_material_ids: Annotated[
+        list[MaterialId], Field(min_length=MEMORY["distractors"], max_length=MEMORY["distractors"])
+    ]
 
     @field_validator("memory_seconds")
     @classmethod
@@ -103,9 +107,9 @@ class MemoryMatchSettings(Settings):
         return value
 
     @model_validator(mode="after")
-    def eight_different_materials(self) -> "MemoryMatchSettings":
-        if len(set(self.material_ids())) != 8:
-            raise ValueError("八個素材不能重複")
+    def nine_different_materials(self) -> "MemoryMatchSettings":
+        if len(set(self.material_ids())) != len(self.material_ids()):
+            raise ValueError("九個素材不能重複")
         return self
 
     def material_ids(self) -> list[int]:
@@ -334,11 +338,12 @@ class MarketShoppingSettings(Settings):
 
 
 # One entry per game: its schema version and its settings.
-# Memory match version 1 had three correct pictures and three distractors, of any tag.
+# Memory match version 1 had three correct pictures and three distractors, of any tag;
+# version 2 had four distractors. Neither is rewritten: each stays as it is until it is saved.
 # Market shopping version 1 had a stock for each slot and conditions on how many are bought;
 # migration 0009 rewrote every stored one as version 2.
 GAMES: dict[str, tuple[int, type[Settings]]] = {
-    "memory_match": (2, MemoryMatchSettings),
+    "memory_match": (3, MemoryMatchSettings),
     "decision_parkour": (1, DecisionParkourSettings),
     "sort_arena": (1, SortArenaSettings),
     "pair_vacuum": (1, PairVacuumSettings),

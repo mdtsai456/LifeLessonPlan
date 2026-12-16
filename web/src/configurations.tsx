@@ -75,9 +75,10 @@ type MaterialPage = {
 }
 type Tag = { id: number; name: string }
 
-const PICTURES = 4
-const fourSlots = (ids: number[] = []): Slot[] =>
-  Array.from({ length: PICTURES }, (_, at) => ids[at] ?? null)
+/** How many pictures a memory match has; the same numbers as api/config.toml. */
+export const MEMORY_MATCH = { correct: 4, distractors: 5 }
+const slotsOf = (count: number, ids: number[] = []): Slot[] =>
+  Array.from({ length: count }, (_, at) => ids[at] ?? null)
 
 const MAX_LINES = 20
 const MAX_LINE_LENGTH = 200
@@ -434,7 +435,7 @@ function Slots(props: {
   label: string
   slots: Slot[]
   onOpen: (index: number) => void
-  onClear?: () => void
+  onClear: () => void
 }) {
   return (
     <fieldset>
@@ -451,11 +452,9 @@ function Slots(props: {
             {id === null ? '選擇圖片' : <img src={`/api/materials/${id}/thumbnail`} alt="" />}
           </button>
         ))}
-        {props.onClear && (
-          <button type="button" onClick={props.onClear}>
-            清除
-          </button>
-        )}
+        <button type="button" aria-label={`清除${props.label}圖片`} onClick={props.onClear}>
+          清除
+        </button>
       </div>
     </fieldset>
   )
@@ -501,8 +500,8 @@ export function ConfigurationEditor() {
   )
   const [name, setName] = useState('')
   const [seconds, setSeconds] = useState('5')
-  const [pairs, setPairs] = useState<Slot[]>(fourSlots)
-  const [distractors, setDistractors] = useState<Slot[]>(fourSlots)
+  const [pairs, setPairs] = useState<Slot[]>(() => slotsOf(MEMORY_MATCH.correct))
+  const [distractors, setDistractors] = useState<Slot[]>(() => slotsOf(MEMORY_MATCH.distractors))
   const [tagOf, setTagOf] = useState<Record<number, number>>({})
   const [opening, setOpening] = useState<Line[]>([])
   const [ending, setEnding] = useState<Line[]>([])
@@ -541,8 +540,10 @@ export function ConfigurationEditor() {
         break
       case 'memory_match':
         setSeconds(String(configuration.settings.memory_seconds))
-        setPairs(fourSlots(configuration.settings.pair_material_ids))
-        setDistractors(fourSlots(configuration.settings.distractor_material_ids))
+        setPairs(slotsOf(MEMORY_MATCH.correct, configuration.settings.pair_material_ids))
+        setDistractors(
+          slotsOf(MEMORY_MATCH.distractors, configuration.settings.distractor_material_ids),
+        )
     }
     setOpening(configuration.opening_dialogue.map((said) => newLine(said)))
     setEnding(configuration.ending_dialogue.map((said) => newLine(said)))
@@ -608,7 +609,7 @@ export function ConfigurationEditor() {
       return questions.some((question) => materialsOf(question).includes(null))
         ? '每一題的三個模型都要選好才能儲存'
         : null
-    if ([...pairs, ...distractors].includes(null)) return '八張圖片都要選好才能儲存'
+    if ([...pairs, ...distractors].includes(null)) return '九張圖片都要選好才能儲存'
     if (tagsOf(pairs).length > 1) return '四張正確圖片必須是同一個種類'
     return tagsOf(distractors).includes(tagsOf(pairs)[0])
       ? '干擾圖片不能和正確圖片同一個種類'
@@ -805,13 +806,14 @@ export function ConfigurationEditor() {
               label="正確"
               slots={pairs}
               onOpen={(index) => setPicking({ game: 'memory_match', group: 'pairs', index })}
-              onClear={() => setPairs(fourSlots())}
+              onClear={() => setPairs(slotsOf(MEMORY_MATCH.correct))}
             />
             <Slots
-              title="四張干擾圖片（不能和正確圖片同種類）"
+              title="五張干擾圖片（不能和正確圖片同種類）"
               label="干擾"
               slots={distractors}
               onOpen={(index) => setPicking({ game: 'memory_match', group: 'distractors', index })}
+              onClear={() => setDistractors(slotsOf(MEMORY_MATCH.distractors))}
             />
           </>
         )}

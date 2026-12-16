@@ -41,7 +41,7 @@ const configuration = (extra: object = {}) => ({
   settings: {
     memory_seconds: 5,
     pair_material_ids: [1, 2, 3, 4],
-    distractor_material_ids: [5, 6, 7, 8],
+    distractor_material_ids: [5, 6, 7, 8, 9],
   },
   ...extra,
 })
@@ -51,7 +51,7 @@ const tagOf = (id: number) => (id <= 4 ? 2 : 1)
 const MATERIALS = {
   status: 200,
   body: {
-    items: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((id) => ({
+    items: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((id) => ({
       id,
       name: `圖${id}`,
       tag_id: tagOf(id),
@@ -73,7 +73,7 @@ const TAGS = {
 }
 // What the editor asks about each picture of a saved memory match.
 const PICTURES = Object.fromEntries(
-  [1, 2, 3, 4, 5, 6, 7, 8].map((id) => [
+  [1, 2, 3, 4, 5, 6, 7, 8, 9].map((id) => [
     `GET /api/materials/${id}`,
     { status: 200, body: { id, name: `圖${id}`, tag_id: tagOf(id) } },
   ]),
@@ -226,13 +226,13 @@ test('creates a configuration from picked materials and dialogue', async () => {
     target: { value: '新配置' },
   })
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
-  expect(screen.getByRole('alert').textContent).toBe('八張圖片都要選好才能儲存')
+  expect(screen.getByRole('alert').textContent).toBe('九張圖片都要選好才能儲存')
 
-  for (const [label, first] of [
-    ['正確', 1],
-    ['干擾', 5],
+  for (const [label, first, count] of [
+    ['正確', 1, 4],
+    ['干擾', 5, 5],
   ] as const) {
-    for (let index = 0; index < 4; index++) {
+    for (let index = 0; index < count; index++) {
       fireEvent.click(screen.getByRole('button', { name: `${label} ${index + 1}：尚未選擇` }))
       const dialog = await screen.findByRole('dialog')
       fireEvent.click(
@@ -289,7 +289,7 @@ test('creates a configuration from picked materials and dialogue', async () => {
     settings: {
       memory_seconds: 5,
       pair_material_ids: [1, 2, 3, 4],
-      distractor_material_ids: [5, 6, 7, 8],
+      distractor_material_ids: [5, 6, 7, 8, 9],
     },
   })
   expect(posts[1].headers['Idempotency-Key']).not.toBe(posts[0].headers['Idempotency-Key'])
@@ -340,7 +340,7 @@ test('a distractor picked before correct pictures of its tag blocks saving', asy
     'GET /api/materials?page=1&type=image&tag_id=1': MATERIALS,
   })
   fireEvent.change(screen.getByLabelText('配置名稱'), { target: { value: '新配置' } })
-  for (const [index, picture] of [1, 2, 3, 5].entries())
+  for (const [index, picture] of [1, 2, 3, 4, 5].entries())
     await pickPicture(`干擾 ${index + 1}：尚未選擇`, `圖${picture}`)
   for (const [index, picture] of [6, 7, 8, 9].entries())
     await pickPicture(`正確 ${index + 1}：尚未選擇`, `圖${picture}`)
@@ -371,7 +371,7 @@ test('a configuration of three and three must be completed by the new rules', as
   })
   await screen.findByRole('button', { name: '正確 3：素材 5' })
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
-  expect(screen.getByRole('alert').textContent).toBe('八張圖片都要選好才能儲存')
+  expect(screen.getByRole('alert').textContent).toBe('九張圖片都要選好才能儲存')
 
   // The correct pictures have two tags, so the picker holds to neither.
   fireEvent.click(screen.getByRole('button', { name: '正確 4：尚未選擇' }))
@@ -379,14 +379,15 @@ test('a configuration of three and three must be completed by the new rules', as
   expect(await within(dialog).findByLabelText('依種類篩選')).toBeTruthy()
   fireEvent.click(await within(dialog).findByRole('button', { name: '圖4' }))
   await pickPicture('干擾 4：尚未選擇', '圖8')
+  await pickPicture('干擾 5：尚未選擇', '圖9')
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(screen.getByRole('alert').textContent).toBe('四張正確圖片必須是同一個種類')
 
-  await pickPicture('正確 3：素材 5', '圖9')
+  await pickPicture('正確 3：素材 5', '圖10')
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(screen.getByRole('alert').textContent).toBe('四張正確圖片必須是同一個種類')
 
-  fireEvent.click(screen.getByRole('button', { name: '清除' }))
+  fireEvent.click(screen.getByRole('button', { name: '清除正確圖片' }))
   expect(screen.getAllByRole('button', { name: /^正確 \d：尚未選擇$/ })).toHaveLength(4)
   for (const [index, picture] of [1, 2, 4].entries())
     await pickPicture(`正確 ${index + 1}：尚未選擇`, `圖${picture}`)
@@ -398,8 +399,33 @@ test('a configuration of three and three must be completed by the new rules', as
   expect((sent(calls, 'PUT')[0].body as { settings: object }).settings).toEqual({
     memory_seconds: 5,
     pair_material_ids: [1, 2, 4, 3],
-    distractor_material_ids: [5, 6, 7, 8],
+    distractor_material_ids: [5, 6, 7, 8, 9],
   })
+})
+
+test('a configuration of four distractors has an empty fifth place, and each group clears alone', async () => {
+  start('/configurations/7', {
+    'GET /api/configurations/7': {
+      status: 200,
+      body: configuration({
+        settings: {
+          memory_seconds: 5,
+          pair_material_ids: [1, 2, 3, 4],
+          distractor_material_ids: [5, 6, 7, 8],
+        },
+      }),
+    },
+    ...PICTURES,
+  })
+  await screen.findByRole('button', { name: '干擾 4：素材 8' })
+  expect(screen.getByRole('button', { name: '干擾 5：尚未選擇' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(screen.getByRole('alert').textContent).toBe('九張圖片都要選好才能儲存')
+
+  fireEvent.click(screen.getByRole('button', { name: '清除干擾圖片' }))
+
+  expect(screen.getAllByRole('button', { name: /^干擾 \d：尚未選擇$/ })).toHaveLength(5)
+  expect(screen.getAllByRole('button', { name: /^正確 \d：素材 \d$/ })).toHaveLength(4)
 })
 
 test('the picker filters by tag, searches and pages', async () => {
@@ -530,7 +556,7 @@ test('edits an existing configuration: reorder and remove dialogue, then save', 
     settings: {
       memory_seconds: 2.5,
       pair_material_ids: [1, 2, 3, 4],
-      distractor_material_ids: [5, 6, 7, 8],
+      distractor_material_ids: [5, 6, 7, 8, 9],
     },
   })
 

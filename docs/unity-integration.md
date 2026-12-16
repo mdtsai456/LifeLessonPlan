@@ -83,7 +83,7 @@
 {
   "configuration_id": 12,
   "game_type": "memory_match",
-  "schema_version": 2,
+  "schema_version": 3,
   "revision": 4,
   "opening_dialogue": [
     { "speaker": "teacher", "text": "我們來玩翻牌遊戲。" },
@@ -93,7 +93,7 @@
   "settings": {
     "memory_seconds": 10,
     "pair_material_ids": [101, 102, 103, 104],
-    "distractor_material_ids": [105, 106, 107, 108]
+    "distractor_material_ids": [105, 106, 107, 108, 109]
   },
   "materials": [
     { "material_id": 101, "type": "image", "name": "蘋果",
@@ -106,7 +106,7 @@
 | 欄位 | 說明 |
 |---|---|
 | `game_type` | 決定 `settings` 的形狀，見下表。 |
-| `schema_version` | `settings` 的格式版本。MemoryMatch 現在儲存的是 2，較早存下的是 1；MarketShopping 都是 2；其他遊戲都是 1。 |
+| `schema_version` | `settings` 的格式版本。MemoryMatch 現在儲存的是 3，較早存下的是 1 或 2；MarketShopping 都是 2；其他遊戲都是 1。 |
 | `revision` | 這份配置的修訂版號，老師每次儲存就加一。 |
 | `opening_dialogue`、`ending_dialogue` | 開場與結尾對話，各是一串依序播放的句子，最多 20 句。每一句是 `{ "speaker", "text" }`：`speaker` 是說這一句的人，`teacher`（老師）或 `student`（學生），前後兩句可以是同一位；`text` 是句子。現在儲存的配置至少一句；較早存下的配置可能是空陣列，遇到空陣列就跳過。 |
 | `settings` | 這款遊戲的設定，裡面以 `material_id` 引用素材。 |
@@ -122,10 +122,13 @@
 | `decision_parkour` | `schemas/decision-parkour.schema.json` | `examples/unity-game-configuration-decision-parkour.json` | `model` |
 | `market_shopping` | `schemas/market-shopping.schema.json` | `examples/unity-game-configuration-market-shopping.json` | `model` |
 
-MemoryMatch 有兩個版本，請依 `schema_version` 處理：
+MemoryMatch 有三個版本，請依 `schema_version` 處理：
 
-- 版本 2：`pair_material_ids` 是四張正確圖片，同一個種類；`distractor_material_ids` 是四張干擾圖片，種類都和正確圖片不同。Schema 與範例描述的是這個版本。
-- 版本 1：兩個欄位各是三張圖片，沒有種類規則。老師重新儲存後就會變成版本 2。
+- 版本 3：`pair_material_ids` 是四張正確圖片，同一個種類；`distractor_material_ids` 是五張干擾圖片，種類都和正確圖片不同。合計九張牌，排成 3×3。Schema 與範例描述的是這個版本。
+- 版本 2：和版本 3 相同，只是干擾圖片是四張，合計八張牌。
+- 版本 1：兩個欄位各是三張圖片，沒有種類規則。
+
+版本 1 與版本 2 的配置不會被改寫，照存下時的樣子提供；老師重新儲存後才會變成版本 3。
 
 MarketShopping 只有版本 2：插槽沒有 `stock`，商品拿不完；條件只有 `category_subtotal` 與 `total_amount` 兩種金額，沒有 `material_id`。版本 1 的配置在伺服器更新時都已改寫成版本 2，不會再出現。較早存下的購物清單可能超過 20 項。
 

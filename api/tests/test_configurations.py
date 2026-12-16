@@ -18,7 +18,7 @@ def key() -> dict[str, str]:
     return {"Idempotency-Key": str(uuid4())}
 
 
-def images(client: TestClient, count: int = 8, **options: Any) -> list[int]:
+def images(client: TestClient, count: int = 9, **options: Any) -> list[int]:
     """The first four share a tag and the rest have another, as a memory match needs."""
     return [
         upload(client, png(), name=f"圖{n}", **{"tag_id": 1 if n < 4 else 2, **options}).json()[
@@ -40,7 +40,7 @@ def body(ids: list[int], **changes: Any) -> dict[str, Any]:
         "settings": {
             "memory_seconds": 5,
             "pair_material_ids": ids[:4],
-            "distractor_material_ids": ids[4:8],
+            "distractor_material_ids": ids[4:9],
         },
     }
     settings = changes.pop("settings", {})
@@ -88,7 +88,7 @@ def test_create_read_and_list(teacher: TestClient, student: int, ids: list[int])
     assert created["student_id"] == student
     assert (created["game_type"], created["schema_version"], created["revision"]) == (
         "memory_match",
-        2,
+        3,
         1,
     )
     assert created["opening_dialogue"] == [
@@ -177,7 +177,11 @@ def test_resending_create_with_the_same_key_makes_one(
         ({"settings": {"memory_seconds": "很久"}}, "settings.memory_seconds"),
         ({"settings": {"pair_material_ids": [1, 2, 3]}}, "settings.pair_material_ids"),
         (
-            {"settings": {"distractor_material_ids": [5, 6, 7, 8, 9]}},
+            {"settings": {"distractor_material_ids": [5, 6, 7, 8]}},
+            "settings.distractor_material_ids",
+        ),
+        (
+            {"settings": {"distractor_material_ids": [5, 6, 7, 8, 9, 10]}},
             "settings.distractor_material_ids",
         ),
         ({"settings": {"pair_material_ids": [1, 2, 3, 0]}}, "settings.pair_material_ids.3"),
@@ -210,7 +214,7 @@ def test_the_limits_themselves_are_accepted(
     assert response.json()["settings"]["memory_seconds"] == 0.5
 
 
-def test_the_eight_materials_must_all_differ(
+def test_the_nine_materials_must_all_differ(
     teacher: TestClient, student: int, ids: list[int]
 ) -> None:
     within_pairs = create(teacher, student, ids, settings={"pair_material_ids": [ids[0]] * 4})
@@ -238,7 +242,7 @@ def test_no_distractor_may_have_the_tag_of_the_correct_pictures(
     same_tag = upload(teacher, png(), tag_id=1).json()["id"]
 
     response = create(
-        teacher, student, ids, settings={"distractor_material_ids": [*ids[4:7], same_tag]}
+        teacher, student, ids, settings={"distractor_material_ids": [*ids[4:8], same_tag]}
     )
 
     assert response.status_code == 422
@@ -247,13 +251,13 @@ def test_no_distractor_may_have_the_tag_of_the_correct_pictures(
 
 def test_distractors_may_have_tags_of_their_own(teacher: TestClient, student: int) -> None:
     ids = images(teacher, 4)
-    distractors = [upload(teacher, png(), tag_id=tag).json()["id"] for tag in (2, 2, 3, 4)]
+    distractors = [upload(teacher, png(), tag_id=tag).json()["id"] for tag in (2, 2, 3, 4, 4)]
 
     assert create(teacher, student, ids + distractors).status_code == 201
 
 
 def test_materials_must_exist(teacher: TestClient, student: int, ids: list[int]) -> None:
-    response = create(teacher, student, ids[:7] + [9999])
+    response = create(teacher, student, ids[:8] + [9999])
 
     assert response.status_code == 422
     assert response.json()["details"] == [
@@ -281,7 +285,7 @@ def test_materials_must_be_images(
         session.commit()
         model_id = model.id
 
-    response = create(teacher, student, ids[:7] + [model_id])
+    response = create(teacher, student, ids[:8] + [model_id])
 
     assert response.status_code == 422
     assert f"素材 {model_id} 無法使用" in response.text
@@ -291,11 +295,11 @@ def test_another_teachers_private_material_is_rejected_but_shared_and_own_privat
     teacher: TestClient, other: TestClient, student: int
 ) -> None:
     mine_private = images(teacher, 4, is_private=True)
-    theirs_shared = images(other, 4, tag_id=2)
+    theirs_shared = images(other, 5, tag_id=2)
     theirs_private = images(other, 1, is_private=True, tag_id=2)
 
     assert create(teacher, student, mine_private + theirs_shared).status_code == 201
-    response = create(teacher, student, mine_private + theirs_shared[:3] + theirs_private)
+    response = create(teacher, student, mine_private + theirs_shared[:4] + theirs_private)
     assert response.status_code == 422
     assert f"素材 {theirs_private[0]} 無法使用" in response.text
 
@@ -357,27 +361,38 @@ def test_lines_saved_before_they_had_a_speaker_are_the_teachers(
     assert save(teacher, old).status_code == 200
 
 
-def test_a_version_one_configuration_still_loads_and_becomes_version_two_when_saved(
-    teacher: TestClient, student: int, ids: list[int], engine: Engine
+@pytest.mark.parametrize(
+    ("version", "pairs", "distractors"),
+    [(1, (0, 1, 4), (2, 5, 6)), (2, (0, 1, 2, 3), (4, 5, 6, 7))],
+    ids=["three and three", "four and four"],
+)
+def test_an_earlier_version_still_loads_and_becomes_version_three_when_saved(
+    teacher: TestClient,
+    student: int,
+    ids: list[int],
+    engine: Engine,
+    version: int,
+    pairs: tuple[int, ...],
+    distractors: tuple[int, ...],
 ) -> None:
     created = create(teacher, student, ids).json()
-    three_and_three = {
+    earlier = {
         **created["settings"],
-        "pair_material_ids": [ids[0], ids[1], ids[4]],
-        "distractor_material_ids": [ids[2], ids[5], ids[6]],
+        "pair_material_ids": [ids[at] for at in pairs],
+        "distractor_material_ids": [ids[at] for at in distractors],
     }
     with Session(engine) as session:
         row = session.get_one(db.GameConfiguration, created["id"])
-        row.content = json.dumps({**json.loads(row.content), "settings": three_and_three})
-        row.schema_version = 1
+        row.content = json.dumps({**json.loads(row.content), "settings": earlier})
+        row.schema_version = version
         session.commit()
 
     old = teacher.get(f"/api/configurations/{created['id']}").json()
 
-    assert (old["schema_version"], old["settings"]) == (1, three_and_three)
+    assert (old["schema_version"], old["settings"]) == (version, earlier)
     assert save(teacher, old).status_code == 422
     saved = save(teacher, old, settings=created["settings"]).json()
-    assert (saved["schema_version"], saved["revision"]) == (2, 2)
+    assert (saved["schema_version"], saved["revision"]) == (3, 2)
 
 
 # Update and revision
@@ -453,21 +468,21 @@ def references(engine: Engine) -> int:
 def test_a_material_used_by_a_configuration_cannot_be_deleted_until_it_is_released(
     teacher: TestClient, student: int, engine: Engine
 ) -> None:
-    ids = images(teacher, 8) + images(teacher, 1)
+    ids = images(teacher, 9) + images(teacher, 1)
     created = create(teacher, student, ids).json()
 
     blocked = teacher.delete(f"/api/materials/{ids[0]}")
     assert blocked.status_code == 409
     assert blocked.json()["code"] == "material_in_use"
     assert teacher.get(f"/api/materials/{ids[0]}/file").status_code == 200
-    assert teacher.delete(f"/api/materials/{ids[8]}").status_code == 204
+    assert teacher.delete(f"/api/materials/{ids[9]}").status_code == 204
 
-    ids[8:] = images(teacher, 1)
-    swapped = {**created["settings"], "pair_material_ids": [ids[8], *ids[1:4]]}
+    ids[9:] = images(teacher, 1)
+    swapped = {**created["settings"], "pair_material_ids": [ids[9], *ids[1:4]]}
     assert save(teacher, created, settings=swapped).status_code == 200
-    assert references(engine) == 8
+    assert references(engine) == 9
     assert teacher.delete(f"/api/materials/{ids[0]}").status_code == 204
-    assert teacher.delete(f"/api/materials/{ids[8]}").status_code == 409
+    assert teacher.delete(f"/api/materials/{ids[9]}").status_code == 409
 
 
 def test_deleting_a_configuration_releases_its_materials(
@@ -493,8 +508,8 @@ def test_deleting_a_student_deletes_their_configurations_but_not_the_materials(
 
     assert teacher.get(f"/api/configurations/{created['id']}").status_code == 404
     assert teacher.get(f"/api/configurations/{kept['id']}").status_code == 200
-    assert references(engine) == 8
-    assert teacher.get("/api/materials").json()["total"] == 8
+    assert references(engine) == 9
+    assert teacher.get("/api/materials").json()["total"] == 9
 
 
 # Isolation

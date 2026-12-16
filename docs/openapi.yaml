@@ -745,6 +745,7 @@ paths:
                   items: { $ref: "schemas/game-flow.schema.json#/$defs/node" }
                 edges:
                   type: array
+                  maxItems: 50
                   items: { $ref: "schemas/game-flow.schema.json#/$defs/edge" }
       responses:
         "200":
@@ -943,6 +944,10 @@ components:
         | `tag_not_empty` | 409 | Tag 底下還有素材，或還有生成結果要放進這個 Tag |
         | `material_in_use` | 409 | 素材仍被配置或生成結果引用 |
         | `configuration_in_use` | 409 | 配置仍被 Game Flow 引用 |
+        | `generation_unavailable` | 503 | 尚未設定生成服務 |
+        | `generation_not_ready` | 409 | 生成結果還不能確認或使用 |
+        | `same_student` | 422 | 複製結果：不能把 Game Flow 複製給同一位學生 |
+        | `game_flow_exists` | 409 | 複製結果：目標學生已有 Game Flow |
         | `student_not_found` | 404 | Unity API：沒有這個 Student Code |
         | `game_flow_not_found` | 404 | 學生還沒有 Game Flow |
         | `configuration_not_found` | 404 | Unity API：配置不存在或不屬於該學生 |
@@ -967,6 +972,10 @@ components:
         - tag_not_empty
         - material_in_use
         - configuration_in_use
+        - generation_unavailable
+        - generation_not_ready
+        - same_student
+        - game_flow_exists
         - student_not_found
         - game_flow_not_found
         - configuration_not_found
@@ -1116,6 +1125,7 @@ components:
         target_student_ids:
           type: array
           minItems: 1
+          maxItems: 40
           uniqueItems: true
           items: { type: integer }
 

@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import Engine
@@ -100,7 +100,7 @@ def create_app(
 
     @app.get("/api/{path:path}", include_in_schema=False)
     def unknown_api(path: str) -> None:
-        raise HTTPException(status_code=404)
+        raise ApiError(404, "not_found", "找不到這個位址")
 
     if web_dist.is_dir():
         root = web_dist.resolve()

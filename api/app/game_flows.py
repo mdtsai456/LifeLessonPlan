@@ -64,7 +64,8 @@ class ChoiceNode(Strict):
     id: NodeId
     type: Literal["choice"]
     prompt: Prompt = ""
-    options: Annotated[list[Option], Field(min_length=2)]
+    # Each option leads to a node of its own, so there are never more options than nodes.
+    options: Annotated[list[Option], Field(min_length=2, max_length=LIMITS["game_flow_max_nodes"])]
     position: Position
 
 
@@ -86,7 +87,8 @@ class Edge(Strict):
 class SavedFlow(Strict):
     revision: Annotated[int, Field(ge=1)] | None
     nodes: list[Node]
-    edges: list[Edge]
+    # A tree has fewer edges than nodes.
+    edges: Annotated[list[Edge], Field(max_length=LIMITS["game_flow_max_nodes"])]
 
 
 class FlowCopyTargets(CopyTargets):
@@ -105,6 +107,8 @@ def problems(flow: SavedFlow, own_configuration_ids: set[int]) -> list[dict[str,
             report("duplicate_node_id", "節點的 id 重複", node_id)
     if len(flow.nodes) > LIMITS["game_flow_max_nodes"]:
         report("too_many_nodes", f"節點不能超過 {LIMITS['game_flow_max_nodes']} 個")
+        # The checks below compare every node with every edge; a flow this large is not walked.
+        return found
     starts = [node for node in flow.nodes if isinstance(node, StartNode)]
     if len(starts) != 1:
         report("start_count", "必須恰好有一個開始節點")

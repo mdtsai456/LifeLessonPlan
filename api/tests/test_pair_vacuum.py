@@ -24,8 +24,8 @@ def create(client: TestClient, student_id: int, content: dict[str, Any]) -> Resp
     body = {
         "game_type": "pair_vacuum",
         "name": "吸塵第一關",
-        "opening_dialogue": [],
-        "ending_dialogue": [],
+        "opening_dialogue": ["開始吸塵"],
+        "ending_dialogue": ["吸完了"],
         "settings": content,
     }
     response: Response = client.post(

@@ -40,6 +40,8 @@ def test_a_setting_outside_its_range_is_named_with_the_range(
     )
     too_many_lines = create(teacher, student, ids, opening_dialogue=["好"] * 21)
     assert message(too_many_lines) == "請求內容不合規則：opening_dialogue 最多 20 項"
+    no_lines = create(teacher, student, ids, ending_dialogue=[])
+    assert message(no_lines) == "請求內容不合規則：ending_dialogue 至少 1 項"
 
 
 def test_a_rule_across_fields_is_told_in_its_own_words(

@@ -184,7 +184,7 @@ function DialogueEditor(props: {
       <summary>
         {title}（{lines.length} 句）
       </summary>
-      {lines.length === 0 && <p>沒有句子時，遊戲會跳過這段對話。</p>}
+      {lines.length === 0 && <p>至少要有一句。</p>}
       {lines.map((line, index) => (
         <div key={line.key} className="row wrap">
           <textarea
@@ -543,9 +543,15 @@ export function ConfigurationEditor() {
     return [...pairs, ...distractors].includes(null) ? '六張圖片都要選好才能儲存' : null
   }
 
+  function dialogueProblem() {
+    if (opening.length === 0) return '開場對話至少要有一句'
+    if (ending.length === 0) return '結束對話至少要有一句'
+    return null
+  }
+
   function save(event: FormEvent) {
     event.preventDefault()
-    const error = problem()
+    const error = problem() ?? dialogueProblem()
     if (error) {
       refuse({ error })
       return

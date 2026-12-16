@@ -4,6 +4,7 @@ import hmac
 import json
 import math
 import os
+import threading
 from collections import Counter
 from typing import Annotated, Any
 
@@ -32,15 +33,19 @@ class RateLimiter:
     def __init__(self) -> None:
         self.minute = 0
         self.counts: Counter[str] = Counter()
+        # Requests are counted from several worker threads.
+        self.lock = threading.Lock()
 
     def count(self, key: str, limit: int) -> None:
-        seconds = db.now().timestamp()
-        minute = math.floor(seconds / 60)
-        if minute != self.minute:
-            self.minute = minute
-            self.counts.clear()
-        self.counts[key] += 1
-        if self.counts[key] > limit:
+        with self.lock:
+            seconds = db.now().timestamp()
+            minute = math.floor(seconds / 60)
+            if minute != self.minute:
+                self.minute = minute
+                self.counts.clear()
+            self.counts[key] += 1
+            count = self.counts[key]
+        if count > limit:
             raise RateLimited(math.ceil((minute + 1) * 60 - seconds) or 1)
 
 

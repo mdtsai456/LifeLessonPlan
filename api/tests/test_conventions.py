@@ -8,10 +8,12 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 import app
 from app import db
+from tests.test_materials import png, upload
 
 # These create a row without an Idempotency-Key, and why sending them twice is safe.
 CREATES_WITHOUT_A_KEY = {
@@ -79,3 +81,24 @@ def test_a_post_that_creates_takes_an_idempotency_key() -> None:
         and "Idempotency-Key" not in {each.alias for each in route.dependant.header_params}
     }
     assert without == CREATES_WITHOUT_A_KEY
+
+
+def test_a_number_too_long_for_the_database_is_refused_and_not_a_server_error(
+    teacher: TestClient, student: int
+) -> None:
+    huge = 10**20
+    responses = [
+        teacher.get(f"/api/configurations/{huge}"),
+        teacher.get(f"/api/materials/{huge}"),
+        teacher.get(f"/api/students/{huge}/game-flow"),
+        teacher.get(f"/api/generations/{huge}/file"),
+        teacher.get(f"/api/materials?page={huge}"),
+        teacher.delete(f"/api/tags/{huge}"),
+        teacher.patch(f"/api/students/{huge}", json={"display_name": "小華"}),
+        upload(teacher, png(), tag_id=huge),
+    ]
+    for response in responses:
+        assert (response.status_code, response.json()["code"]) == (422, "validation_error")
+    # The write transaction of the refused requests was given back.
+    renamed = teacher.patch(f"/api/students/{student}", json={"display_name": "小華"})
+    assert renamed.status_code == 200

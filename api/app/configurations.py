@@ -50,7 +50,9 @@ Name = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=LIMITS["name_max_length"]),
 ]
-Speaker = Literal["teacher", "student"]
+# A line saved when a student could speak keeps `student`: it is served as it is, and the
+# teacher picks again before saving.
+Speaker = Literal["teacher", "father", "mother"]
 
 
 class Line(BaseModel):

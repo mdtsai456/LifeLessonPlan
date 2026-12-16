@@ -108,7 +108,7 @@
 | `game_type` | 決定 `settings` 的形狀，見下表。 |
 | `schema_version` | `settings` 的格式版本。MemoryMatch 現在儲存的是 3，較早存下的是 1 或 2；MarketShopping 都是 2；其他遊戲都是 1。 |
 | `revision` | 這份配置的修訂版號，老師每次儲存就加一。 |
-| `opening_dialogue`、`ending_dialogue` | 開場與結尾對話，各是一串依序播放的句子，最多 20 句。每一句是 `{ "speaker", "text" }`：`speaker` 是說這一句的人，`teacher`（老師）或 `student`（學生），前後兩句可以是同一位；`text` 是句子。現在儲存的配置至少一句；較早存下的配置可能是空陣列，遇到空陣列就跳過。 |
+| `opening_dialogue`、`ending_dialogue` | 開場與結尾對話，各是一串依序播放的句子，最多 20 句。每一句是 `{ "speaker", "text" }`：`speaker` 是說這一句的人：`teacher`（老師）、`father`（爸爸）或 `mother`（媽媽），前後兩句可以是同一位；`text` 是句子。較早存下的句子，`speaker` 可能是 `student`（學生），現在已經不能再這樣儲存。現在儲存的配置至少一句；較早存下的配置可能是空陣列，遇到空陣列就跳過。 |
 | `settings` | 這款遊戲的設定，裡面以 `material_id` 引用素材。 |
 | `materials` | `settings` 引用到的每個素材，各列一次。 |
 

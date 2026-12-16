@@ -330,15 +330,36 @@ def test_one_speaker_can_say_every_line_and_each_line_keeps_its_own(
     teacher: TestClient, student: int, ids: list[int]
 ) -> None:
     opening = [
-        {"speaker": "student", "text": "老師好"},
-        {"speaker": "student", "text": "我準備好了"},
-        {"speaker": "teacher", "text": "開始吧"},
+        {"speaker": "father", "text": "老師好"},
+        {"speaker": "father", "text": "我準備好了"},
+        {"speaker": "mother", "text": "開始吧"},
     ]
 
     created = create(teacher, student, ids, opening_dialogue=opening).json()
 
     assert created["opening_dialogue"] == opening
     assert teacher.get(f"/api/configurations/{created['id']}").json()["opening_dialogue"] == opening
+
+
+def test_a_line_saved_when_a_student_could_speak_loads_and_needs_another_speaker(
+    teacher: TestClient, student: int, ids: list[int], engine: Engine
+) -> None:
+    created = create(teacher, student, ids).json()
+    earlier = [{"speaker": "student", "text": "老師好"}]
+    with Session(engine) as session:
+        row = session.get_one(db.GameConfiguration, created["id"])
+        row.content = json.dumps({**json.loads(row.content), "opening_dialogue": earlier})
+        session.commit()
+
+    old = teacher.get(f"/api/configurations/{created['id']}").json()
+
+    assert old["opening_dialogue"] == earlier
+    assert save(teacher, old).status_code == 422
+    assert create(teacher, student, ids, opening_dialogue=earlier).status_code == 422
+    assert (
+        save(teacher, old, opening_dialogue=[{"speaker": "mother", "text": "老師好"}]).status_code
+        == 200
+    )
 
 
 def test_lines_saved_before_they_had_a_speaker_are_the_teachers(

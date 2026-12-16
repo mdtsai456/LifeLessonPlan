@@ -72,6 +72,8 @@ def measure(data: bytes) -> Measurements:
         AttributeError,  # an object where the specification has a list, or the other way round
         struct.error,
         OSError,
+        SyntaxError,  # how Pillow reports some broken pictures
+        Image.DecompressionBombError,
         json.JSONDecodeError,
     ) as error:
         raise ValueError(f"unreadable GLB file: {error!r}") from None

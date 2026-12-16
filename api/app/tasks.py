@@ -31,6 +31,8 @@ from app.storage import Storage, make_backup_storage, make_storage
 TASKS = CONFIG["tasks"]
 TAIPEI = ZoneInfo("Asia/Taipei")
 MATERIAL_PREFIXES = ("materials/", "thumbnails/")
+# Results not confirmed yet. They are swept like the materials but not backed up.
+GENERATED = "generated/"
 SNAPSHOTS = "db/"
 
 # uvicorn's logger, because it is the one already configured to print INFO lines.
@@ -54,13 +56,15 @@ def clean_up(engine: Engine, storage: Storage) -> dict[str, int]:
     old_enough = now - timedelta(minutes=TASKS["orphan_grace_minutes"])
     candidates = [
         key
-        for prefix in MATERIAL_PREFIXES
+        for prefix in (*MATERIAL_PREFIXES, GENERATED)
         for key, modified in storage.list(prefix)
         if modified < old_enough
     ]
     with Session(engine) as session:
         referenced = set(session.scalars(select(db.Material.object_key)))
         referenced.update(session.scalars(select(db.Material.thumbnail_key)))
+        referenced.update(session.scalars(select(db.Generation.object_key)))
+        referenced.update(session.scalars(select(db.Generation.image_key)))
     referenced.update(set_aside_files(Path(str(engine.url.database))))
     orphans = [key for key in candidates if key not in referenced]
     for key in orphans:
@@ -79,7 +83,10 @@ def set_aside_files(database: Path) -> set[str]:
     if not kept.exists():
         return set()
     with closing(sqlite3.connect(kept)) as connection:
-        rows = connection.execute("SELECT object_key, thumbnail_key FROM materials")
+        rows = connection.execute(
+            "SELECT object_key, thumbnail_key FROM materials"
+            " UNION ALL SELECT object_key, image_key FROM generations"
+        )
         return {key for row in rows for key in row}
 
 

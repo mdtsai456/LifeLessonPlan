@@ -183,6 +183,8 @@ def test_configuration_must_exist_and_belong_to_the_student(
 
     assert is_error(configuration(teacher, 9999), 404, "configuration_not_found")
     assert is_error(configuration(teacher, "abc"), 404, "configuration_not_found")
+    # Too long for the database to hold as a number.
+    assert is_error(configuration(teacher, "9" * 20), 404, "configuration_not_found")
     assert is_error(
         configuration(teacher, configurations[0], "Teacher001Student002"),
         404,

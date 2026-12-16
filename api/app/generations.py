@@ -496,10 +496,14 @@ def advance_all(engine: Engine, storage: Storage, generator: Generator) -> None:
 
 
 def discard_old(engine: Engine, storage: Storage) -> int:
-    """Delete generations nobody confirmed in time, with their files."""
+    """Delete generations nobody confirmed in time, with their files.
+
+    The time runs from the row's last change, which for a result is when it was made: one that
+    took long to arrive is kept as long as any other.
+    """
     oldest = db.now() - timedelta(hours=SETTINGS["pending_hours"])
     with db.write_session(engine) as session:
-        old = list(session.scalars(select(db.Generation).where(db.Generation.created_at < oldest)))
+        old = list(session.scalars(select(db.Generation).where(db.Generation.updated_at < oldest)))
         keys = [
             key
             for generation in old

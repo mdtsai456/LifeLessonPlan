@@ -11,7 +11,7 @@
 1. Web 端的素材預覽與縮圖經由 FastAPI 同源提供，不直接連 Bucket。Bucket 不開 CORS。
 3. Unity 端的正式數值到位後，既有配置重新驗證，不符合者標示出來請老師修正。
 5. Student Code 由系統指派下一個流水號，只增不減。發到 999 後拒絕新增。
-6. 圖片含透明像素時存為 PNG，其餘存為 JPEG。這一項列在 `asset-spec.md` 請 Unity 端確認。
+6. 生成的圖片一律存為 PNG。上傳的圖片含透明像素時存為 PNG，其餘存為 JPEG。這一項列在 `asset-spec.md` 請 Unity 端確認。
 
 以下是撰寫這份設計時新做的選擇，設計文件沒有規定。
 

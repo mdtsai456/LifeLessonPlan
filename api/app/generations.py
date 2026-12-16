@@ -320,7 +320,7 @@ def confirm_generation(
     made: dict[str, Any]
     if generation.output == "image":
         # The generated picture becomes an image material, as an uploaded one would.
-        image = process(storage.get(generation.image_key))
+        image = process(storage.get(generation.image_key), always_png=True)
         made = {
             "type": "image",
             "object_key": f"materials/{stem}.{image.extension}",
@@ -332,19 +332,20 @@ def confirm_generation(
     else:
         # The picture the model was made from stands in for a rendering of the model.
         if library_picture is None:
-            picture = generation.image_key
-            thumbnail = process(storage.get(picture)).thumbnail
+            generated = process(storage.get(generation.image_key), always_png=True)
+            thumbnail, extension = generated.thumbnail, generated.extension
+            thumbnail_type = generated.content_type
         else:
-            picture = library_picture
-            thumbnail = storage.get(picture)
+            thumbnail, extension = storage.get(library_picture), library_picture.rsplit(".", 1)[1]
+            thumbnail_type = picture_type(library_picture)
         made = {
             "type": "model",
             "object_key": f"materials/{stem}.glb",
-            "thumbnail_key": f"thumbnails/{stem}.{picture.rsplit('.', 1)[1]}",
+            "thumbnail_key": f"thumbnails/{stem}.{extension}",
             "content_type": GLB,
             "size_bytes": generation.size_bytes,
         }
-        files = [(storage.get(generation.object_key), GLB), (thumbnail, picture_type(picture))]
+        files = [(storage.get(generation.object_key), GLB), (thumbnail, thumbnail_type)]
 
     # Files first and outside any transaction, as with uploads: a material row never points at
     # a missing file, and nobody else's save waits for storage.
@@ -433,7 +434,7 @@ def advance(engine: Engine, storage: Storage, generator: Generator, generation_i
         if for_picture:
             downloaded = generator.download(image_url(result), CONFIG["images"]["max_upload_bytes"])
             try:
-                image = process(downloaded)
+                image = process(downloaded, always_png=True)
             except ApiError as error:
                 outcome |= {"within_spec": False, "error": error.message}
                 retry = tier + 1 < len(tiers)

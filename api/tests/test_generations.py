@@ -692,7 +692,8 @@ def test_from_text_alone_a_picture_is_generated_reviewed_and_turned_into_a_model
     waiting = pending(teacher)[0]
     assert (waiting["status"], waiting["has_image"]) == ("review", True)
     picture = teacher.get(f"{path}/image")
-    assert picture.status_code == 200 and picture.headers["content-type"].startswith("image/")
+    assert picture.status_code == 200 and picture.headers["content-type"] == "image/png"
+    assert Image.open(io.BytesIO(picture.content)).format == "PNG"
     assert teacher.post(f"{path}/confirm", json={"name": "蘋果"}).status_code == 409
     # Nothing more is asked of the provider until the teacher has looked at the picture.
     poll(engine, storage, generator)
@@ -714,11 +715,38 @@ def test_from_text_alone_a_picture_is_generated_reviewed_and_turned_into_a_model
     material = confirmed.json()
     assert (material["type"], material["tag_id"]) == ("model", 2)
     thumbnail = teacher.get(f"/api/materials/{material['id']}/thumbnail")
-    assert thumbnail.status_code == 200
+    assert thumbnail.status_code == 200 and thumbnail.headers["content-type"] == "image/png"
+    assert Image.open(io.BytesIO(thumbnail.content)).format == "PNG"
     assert max(Image.open(io.BytesIO(thumbnail.content)).size) <= 256
     # The picture was only for this generation: it is not in the library and not left behind.
     assert teacher.get("/api/materials?type=image").json()["total"] == 0
     assert sorted(path.parent.name for path in stored_files(storage)) == ["materials", "thumbnails"]
+
+
+def test_a_picture_stored_as_jpeg_before_the_change_gives_a_png_thumbnail(
+    teacher: TestClient, engine: Engine, storage: FolderStorage, generator: FakeGenerator
+) -> None:
+    """A generation reviewed before pictures were kept as PNG still has a .jpg picture."""
+    generation = start(teacher, None).json()
+    generator.finish(png())
+    poll(engine, storage, generator)
+    old = io.BytesIO()
+    Image.new("RGB", (40, 30), (200, 30, 30)).save(old, "JPEG")
+    storage.put("generated/old.jpg", old.getvalue(), "image/jpeg")
+    with Session(engine) as session:
+        session.get_one(db.Generation, generation["id"]).image_key = "generated/old.jpg"
+        session.commit()
+
+    path = f"/api/generations/{generation['id']}"
+    assert teacher.post(f"{path}/model").status_code == 204
+    generator.finish(glb_file())
+    poll(engine, storage, generator)
+    material = teacher.post(f"{path}/confirm", json={"name": "蘋果模型"}).json()
+
+    thumbnail = teacher.get(f"/api/materials/{material['id']}/thumbnail")
+    assert thumbnail.headers["content-type"] == "image/png"
+    assert Image.open(io.BytesIO(thumbnail.content)).format == "PNG"
+    assert [p.suffix for p in stored_files(storage) if p.parent.name == "thumbnails"] == [".png"]
 
 
 def test_a_description_is_always_required(teacher: TestClient, picture: int) -> None:
@@ -852,7 +880,9 @@ def test_a_picture_is_generated_from_text_and_confirmed_into_the_library(
     assert (ready["status"], ready["has_image"]) == ("ready", True)
     assert teacher.post(f"{path}/model").status_code == 409  # a picture is all that was asked
     preview = teacher.get(f"{path}/file")
-    assert preview.status_code == 200 and preview.headers["content-type"].startswith("image/")
+    assert preview.status_code == 200 and preview.headers["content-type"] == "image/png"
+    # A generated picture is kept as PNG even without a see-through pixel, unlike an upload.
+    assert Image.open(io.BytesIO(preview.content)).format == "PNG"
     poll(engine, storage, generator)
     assert len(generator.submitted) == 1
 
@@ -860,11 +890,14 @@ def test_a_picture_is_generated_from_text_and_confirmed_into_the_library(
     assert confirmed.status_code == 201
     material = confirmed.json()
     assert (material["type"], material["tag_id"], material["is_private"]) == ("image", 2, True)
+    assert material["content_type"] == "image/png"
     # Checked and resized like an upload.
     stored = teacher.get(f"/api/materials/{material['id']}/file").content
+    assert Image.open(io.BytesIO(stored)).format == "PNG"
     assert max(Image.open(io.BytesIO(stored)).size) == 2048
     assert material["size_bytes"] == len(stored)
     thumbnail = teacher.get(f"/api/materials/{material['id']}/thumbnail").content
+    assert Image.open(io.BytesIO(thumbnail)).format == "PNG"
     assert max(Image.open(io.BytesIO(thumbnail)).size) <= 256
     assert pending(teacher) == []
     assert sorted(path.parent.name for path in stored_files(storage)) == ["materials", "thumbnails"]

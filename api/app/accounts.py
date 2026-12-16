@@ -50,15 +50,15 @@ def seed_teachers(session: Session) -> int:
 
 
 def reset_password(session: Session, username: str) -> str:
-    """Set a new random password, lift any lockout and end the teacher's sessions."""
+    """Set a new random password and end the teacher's sessions.
+
+    A lockout is for the password it was counted against, so this lifts it too.
+    """
     teacher = session.scalar(select(db.Teacher).where(db.Teacher.username == username))
     if teacher is None:
         raise SystemExit(f"沒有這個帳號：{username}")
     password = secrets.token_urlsafe(12)
     teacher.password_hash = hasher.hash(password)
-    teacher.failed_login_count = 0
-    teacher.failed_login_window_start = None
-    teacher.locked_until = None
     session.execute(delete(db.LoginSession).where(db.LoginSession.teacher_id == teacher.id))
     session.commit()
     return password

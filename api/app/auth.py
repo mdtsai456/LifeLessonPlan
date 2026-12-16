@@ -1,6 +1,7 @@
 import hashlib
 import secrets
-from datetime import timedelta
+import threading
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from argon2 import PasswordHasher
@@ -69,24 +70,64 @@ def current_teacher(
     return teacher
 
 
-def record_failure(teacher: db.Teacher) -> None:
-    now = db.now()
-    window = timedelta(minutes=AUTH["lockout_window_minutes"])
-    start = teacher.failed_login_window_start
-    if start is None or now - start > window:
-        teacher.failed_login_count = 1
-        teacher.failed_login_window_start = now
-    else:
-        teacher.failed_login_count += 1
-    if teacher.failed_login_count >= AUTH["lockout_failures"]:
-        teacher.locked_until = now + timedelta(minutes=AUTH["lockout_minutes"])
+# The source address, the account and its password hash. A lock on the account alone would let
+# anyone keep a teacher out by failing on purpose. With the hash, a password reset lifts the lock.
+Attempt = tuple[str, int, str]
+
+
+class Lockouts:
+    """Counts failed logins in memory; there is only one server process."""
+
+    def __init__(self) -> None:
+        self.failures: dict[Attempt, tuple[int, datetime]] = {}  # how many, and since when
+        self.locked_until: dict[Attempt, datetime] = {}
+        # Logins run on several worker threads.
+        self.lock = threading.Lock()
+
+    def locked(self, attempt: Attempt) -> bool:
+        with self.lock:
+            until = self.locked_until.get(attempt)
+        return until is not None and until > db.now()
+
+    def settle(self, attempt: Attempt, matches: bool) -> bool:
+        """Say whether the attempt is locked out; if it is not and the password was wrong, count it.
+
+        One step, so attempts that were hashing at the same time cannot all get past the limit.
+        """
+        now = db.now()
+        window = timedelta(minutes=AUTH["lockout_window_minutes"])
+        with self.lock:
+            until = self.locked_until.get(attempt)
+            if until is not None and until > now:
+                return True
+            if matches:
+                return False
+            # What is over is dropped here, so this holds no more than one window of failures.
+            self.failures = {
+                key: value for key, value in self.failures.items() if now - value[1] <= window
+            }
+            self.locked_until = {
+                key: until for key, until in self.locked_until.items() if until > now
+            }
+            count, start = self.failures.get(attempt, (0, now))
+            self.failures[attempt] = (count + 1, start)
+            if count + 1 >= AUTH["lockout_failures"]:
+                self.locked_until[attempt] = now + timedelta(minutes=AUTH["lockout_minutes"])
+        return False
+
+    def clear(self, attempt: Attempt) -> None:
+        with self.lock:
+            self.failures.pop(attempt, None)
+            self.locked_until.pop(attempt, None)
 
 
 @router.post("/login")
 def login(credentials: Credentials, request: Request, response: Response) -> TeacherOut:
     # Counted before anything else: every attempt costs a slow hash, whoever it names.
     limiter: RateLimiter = request.app.state.login_limiter
-    limiter.count(client_ip(request), AUTH["login_rate_per_ip_per_minute"])
+    ip = client_ip(request)
+    limiter.count(ip, AUTH["login_rate_per_ip_per_minute"])
+    lockouts: Lockouts = request.app.state.lockouts
     engine = request.app.state.engine
     # The password is checked before the write transaction begins. Hashing is slow on purpose,
     # and inside the transaction every other teacher's save would wait behind it.
@@ -100,27 +141,23 @@ def login(credentials: Credentials, request: Request, response: Response) -> Tea
     locked = ApiError(
         429, "account_locked", f"登入失敗次數過多，請 {AUTH['lockout_minutes']} 分鐘後再試"
     )
-    if found.locked_until is not None and found.locked_until > db.now():
+    attempt = (ip, found.id, found.password_hash)
+    if lockouts.locked(attempt):
         raise locked
     matches = password_matches(found.password_hash, credentials.password)
+    # Asked again: another attempt may have reached the limit while this one was hashing.
+    if lockouts.settle(attempt, matches):
+        raise locked
+    if not matches:
+        raise ApiError(401, "invalid_credentials", "帳號或密碼錯誤")
 
     with db.write_session(engine) as session:
         teacher = session.get_one(db.Teacher, found.id)
         now = db.now()
-        # Asked again: another attempt may have locked the account while this one was hashing.
-        if teacher.locked_until is not None and teacher.locked_until > now:
-            raise locked
         # The password was reset meanwhile: what was checked is no longer this account's.
         if teacher.password_hash != found.password_hash:
             raise ApiError(401, "invalid_credentials", "帳號或密碼錯誤")
-        if not matches:
-            record_failure(teacher)
-            session.commit()
-            raise ApiError(401, "invalid_credentials", "帳號或密碼錯誤")
 
-        teacher.failed_login_count = 0
-        teacher.failed_login_window_start = None
-        teacher.locked_until = None
         token = secrets.token_urlsafe(32)
         lifetime = timedelta(hours=AUTH["session_hours"])
         session.add(
@@ -133,6 +170,7 @@ def login(credentials: Credentials, request: Request, response: Response) -> Tea
         )
         username = teacher.username
         session.commit()
+    lockouts.clear(attempt)
     response.set_cookie(
         COOKIE,
         token,

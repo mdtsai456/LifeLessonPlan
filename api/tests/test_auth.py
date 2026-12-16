@@ -1,10 +1,13 @@
+from typing import cast
+
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from app import auth, db
-from tests.conftest import Clock
+from tests.conftest import Clock, add_teacher
 from tests.test_generations import writes_are_free
 
 GOOD = {"username": "Teacher001", "password": "correct-password"}
@@ -92,12 +95,47 @@ def test_using_the_session_does_not_extend_it(client: TestClient, clock: Clock) 
     assert client.get("/api/auth/me").status_code == 401
 
 
-def test_five_failures_lock_the_account_even_for_the_right_password(client: TestClient) -> None:
+def test_five_failures_lock_that_address_out_even_for_the_right_password(
+    client: TestClient,
+) -> None:
     assert [login(client, BAD) for _ in range(5)] == [401] * 5
 
     response = client.post("/api/auth/login", json=GOOD)
     assert response.status_code == 429
     assert response.json()["code"] == "account_locked"
+
+
+def test_failures_from_elsewhere_do_not_keep_the_teacher_out(client: TestClient) -> None:
+    """Otherwise anyone could keep every teacher out without knowing a password."""
+    outsider = {"X-Real-IP": "203.0.113.7"}
+    for _ in range(6):
+        client.post("/api/auth/login", json=BAD, headers=outsider)
+
+    school = {"X-Real-IP": "198.51.100.4"}
+    assert client.post("/api/auth/login", json=GOOD, headers=school).status_code == 200
+    assert client.post("/api/auth/login", json=GOOD, headers=outsider).status_code == 429
+
+
+def test_a_lock_is_for_one_account_only(
+    client: TestClient, engine: Engine, teacher_hash: str
+) -> None:
+    add_teacher(engine, "Teacher002", teacher_hash)
+    for _ in range(5):
+        login(client, BAD)
+
+    assert login(client, {"username": "Teacher002", "password": "correct-password"}) == 200
+
+
+def test_failures_are_forgotten_once_their_window_is_over(client: TestClient, clock: Clock) -> None:
+    for n in range(3):
+        client.post("/api/auth/login", json=BAD, headers={"X-Real-IP": f"203.0.113.{n}"})
+    lockouts: auth.Lockouts = cast(FastAPI, client.app).state.lockouts
+    assert len(lockouts.failures) == 3
+
+    clock.advance(minutes=15, seconds=1)
+    login(client, BAD)
+
+    assert len(lockouts.failures) == 1
 
 
 def test_four_failures_do_not_lock(client: TestClient) -> None:
@@ -191,13 +229,12 @@ def test_a_password_reset_while_it_was_being_checked_does_not_log_in(
     assert login(client) == 401
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(db.LoginSession)) == 0
-        assert session.get_one(db.Teacher, 1).failed_login_count == 0
 
 
 def test_each_ip_may_try_to_log_in_only_so_often_a_minute(
     client: TestClient, clock: Clock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """It bounds how much hashing and how many lockouts one address can cause; it stops neither."""
+    """It bounds how much hashing one address can cause; it does not stop it."""
     monkeypatch.setitem(auth.AUTH, "login_rate_per_ip_per_minute", 3)
     here = {"X-Real-IP": "203.0.113.7"}
     for n in range(3):

@@ -55,6 +55,7 @@ def create_app(
     app.state.generator = generator or Fal()
     app.state.unity_limiter = unity.RateLimiter()
     app.state.login_limiter = unity.RateLimiter()
+    app.state.lockouts = auth.Lockouts()
     app.add_exception_handler(ApiError, handle_api_error)
 
     @app.exception_handler(unity.RateLimited)

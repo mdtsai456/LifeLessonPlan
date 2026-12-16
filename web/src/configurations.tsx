@@ -55,13 +55,17 @@ type Picking =
 type Line = { key: number; text: string }
 let nextLine = 0
 const newLine = (text = ''): Line => ({ key: nextLine++, text })
-type Material = { id: number; name: string }
+type Material = { id: number; name: string; tag_id: number }
 type MaterialPage = {
   items: Material[]
   total: number
   page_size: number
 }
 type Tag = { id: number; name: string }
+
+const PICTURES = 4
+const fourSlots = (ids: number[] = []): Slot[] =>
+  Array.from({ length: PICTURES }, (_, at) => ids[at] ?? null)
 
 const MAX_LINES = 20
 const MAX_LINE_LENGTH = 200
@@ -234,8 +238,10 @@ function DialogueEditor(props: {
 function MaterialPicker(props: {
   type: 'image' | 'model'
   tagName?: string
+  tagId?: number
+  excludedTagId?: number
   taken: number[]
-  onPick: (id: number) => void
+  onPick: (id: number, tagId: number) => void
   onClose: () => void
 }) {
   const [tags, setTags] = useState<Tag[]>([])
@@ -258,7 +264,8 @@ function MaterialPicker(props: {
       page: String(pageNumber),
       type: props.type,
     })
-    const only = props.tagName ? tags.find((tag) => tag.name === props.tagName)?.id : tagId
+    const only =
+      props.tagId ?? (props.tagName ? tags.find((tag) => tag.name === props.tagName)?.id : tagId)
     if (props.tagName && !only) return
     if (only) query.set('tag_id', String(only))
     if (q) query.set('q', q)
@@ -274,8 +281,9 @@ function MaterialPicker(props: {
     return () => {
       current = false
     }
-  }, [pageNumber, tagId, q, props.type, props.tagName, tags])
+  }, [pageNumber, tagId, q, props.type, props.tagName, props.tagId, tags])
 
+  const onlyName = props.tagName ?? tags.find((tag) => tag.id === props.tagId)?.name
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
 
   return (
@@ -287,8 +295,8 @@ function MaterialPicker(props: {
     >
       <div className="card wide">
         <div className="row wrap">
-          {props.tagName ? (
-            <span>只顯示「{props.tagName}」</span>
+          {props.tagName || props.tagId !== undefined ? (
+            onlyName && <span>只顯示「{onlyName}」</span>
           ) : (
             <select
               aria-label="依種類篩選"
@@ -336,20 +344,25 @@ function MaterialPicker(props: {
           </p>
         ) : (
           <ul className="grid">
-            {page.items.map((material) => (
-              <li key={material.id}>
-                <button
-                  type="button"
-                  className="pick"
-                  disabled={props.taken.includes(material.id)}
-                  onClick={() => props.onPick(material.id)}
-                >
-                  <img src={`/api/materials/${material.id}/thumbnail`} alt="" loading="lazy" />
-                  {material.name}
-                  {props.taken.includes(material.id) && '（已選用）'}
-                </button>
-              </li>
-            ))}
+            {page.items.map((material) => {
+              const taken = props.taken.includes(material.id)
+              const excluded =
+                props.excludedTagId !== undefined && material.tag_id === props.excludedTagId
+              return (
+                <li key={material.id}>
+                  <button
+                    type="button"
+                    className="pick"
+                    disabled={taken || excluded}
+                    onClick={() => props.onPick(material.id, material.tag_id)}
+                  >
+                    <img src={`/api/materials/${material.id}/thumbnail`} alt="" loading="lazy" />
+                    {material.name}
+                    {taken ? '（已選用）' : excluded && '（與正確圖片同種類）'}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         )}
         {page && lastPage > 1 && (
@@ -383,6 +396,7 @@ function Slots(props: {
   label: string
   slots: Slot[]
   onOpen: (index: number) => void
+  onClear?: () => void
 }) {
   return (
     <fieldset>
@@ -399,9 +413,27 @@ function Slots(props: {
             {id === null ? '選擇圖片' : <img src={`/api/materials/${id}/thumbnail`} alt="" />}
           </button>
         ))}
+        {props.onClear && (
+          <button type="button" onClick={props.onClear}>
+            清除
+          </button>
+        )}
       </div>
     </fieldset>
   )
+}
+
+/** The configuration and, for a memory match, the tag of each picture it uses. */
+async function read(id: number): Promise<[Configuration, Record<number, number>]> {
+  const configuration = await api<Configuration>(`/api/configurations/${id}`)
+  if (configuration.game_type !== 'memory_match') return [configuration, {}]
+  const { pair_material_ids, distractor_material_ids } = configuration.settings
+  const materials = await Promise.all(
+    [...pair_material_ids, ...distractor_material_ids].map((material) =>
+      api<Material>(`/api/materials/${material}`),
+    ),
+  )
+  return [configuration, Object.fromEntries(materials.map(({ id, tag_id }) => [id, tag_id]))]
 }
 
 export function ConfigurationEditor() {
@@ -433,15 +465,17 @@ export function ConfigurationEditor() {
   ])
   const [name, setName] = useState('')
   const [seconds, setSeconds] = useState('5')
-  const [pairs, setPairs] = useState<Slot[]>([null, null, null])
-  const [distractors, setDistractors] = useState<Slot[]>([null, null, null])
+  const [pairs, setPairs] = useState<Slot[]>(fourSlots)
+  const [distractors, setDistractors] = useState<Slot[]>(fourSlots)
+  const [tagOf, setTagOf] = useState<Record<number, number>>({})
   const [opening, setOpening] = useState<Line[]>([])
   const [ending, setEnding] = useState<Line[]>([])
   const [revision, setRevision] = useState(0)
   const [picking, setPicking] = useState<Picking | null>(null)
   const submitCreate = useSubmissionKey()
 
-  function show(configuration: Configuration) {
+  function show([configuration, tags]: Awaited<ReturnType<typeof read>>) {
+    setTagOf(tags)
     setStudentId(configuration.student_id)
     setName(configuration.name)
     setGameType(configuration.game_type)
@@ -471,8 +505,8 @@ export function ConfigurationEditor() {
         break
       case 'memory_match':
         setSeconds(String(configuration.settings.memory_seconds))
-        setPairs(configuration.settings.pair_material_ids)
-        setDistractors(configuration.settings.distractor_material_ids)
+        setPairs(fourSlots(configuration.settings.pair_material_ids))
+        setDistractors(fourSlots(configuration.settings.distractor_material_ids))
     }
     setOpening(configuration.opening_dialogue.map(newLine))
     setEnding(configuration.ending_dialogue.map(newLine))
@@ -481,8 +515,8 @@ export function ConfigurationEditor() {
 
   useEffect(() => {
     if (configurationId === null) return
-    api<Configuration>(`/api/configurations/${configurationId}`).then((configuration) => {
-      show(configuration)
+    read(configurationId).then((read) => {
+      show(read)
       loaded()
     }, loadFailed)
   }, [configurationId, loaded, loadFailed])
@@ -538,7 +572,21 @@ export function ConfigurationEditor() {
       return questions.some((question) => materialsOf(question).includes(null))
         ? '每一題的三個模型都要選好才能儲存'
         : null
-    return [...pairs, ...distractors].includes(null) ? '六張圖片都要選好才能儲存' : null
+    if ([...pairs, ...distractors].includes(null)) return '八張圖片都要選好才能儲存'
+    if (tagsOf(pairs).length > 1) return '四張正確圖片必須是同一個種類'
+    return tagsOf(distractors).includes(tagsOf(pairs)[0])
+      ? '干擾圖片不能和正確圖片同一個種類'
+      : null
+  }
+
+  function tagsOf(slots: Slot[]) {
+    return [...new Set(slots.filter((id) => id !== null).map((id) => tagOf[id]))]
+  }
+
+  // The tag the pictures share, or undefined when there are none or they differ.
+  function sharedTag(slots: Slot[]) {
+    const tags = tagsOf(slots)
+    return tags.length === 1 ? tags[0] : undefined
   }
 
   function dialogueProblem() {
@@ -569,9 +617,10 @@ export function ConfigurationEditor() {
 
   const latest = () => api<Configuration>(`/api/configurations/${configurationId}`)
 
-  function pick(id: number) {
+  function pick(id: number, tagId: number) {
     if (!picking) return
     setPicking(null)
+    setTagOf({ ...tagOf, [id]: tagId })
     switch (picking.game) {
       case 'market_shopping':
         setMarket(placed(market, picking.slot, id))
@@ -712,13 +761,14 @@ export function ConfigurationEditor() {
               />
             </label>
             <Slots
-              title="三組配對"
-              label="配對"
+              title="四張正確圖片（要同一個種類）"
+              label="正確"
               slots={pairs}
               onOpen={(index) => setPicking({ game: 'memory_match', group: 'pairs', index })}
+              onClear={() => setPairs(fourSlots())}
             />
             <Slots
-              title="三張干擾圖片"
+              title="四張干擾圖片（不能和正確圖片同種類）"
               label="干擾"
               slots={distractors}
               onOpen={(index) => setPicking({ game: 'memory_match', group: 'distractors', index })}
@@ -738,6 +788,16 @@ export function ConfigurationEditor() {
         <MaterialPicker
           type={gameType === 'memory_match' ? 'image' : 'model'}
           tagName={picking.game === 'market_shopping' ? picking.tagName : undefined}
+          tagId={
+            picking.game === 'memory_match' && picking.group === 'pairs'
+              ? sharedTag(pairs.filter((_, at) => at !== picking.index))
+              : undefined
+          }
+          excludedTagId={
+            picking.game === 'memory_match' && picking.group === 'distractors'
+              ? sharedTag(pairs)
+              : undefined
+          }
           taken={alreadyUsed(picking)}
           onPick={pick}
           onClose={() => setPicking(null)}
@@ -766,7 +826,11 @@ export function ConfigurationEditor() {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => run(async () => show(await latest()))}
+                onClick={() =>
+                  run(async () => {
+                    if (configurationId !== null) show(await read(configurationId))
+                  })
+                }
               >
                 放棄並載入最新版
               </button>

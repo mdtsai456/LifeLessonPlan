@@ -24,22 +24,24 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   const row = page.getByRole('listitem').filter({ has: page.getByText(name, { exact: true }) })
   const code = await row.locator('code').innerText()
 
-  // Six images, into the tag that is open: no form asks which
+  // Four images into each of two tags, into the tag that is open: no form asks which
   await page.getByRole('link', { name: '素材庫', exact: true }).click()
-  await page
-    .getByRole('navigation', { name: '素材種類' })
-    .getByRole('link', { name: '水果類', exact: true })
-    .click()
-  for (let n = 0; n < 6; n++) {
-    await page.getByRole('link', { name: '上傳圖片' }).click()
-    await page.locator('input[type=file]').setInputFiles({
-      name: `color${n}.png`,
-      mimeType: 'image/png',
-      buffer: png(n * 40, 255 - n * 40, 128),
-    })
-    await page.getByLabel('素材名稱').fill(`${name}圖${n}`)
-    await page.getByRole('button', { name: '上傳到這個種類' }).click()
-    await expect(page.getByRole('button', { name: new RegExp(`${name}圖${n}`) })).toBeVisible()
+  for (const [at, tag] of ['水果類', '蔬菜類'].entries()) {
+    await page
+      .getByRole('navigation', { name: '素材種類' })
+      .getByRole('link', { name: tag, exact: true })
+      .click()
+    for (let n = at * 4; n < at * 4 + 4; n++) {
+      await page.getByRole('link', { name: '上傳圖片' }).click()
+      await page.locator('input[type=file]').setInputFiles({
+        name: `color${n}.png`,
+        mimeType: 'image/png',
+        buffer: png(n * 30, 255 - n * 30, 128),
+      })
+      await page.getByLabel('素材名稱').fill(`${name}圖${n}`)
+      await page.getByRole('button', { name: '上傳到這個種類' }).click()
+      await expect(page.getByRole('button', { name: new RegExp(`${name}圖${n}`) })).toBeVisible()
+    }
   }
 
   // MemoryMatch configuration
@@ -47,8 +49,9 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   await row.getByRole('link', { name: '遊戲配置' }).click()
   await page.getByRole('link', { name: '新增記憶配對配置' }).click()
   await page.getByLabel('配置名稱').fill('主流程配置')
-  for (const label of ['配對', '干擾'])
-    for (let n = 1; n <= 3; n++) {
+  // The picker holds the correct pictures to one tag and keeps it from the distractors.
+  for (const label of ['正確', '干擾'])
+    for (let n = 1; n <= 4; n++) {
       await page.getByRole('button', { name: `${label} ${n}：尚未選擇` }).click()
       const picker = page.getByRole('dialog')
       await picker.getByLabel('搜尋名稱').fill(name)
@@ -118,7 +121,7 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   const configuration = await configurationResponse.json()
   expect(configuration.revision).toBe(revision)
   expect(configuration.game_type).toBe('memory_match')
-  expect(configuration.materials).toHaveLength(6)
+  expect(configuration.materials).toHaveLength(8)
   for (const material of configuration.materials) {
     expect(material.url).toBeTruthy()
     expect(material.size_bytes).toBeGreaterThan(0)

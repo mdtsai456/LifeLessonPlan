@@ -36,7 +36,7 @@ def test_a_setting_outside_its_range_is_named_with_the_range(
         "遊戲設定不合規則：settings.memory_seconds 要大於 0"
     )
     assert message(create(teacher, student, ids, settings={"pair_material_ids": ids[:2]})) == (
-        "遊戲設定不合規則：settings.pair_material_ids 至少 3 項"
+        "遊戲設定不合規則：settings.pair_material_ids 至少 4 項"
     )
     too_many_lines = create(teacher, student, ids, opening_dialogue=["好"] * 21)
     assert message(too_many_lines) == "請求內容不合規則：opening_dialogue 最多 20 項"

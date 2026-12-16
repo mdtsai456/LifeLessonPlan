@@ -54,7 +54,7 @@ Line = Annotated[
         strip_whitespace=True, min_length=1, max_length=LIMITS["dialogue_line_max_length"]
     ),
 ]
-Dialogue = Annotated[list[Line], Field(max_length=LIMITS["dialogue_max_lines"])]
+Dialogue = Annotated[list[Line], Field(min_length=1, max_length=LIMITS["dialogue_max_lines"])]
 MaterialId = Annotated[int, Field(ge=1)]
 ThreeMaterials = Annotated[list[MaterialId], Field(min_length=3, max_length=3)]
 GameType = Literal[

@@ -55,6 +55,15 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
       await picker.getByRole('button', { name: '搜尋' }).click()
       await picker.locator('button.pick:not([disabled])').first().click()
     }
+  for (const [title, line] of [
+    ['開場對話', '我們來玩翻牌'],
+    ['結束對話', '做得好'],
+  ]) {
+    const panel = page.locator('details', { hasText: title })
+    await panel.locator('summary').click()
+    await panel.getByRole('button', { name: '新增一句' }).click()
+    await page.getByLabel(`${title}第 1 句`).fill(line)
+  }
   await page.getByRole('button', { name: '儲存' }).click()
   await expect(page.getByText('主流程配置')).toBeVisible()
 

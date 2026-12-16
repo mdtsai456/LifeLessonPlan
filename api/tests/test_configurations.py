@@ -1,3 +1,4 @@
+import json
 from typing import Any
 from uuid import uuid4
 
@@ -26,7 +27,7 @@ def body(ids: list[int], **changes: Any) -> dict[str, Any]:
         "game_type": "memory_match",
         "name": "第一關",
         "opening_dialogue": ["你好", "我們來玩翻牌"],
-        "ending_dialogue": [],
+        "ending_dialogue": ["做得好"],
         "settings": {
             "memory_seconds": 5,
             "pair_material_ids": ids[:3],
@@ -130,6 +131,8 @@ def test_resending_create_with_the_same_key_makes_one(
         ({"opening_dialogue": ["字" * 201]}, "opening_dialogue.0"),
         ({"opening_dialogue": ["好", " "]}, "opening_dialogue.1"),
         ({"ending_dialogue": ["好"] * 21}, "ending_dialogue"),
+        ({"opening_dialogue": []}, "opening_dialogue"),
+        ({"ending_dialogue": []}, "ending_dialogue"),
         ({"npc_name": "小幫手"}, "npc_name"),
         ({"settings": {"memory_seconds": 0}}, "settings.memory_seconds"),
         ({"settings": {"memory_seconds": -1}}, "settings.memory_seconds"),
@@ -227,6 +230,22 @@ def test_another_teachers_private_material_is_rejected_but_shared_and_own_privat
     response = create(teacher, student, mine_private + theirs_shared[:2] + theirs_private)
     assert response.status_code == 422
     assert f"素材 {theirs_private[0]} 無法使用" in response.text
+
+
+def test_a_configuration_saved_before_dialogue_was_required_still_loads(
+    teacher: TestClient, student: int, ids: list[int], engine: Engine
+) -> None:
+    created = create(teacher, student, ids).json()
+    with Session(engine) as session:
+        row = session.get_one(db.GameConfiguration, created["id"])
+        row.content = json.dumps({**json.loads(row.content), "opening_dialogue": []})
+        session.commit()
+
+    old = teacher.get(f"/api/configurations/{created['id']}").json()
+
+    assert old["opening_dialogue"] == []
+    assert save(teacher, old).status_code == 422
+    assert save(teacher, old, opening_dialogue=["你好"]).status_code == 200
 
 
 # Update and revision
@@ -412,7 +431,7 @@ def test_a_copy_is_independent_and_shares_the_materials(
         assert duplicate[name] == original[name]
     assert stored_files(storage) == files_before
 
-    save(teacher, duplicate, name="副本改名", opening_dialogue=[])
+    save(teacher, duplicate, name="副本改名", opening_dialogue=["副本的開場"])
     assert teacher.get(f"/api/configurations/{original['id']}").json() == original
     teacher.delete(f"/api/configurations/{original['id']}")
     assert teacher.get(f"/api/configurations/{duplicate['id']}").status_code == 200

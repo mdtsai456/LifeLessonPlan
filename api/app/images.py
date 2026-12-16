@@ -1,4 +1,5 @@
 import io
+import threading
 from dataclasses import dataclass
 from typing import cast
 
@@ -9,6 +10,9 @@ from app.errors import ApiError
 
 IMAGES = CONFIG["images"]
 ACCEPTED = {"PNG", "JPEG", "WEBP"}
+# An upload, a confirmed generation and the generation loop all come through here, each on its
+# own thread. Without a limit, enough large images at once would use up the memory.
+turns = threading.BoundedSemaphore(IMAGES["max_concurrent"])
 
 
 @dataclass
@@ -33,7 +37,13 @@ def process(upload: bytes) -> Processed:
 
     Images with any see-through pixel become PNG, the rest JPEG. The long edge
     is reduced to the configured maximum. Re-encoding also drops metadata.
+    Only a few are processed at a time; the others wait.
     """
+    with turns:
+        return convert(upload)
+
+
+def convert(upload: bytes) -> Processed:
     try:
         with Image.open(io.BytesIO(upload)) as probe:
             if probe.format not in ACCEPTED:

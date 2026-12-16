@@ -491,12 +491,13 @@ def test_a_target_that_is_not_my_student_fails_alone(
     assert len(teacher.get(f"/api/students/{mine}/configurations").json()["items"]) == 1
 
 
-def test_copy_targets_cannot_be_empty_or_repeated(
+def test_copy_targets_cannot_be_empty_repeated_or_more_than_a_teacher_has_students(
     teacher: TestClient, student: int, ids: list[int]
 ) -> None:
     original = create(teacher, student, ids).json()
 
     assert copy(teacher, original["id"], []).status_code == 422
+    assert copy(teacher, original["id"], list(range(1, 42))).status_code == 422
     assert copy(teacher, original["id"], [student, student]).status_code == 422
     assert len(teacher.get(f"/api/students/{student}/configurations").json()["items"]) == 1
 

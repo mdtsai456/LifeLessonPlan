@@ -1,8 +1,7 @@
 export type Category = { key: number; name: string; materials: number[] }
 
-const MIN_GOALS = 3
-const MAX_GOALS = 5
-const MODELS_PER_GOAL = 3
+export const GOALS = 4
+const MAX_MODELS = 12
 
 let nextKey = 0
 export const newCategory = (name = '', materials: number[] = []): Category => ({
@@ -17,19 +16,18 @@ export function ArenaFields(props: {
   onAdd: (category: number) => void
 }) {
   const { categories, onChange } = props
-  const most = categories.length * MODELS_PER_GOAL
   const total = categories.reduce((sum, category) => sum + category.materials.length, 0)
   const change = (index: number, changed: Partial<Category>) =>
     onChange(categories.map((old, at) => (at === index ? { ...old, ...changed } : old)))
   return (
     <fieldset>
       <legend>
-        球門與分類（{categories.length} 個球門，模型 {total} / {most} 個）
+        球門與分類（{categories.length} 個球門，模型 {total} / {MAX_MODELS} 個）
       </legend>
       <p>
         <small>
-          每個球門一個分類，{MIN_GOALS} 到 {MAX_GOALS} 個。每個分類至少一個模型；模型不能重複，
-          總數不能超過球門數量的 {MODELS_PER_GOAL} 倍。遊戲會隨機決定模型出現的順序。
+          共 {GOALS} 個球門，每個球門一個分類。每個分類至少一個模型；模型不能重複，總數不能超過{' '}
+          {MAX_MODELS} 個。遊戲會隨機決定模型出現的順序。
         </small>
       </p>
       <ol className="plain questions">
@@ -43,15 +41,6 @@ export function ArenaFields(props: {
               onChange={(event) => change(index, { name: event.target.value })}
               required
             />
-            <button
-              className="danger"
-              type="button"
-              aria-label={`刪除第 ${index + 1} 個分類`}
-              disabled={categories.length <= MIN_GOALS}
-              onClick={() => onChange(categories.filter((_, at) => at !== index))}
-            >
-              刪除分類
-            </button>
             <div className="row wrap models">
               {category.materials.map((id) => (
                 <button
@@ -71,7 +60,7 @@ export function ArenaFields(props: {
                 type="button"
                 className="slot"
                 aria-label={`在第 ${index + 1} 個分類加入模型`}
-                disabled={total >= most}
+                disabled={total >= MAX_MODELS}
                 onClick={() => props.onAdd(index)}
               >
                 加入模型
@@ -80,13 +69,6 @@ export function ArenaFields(props: {
           </li>
         ))}
       </ol>
-      <button
-        type="button"
-        disabled={categories.length >= MAX_GOALS}
-        onClick={() => onChange([...categories, newCategory()])}
-      >
-        新增球門
-      </button>
     </fieldset>
   )
 }

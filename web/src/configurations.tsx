@@ -7,7 +7,7 @@ import { GAME_CARDS, GAME_ICONS, GAME_NAMES } from './games.ts'
 import { CopyPanel } from './copy.tsx'
 import { materialsOf, newQuestion, ParkourFields, withMaterial } from './decision-parkour.tsx'
 import type { Question, Slot } from './decision-parkour.tsx'
-import { ArenaFields, newCategory } from './sort-arena.tsx'
+import { ArenaFields, GOALS, newCategory } from './sort-arena.tsx'
 import type { Category } from './sort-arena.tsx'
 import { VacuumFields, vacuumProblem } from './pair-vacuum.tsx'
 import {
@@ -421,11 +421,9 @@ export function ConfigurationEditor() {
   const [market, setMarket] = useState(newMarket)
   const [vacuumPairs, setVacuumPairs] = useState<number[]>([])
   const [vacuumDistractors, setVacuumDistractors] = useState<number[]>([])
-  const [categories, setCategories] = useState<Category[]>(() => [
-    newCategory(),
-    newCategory(),
-    newCategory(),
-  ])
+  const [categories, setCategories] = useState<Category[]>(() =>
+    Array.from({ length: GOALS }, () => newCategory()),
+  )
   const [theme, setTheme] = useState('')
   const [speed, setSpeed] = useState('1')
   const [questions, setQuestions] = useState<Question[]>(() => [

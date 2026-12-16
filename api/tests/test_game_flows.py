@@ -174,6 +174,23 @@ def test_too_many_nodes(teacher: TestClient, student: int, configurations: list[
     )
 
 
+def test_a_flow_too_large_to_be_a_tree_is_refused_without_being_walked(
+    teacher: TestClient, student: int, flow: Flow
+) -> None:
+    ends = [node(f"end{n}", "end") for n in range(51)]
+    crowded = put(teacher, student, {"revision": None, "nodes": ends, "edges": []})
+    assert codes(crowded) == {("too_many_nodes", None)}
+
+    many_edges = copy.deepcopy(flow)
+    many_edges["edges"] = [{"source": "start", "target": "g1"}] * 51
+    many_options = copy.deepcopy(flow)
+    many_options["nodes"][2]["options"] = [{"id": f"o{n}", "label": "選項"} for n in range(51)]
+    for too_large, field in ((many_edges, "edges"), (many_options, "nodes.2.choice.options")):
+        response = put(teacher, student, too_large)
+        assert response.status_code == 422
+        assert field in [detail["field"] for detail in response.json()["details"]]
+
+
 def test_start_count(teacher: TestClient, student: int, flow: Flow) -> None:
     two = copy.deepcopy(flow)
     two["nodes"].append(node("start2", "start"))

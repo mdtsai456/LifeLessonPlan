@@ -27,7 +27,8 @@ def test_health(client: TestClient) -> None:
 
 
 def test_unknown_api_path_is_404_not_the_web_page(client: TestClient) -> None:
-    assert client.get("/api/nope").status_code == 404
+    response = client.get("/api/nope")
+    assert (response.status_code, response.json()["code"]) == (404, "not_found")
 
 
 def test_serves_built_file(client: TestClient) -> None:

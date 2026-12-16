@@ -148,7 +148,7 @@ class Category(BaseModel):
 
 class SortArenaSettings(Settings):
     categories: Annotated[
-        list[Category], Field(min_length=ARENA["min_goals"], max_length=ARENA["max_goals"])
+        list[Category], Field(min_length=ARENA["goals"], max_length=ARENA["goals"])
     ]
 
     @model_validator(mode="after")
@@ -159,9 +159,8 @@ class SortArenaSettings(Settings):
         ids = self.material_ids()
         if len(set(ids)) != len(ids):
             raise ValueError("同一份配置的模型不能重複")
-        most = len(self.categories) * ARENA["max_models_per_goal"]
-        if len(ids) > most:
-            raise ValueError(f"{len(self.categories)} 個球門最多 {most} 個模型")
+        if len(ids) > ARENA["max_models"]:
+            raise ValueError(f"{ARENA['goals']} 個球門最多 {ARENA['max_models']} 個模型")
         return self
 
     def material_ids(self) -> list[int]:
@@ -363,7 +362,9 @@ class UpdatedConfiguration(Content):
 
 
 class CopyTargets(BaseModel):
-    target_student_ids: Annotated[list[int], Field(min_length=1)]
+    target_student_ids: Annotated[
+        list[int], Field(min_length=1, max_length=CONFIG["students"]["max_per_teacher"])
+    ]
 
     @field_validator("target_student_ids")
     @classmethod

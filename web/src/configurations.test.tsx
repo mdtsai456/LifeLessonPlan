@@ -596,6 +596,7 @@ const arena = (extra: object = {}) => ({
       { name: '水果', material_ids: [1, 2] },
       { name: '文具', material_ids: [3] },
       { name: '家具', material_ids: [4] },
+      { name: '玩具', material_ids: [5] },
     ],
   },
   ...extra,
@@ -607,10 +608,10 @@ async function addModel(category: number, model: string) {
   fireEvent.click(await within(dialog).findByRole('button', { name: model }))
 }
 
-test('creates a SortArena configuration: name the goals and put models in them', async () => {
+test('creates a SortArena configuration: name the four goals and put models in them', async () => {
   const { routes, calls } = start('/students/1/configurations/new?game=sort_arena', {
     'GET /api/tags': TAGS,
-    'GET /api/materials?page=1&type=model': MODELS,
+    'GET /api/materials?page=1&type=model': SIX_MODELS,
     'GET /api/students': STUDENTS,
     'GET /api/students/1/configurations': listOf(),
   })
@@ -620,26 +621,28 @@ test('creates a SortArena configuration: name the goals and put models in them',
     [1, '水果'],
     [2, '文具'],
     [3, '家具'],
+    [4, '玩具'],
   ] as const)
     fireEvent.change(screen.getByLabelText(`第 ${number} 個分類的名稱`), {
       target: { value: name },
     })
 
-  expect(
-    (screen.getByRole('button', { name: '刪除第 1 個分類' }) as HTMLButtonElement).disabled,
-  ).toBe(true)
+  expect(screen.getByText('球門與分類（4 個球門，模型 0 / 12 個）')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '新增球門' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '刪除第 1 個分類' })).toBeNull()
   await addModel(1, '模型1')
   await addModel(2, '模型3')
+  await addModel(3, '模型4')
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(screen.getByRole('alert').textContent).toBe('每個分類至少要有一個模型')
 
-  fireEvent.click(screen.getByRole('button', { name: '在第 3 個分類加入模型' }))
+  fireEvent.click(screen.getByRole('button', { name: '在第 4 個分類加入模型' }))
   const dialog = await screen.findByRole('dialog')
   expect(
     ((await within(dialog).findByRole('button', { name: '模型1（已選用）' })) as HTMLButtonElement)
       .disabled,
   ).toBe(true)
-  fireEvent.click(within(dialog).getByRole('button', { name: '模型4' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: '模型5' }))
   await addModel(1, '模型2')
 
   fireEvent.click(screen.getByRole('button', { name: '從第 1 個分類移除素材 2' }))
@@ -658,16 +661,17 @@ test('creates a SortArena configuration: name the goals and put models in them',
   })
 })
 
-test('three to five goals, and no more models than three per goal', async () => {
+test('no more than twelve models in the four goals', async () => {
   start('/configurations/9', {
     'GET /api/configurations/9': {
       status: 200,
       body: arena({
         settings: {
           categories: [
-            { name: '水果', material_ids: [1, 2, 3, 4, 5, 6, 7] },
-            { name: '文具', material_ids: [8] },
-            { name: '家具', material_ids: [9] },
+            { name: '水果', material_ids: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+            { name: '文具', material_ids: [10] },
+            { name: '家具', material_ids: [11] },
+            { name: '玩具', material_ids: [12] },
           ],
         },
       }),
@@ -677,16 +681,10 @@ test('three to five goals, and no more models than three per goal', async () => 
   const addToFirst = () =>
     screen.getByRole('button', { name: '在第 1 個分類加入模型' }) as HTMLButtonElement
   expect(addToFirst().disabled).toBe(true)
+  expect(screen.getByText('球門與分類（4 個球門，模型 12 / 12 個）')).toBeTruthy()
 
-  const addGoal = screen.getByRole('button', { name: '新增球門' }) as HTMLButtonElement
-  fireEvent.click(addGoal)
+  fireEvent.click(screen.getByRole('button', { name: '從第 1 個分類移除素材 9' }))
   expect(addToFirst().disabled).toBe(false)
-  fireEvent.click(addGoal)
-  expect(screen.getAllByRole('listitem')).toHaveLength(5)
-  expect(addGoal.disabled).toBe(true)
-
-  fireEvent.click(screen.getByRole('button', { name: '刪除第 5 個分類' }))
-  expect(screen.getAllByRole('listitem')).toHaveLength(4)
 })
 
 test('edits a SortArena configuration and saves it', async () => {
@@ -711,6 +709,7 @@ test('edits a SortArena configuration and saves it', async () => {
         { name: '水果', material_ids: [1] },
         { name: '上學用品', material_ids: [3] },
         { name: '家具', material_ids: [4] },
+        { name: '玩具', material_ids: [5] },
       ],
     },
   })

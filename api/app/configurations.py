@@ -221,7 +221,6 @@ class MarketSlot(BaseModel):
 
     slot_id: str
     material_id: MaterialId
-    stock: Annotated[int, Field(ge=1, le=MARKET["max_stock_per_slot"])]
 
 
 class MarketPrice(BaseModel):
@@ -237,15 +236,11 @@ class MarketCondition(BaseModel):
     type: shopping.Subject
     operator: shopping.Operator
     value: Annotated[int, Field(ge=0, le=MARKET["max_condition_value"])]
-    material_id: MaterialId | None = None
     tag_id: Annotated[int, Field(ge=1)] | None = None
 
     @model_validator(mode="after")
     def names_what_its_type_needs(self) -> "MarketCondition":
-        needs_product = self.type == "product_quantity"
         needs_category = self.type.startswith("category")
-        if needs_product != (self.material_id is not None):
-            raise ValueError("只有商品數量條件要指定商品，而且一定要指定")
         if needs_category != (self.tag_id is not None):
             raise ValueError("只有分類條件要指定分類，而且一定要指定")
         return self
@@ -257,15 +252,8 @@ class MarketShoppingSettings(Settings):
     mode: Literal["order_list", "budget", "order_list_budget"]
     slots: Annotated[list[MarketSlot], Field(min_length=1, max_length=len(MARKET_SLOTS))]
     prices: list[MarketPrice]
-    order_list: list[MaterialId]
+    order_list: Annotated[list[MaterialId], Field(max_length=MARKET["max_order_list"])]
     conditions: Annotated[list[MarketCondition], Field(max_length=MARKET["max_conditions"])]
-
-    def stock(self) -> dict[int, int]:
-        """How many of each product the whole supermarket holds."""
-        totals: dict[int, int] = {}
-        for slot in self.slots:
-            totals[slot.material_id] = totals.get(slot.material_id, 0) + slot.stock
-        return totals
 
     @model_validator(mode="after")
     def rules_across_the_parts(self) -> "MarketShoppingSettings":
@@ -276,16 +264,12 @@ class MarketShoppingSettings(Settings):
         if len(set(slot_ids)) != len(slot_ids):
             raise ValueError("同一個插槽不能設定兩次")
 
-        stock = self.stock()
+        on_sale = self.material_ids()
         priced = [price.material_id for price in self.prices]
         if len(set(priced)) != len(priced):
             raise ValueError("同一個商品只能有一個價格")
-        mentioned = [
-            *priced,
-            *self.order_list,
-            *(c.material_id for c in self.conditions if c.material_id is not None),
-        ]
-        missing = [material_id for material_id in mentioned if material_id not in stock]
+        mentioned = [*priced, *self.order_list]
+        missing = [material_id for material_id in mentioned if material_id not in on_sale]
         if missing:
             raise ValueError(f"素材 {missing[0]} 沒有放在任何插槽")
 
@@ -295,15 +279,12 @@ class MarketShoppingSettings(Settings):
             raise ValueError("購物清單在有清單的模式至少一項，在「自由購買」必須是空的")
         if budgeted != bool(self.conditions):
             raise ValueError("條件在有預算的模式至少一個，在「照清單買」必須是空的")
-        if budgeted and set(priced) != set(stock):
+        if budgeted and set(priced) != set(on_sale):
             raise ValueError("有預算的模式中，每個商品都要設定價格")
-        for material_id in stock:
-            if self.order_list.count(material_id) > stock[material_id]:
-                raise ValueError(f"購物清單要買的素材 {material_id} 比庫存還多")
         return self
 
     def material_ids(self) -> list[int]:
-        return list(self.stock())
+        return list(dict.fromkeys(slot.material_id for slot in self.slots))
 
     def material_type(self) -> str:
         return "model"
@@ -332,11 +313,10 @@ class MarketShoppingSettings(Settings):
             shopping.Product(
                 material_id=material_id,
                 tag_id=tag_of[material_id],
-                stock=stock,
                 price=prices.get(material_id, 0),
                 at_least=self.order_list.count(material_id),
             )
-            for material_id, stock in self.stock().items()
+            for material_id in self.material_ids()
         ]
         conditions = [shopping.Condition(**c.model_dump()) for c in self.conditions]
         try:
@@ -355,12 +335,14 @@ class MarketShoppingSettings(Settings):
 
 # One entry per game: its schema version and its settings.
 # Memory match version 1 had three correct pictures and three distractors, of any tag.
+# Market shopping version 1 had a stock for each slot and conditions on how many are bought;
+# migration 0009 rewrote every stored one as version 2.
 GAMES: dict[str, tuple[int, type[Settings]]] = {
     "memory_match": (2, MemoryMatchSettings),
     "decision_parkour": (1, DecisionParkourSettings),
     "sort_arena": (1, SortArenaSettings),
     "pair_vacuum": (1, PairVacuumSettings),
-    "market_shopping": (1, MarketShoppingSettings),
+    "market_shopping": (2, MarketShoppingSettings),
 }
 
 

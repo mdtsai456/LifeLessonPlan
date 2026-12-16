@@ -699,7 +699,7 @@ function GameFlowEditor() {
                   onClick={() => setDraft({ ...draft, kind: 'choice' })}
                 >
                   <HandPointing weight="fill" aria-hidden />
-                  讓學生選擇
+                  創造分支
                 </button>
               </div>
             </>

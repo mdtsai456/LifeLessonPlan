@@ -106,7 +106,7 @@
 | 欄位 | 說明 |
 |---|---|
 | `game_type` | 決定 `settings` 的形狀，見下表。 |
-| `schema_version` | `settings` 的格式版本。MemoryMatch 現在儲存的是 2，較早存下的是 1；其他遊戲都是 1。 |
+| `schema_version` | `settings` 的格式版本。MemoryMatch 現在儲存的是 2，較早存下的是 1；MarketShopping 都是 2；其他遊戲都是 1。 |
 | `revision` | 這份配置的修訂版號，老師每次儲存就加一。 |
 | `opening_dialogue`、`ending_dialogue` | 開場與結尾對話，各是一串依序播放的句子，最多 20 句。每一句是 `{ "speaker", "text" }`：`speaker` 是說這一句的人，`teacher`（老師）或 `student`（學生），前後兩句可以是同一位；`text` 是句子。現在儲存的配置至少一句；較早存下的配置可能是空陣列，遇到空陣列就跳過。 |
 | `settings` | 這款遊戲的設定，裡面以 `material_id` 引用素材。 |
@@ -126,6 +126,8 @@ MemoryMatch 有兩個版本，請依 `schema_version` 處理：
 
 - 版本 2：`pair_material_ids` 是四張正確圖片，同一個種類；`distractor_material_ids` 是四張干擾圖片，種類都和正確圖片不同。Schema 與範例描述的是這個版本。
 - 版本 1：兩個欄位各是三張圖片，沒有種類規則。老師重新儲存後就會變成版本 2。
+
+MarketShopping 只有版本 2：插槽沒有 `stock`，商品拿不完；條件只有 `category_subtotal` 與 `total_amount` 兩種金額，沒有 `material_id`。版本 1 的配置在伺服器更新時都已改寫成版本 2，不會再出現。較早存下的購物清單可能超過 20 項。
 
 每個欄位的意思寫在各 Schema 的 `description`。
 
@@ -233,5 +235,5 @@ public class LessonApi
 以下數值是暫定的，等 Unity 端回覆後更新，清單見 `asset-spec.md` 的「請 Unity 端回覆」：
 
 - MemoryMatch 的記憶時間範圍、DecisionParkour 的速度單位與範圍：目前只保證是正數。
-- MarketShopping 的 Slot ID 與每個插槽的容量：目前是 `陳列區代號-流水號`（例如 `shelf-1`），共 39 個插槽，每個最多 10 件。
+- MarketShopping 的 Slot ID：目前是 `陳列區代號-流水號`（例如 `shelf-1`），共 39 個插槽。
 - 下載網址的效期（1 小時）與速率限制。

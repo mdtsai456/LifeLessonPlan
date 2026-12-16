@@ -1,7 +1,7 @@
 {
   "configuration_id": 18,
   "game_type": "market_shopping",
-  "schema_version": 1,
+  "schema_version": 2,
   "revision": 1,
   "opening_dialogue": [
     { "speaker": "teacher", "text": "先買清單上的東西，再看看還能買什麼。" }
@@ -14,23 +14,19 @@
     "slots": [
       {
         "slot_id": "shelf-1",
-        "material_id": 501,
-        "stock": 5
+        "material_id": 501
       },
       {
         "slot_id": "fruit_stand-1",
-        "material_id": 502,
-        "stock": 4
+        "material_id": 502
       },
       {
         "slot_id": "fruit_stand-2",
-        "material_id": 502,
-        "stock": 2
+        "material_id": 502
       },
       {
         "slot_id": "milk_fridge-1",
-        "material_id": 503,
-        "stock": 3
+        "material_id": 503
       }
     ],
     "prices": [
@@ -54,17 +50,15 @@
     ],
     "conditions": [
       {
-        "type": "category_quantity",
+        "type": "category_subtotal",
         "operator": "gte",
-        "value": 3,
-        "material_id": null,
+        "value": 60,
         "tag_id": 2
       },
       {
         "type": "total_amount",
         "operator": "lte",
         "value": 200,
-        "material_id": null,
         "tag_id": null
       }
     ]

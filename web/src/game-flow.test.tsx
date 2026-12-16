@@ -127,7 +127,7 @@ test('a student without a flow builds one by picking a configuration', async () 
 test('letting the student choose makes an option, a game and an end for each tick', async () => {
   const { routes, calls } = start()
   await screen.findByRole('heading', { name: '小明的遊戲流程' })
-  fireEvent.click(screen.getByRole('button', { name: /讓學生選擇/ }))
+  fireEvent.click(screen.getByRole('button', { name: /創造分支/ }))
   tick(/翻牌甲/)
   expect(screen.getByRole('button', { name: /加入流程/ })).toBeDisabled()
   tick(/買早餐/)
@@ -578,7 +578,7 @@ test('shows an error when the page cannot be loaded', async () => {
 test('a choice with every game unticked cannot be applied, and the page stays up', async () => {
   start()
   await screen.findByRole('heading', { name: '小明的遊戲流程' })
-  fireEvent.click(screen.getByRole('button', { name: /讓學生選擇/ }))
+  fireEvent.click(screen.getByRole('button', { name: /創造分支/ }))
   tick(/翻牌甲/)
   tick(/買早餐/)
   click('加入流程')

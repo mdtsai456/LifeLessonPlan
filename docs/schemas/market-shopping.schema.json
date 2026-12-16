@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "market-shopping.schema.json",
   "title": "MarketShopping settings",
-  "description": "schema_version 1。伺服器另外檢查：插槽存在且不重複、有分類限制的陳列區只放該分類的商品、價格與清單與條件提到的商品都已上架、清單不超過庫存、依模式該有或不該有清單與條件與價格、至少有一組買法能過關，以及素材皆為 model 類型、共用或屬於該老師。",
+  "description": "schema_version 2。伺服器另外檢查：插槽存在且不重複、有分類限制的陳列區只放該分類的商品、價格與清單提到的商品都已上架、依模式該有或不該有清單與條件與價格、至少有一組買法能過關，以及素材皆為 model 類型、共用或屬於該老師。版本 1 的每個插槽另有 stock，條件另有三種數量對象與 material_id；已存的配置都已改寫成版本 2。",
   "type": "object",
   "required": [
     "mode",
@@ -22,7 +22,7 @@
       ]
     },
     "slots": {
-      "description": "有放商品的插槽；沒列出的插槽是空的。",
+      "description": "有放商品的插槽；沒列出的插槽是空的。商品沒有庫存，拿不完。",
       "type": "array",
       "minItems": 1,
       "maxItems": 39,
@@ -38,7 +38,7 @@
       }
     },
     "order_list": {
-      "description": "依序要買的商品，可重複。budget 模式為空陣列。",
+      "description": "依序要買的商品，可重複。budget 模式為空陣列。現在儲存的最多 20 項；較早存下的可能更長。",
       "type": "array",
       "items": {
         "type": "integer",
@@ -59,8 +59,7 @@
       "type": "object",
       "required": [
         "slot_id",
-        "material_id",
-        "stock"
+        "material_id"
       ],
       "additionalProperties": false,
       "properties": {
@@ -71,12 +70,6 @@
         "material_id": {
           "type": "integer",
           "minimum": 1
-        },
-        "stock": {
-          "description": "初始庫存。",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 10
         }
       }
     },
@@ -109,11 +102,9 @@
       "additionalProperties": false,
       "properties": {
         "type": {
+          "description": "category_subtotal：某個分類的總額。total_amount：購物車總額。",
           "enum": [
-            "product_quantity",
-            "category_quantity",
             "category_subtotal",
-            "total_quantity",
             "total_amount"
           ]
         },
@@ -130,20 +121,8 @@
           "minimum": 0,
           "maximum": 100000
         },
-        "material_id": {
-          "description": "只有 product_quantity 有。",
-          "oneOf": [
-            {
-              "type": "integer",
-              "minimum": 1
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "tag_id": {
-          "description": "只有 category_quantity 與 category_subtotal 有；分類就是素材的 Tag，見 materials 的 tag_id。",
+          "description": "只有 category_subtotal 有；分類就是素材的 Tag，見 materials 的 tag_id。",
           "oneOf": [
             {
               "type": "integer",

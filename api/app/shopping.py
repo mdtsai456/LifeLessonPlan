@@ -1,8 +1,8 @@
 """Whether a MarketShopping task can be finished: is there any cart that meets every condition?
 
-A cart is how many of each product is bought. The search keeps, for every reachable number of
-items, the set of reachable totals as the bits of one integer, so it stays exact without trying
-carts one by one.
+A cart is how many of each product is bought; the shelves never run out. The search keeps the set
+of reachable totals as the bits of one integer, once for the empty cart and once for carts that
+hold something, so it stays exact without trying carts one by one.
 """
 
 from collections.abc import Sequence
@@ -10,11 +10,9 @@ from dataclasses import dataclass
 from typing import Literal
 
 Operator = Literal["eq", "gte", "lte"]
-Subject = Literal[
-    "product_quantity", "category_quantity", "category_subtotal", "total_quantity", "total_amount"
-]
+Subject = Literal["category_subtotal", "total_amount"]
 
-# Reachable carts: number of items -> the amounts reachable with that many, one bit per dollar.
+# Reachable carts: whether it holds anything (0 or 1) -> the amounts reachable, one bit per dollar.
 Carts = dict[int, int]
 
 
@@ -22,9 +20,8 @@ Carts = dict[int, int]
 class Product:
     material_id: int
     tag_id: int
-    stock: int
     price: int
-    at_least: int = 0  # already required by the order list
+    at_least: int = 0  # how many the order list already requires
 
 
 @dataclass(frozen=True)
@@ -32,7 +29,6 @@ class Condition:
     type: Subject
     operator: Operator
     value: int
-    material_id: int | None = None
     tag_id: int | None = None
 
 
@@ -56,11 +52,9 @@ def allowed_bits(conditions: Sequence[Condition], cap: int) -> int:
 def can_be_completed(
     products: Sequence[Product], conditions: Sequence[Condition], max_work: int
 ) -> bool:
-    quantities = [c.value for c in conditions if c.type.endswith("quantity")]
-    amounts = [c.value for c in conditions if c.type in ("category_subtotal", "total_amount")]
-    # Anything above every threshold compares the same, so counts and amounts stop growing here.
-    most_items = max([1, *quantities]) + 1
-    cap = max([0, *amounts]) + 1 if amounts else 0
+    amounts = [c.value for c in conditions]
+    # Anything above every threshold compares the same, so amounts stop growing here.
+    cap = max(amounts) + 1 if amounts else 0
     full = (1 << (cap + 1)) - 1
     work = 0
 
@@ -69,16 +63,21 @@ def can_be_completed(
         return (moved & full) | (1 << cap if moved >> (cap + 1) else 0)
 
     def add(carts: Carts, items: int, bits: int) -> None:
-        items = min(items, most_items)
+        items = min(items, 1)
         carts[items] = carts.get(items, 0) | bits
 
     def with_product(carts: Carts, product: Product) -> Carts:
-        own = [c for c in conditions if c.material_id == product.material_id]
         result: Carts = {}
-        for count in range(product.at_least, product.stock + 1):
-            if all(holds(c.operator, count, c.value) for c in own):
-                for items, bits in carts.items():
-                    add(result, items + count, shifted(bits, count * product.price))
+        for items, bits in carts.items():
+            required = shifted(bits, product.at_least * product.price)
+            add(result, items + product.at_least, required)
+            # Any number more: each round doubles how many extra ones are covered.
+            more = shifted(required, product.price)
+            step = product.price
+            while 0 < step <= cap:
+                more |= shifted(more, step)
+                step *= 2
+            add(result, 1, more)
         return result
 
     def combined(carts: Carts, others: Carts) -> Carts:
@@ -109,20 +108,9 @@ def can_be_completed(
             if product.tag_id == tag_id:
                 category = with_product(category, product)
         own = [c for c in conditions if c.tag_id == tag_id]
-        counts = [c for c in own if c.type == "category_quantity"]
-        subtotals = allowed_bits([c for c in own if c.type == "category_subtotal"], cap)
-        category = {
-            items: bits & subtotals
-            for items, bits in category.items()
-            if all(holds(c.operator, items, c.value) for c in counts)
-        }
+        subtotals = allowed_bits(own, cap)
+        category = {items: bits & subtotals for items, bits in category.items()}
         carts = combined(carts, category)
 
-    total_counts = [c for c in conditions if c.type == "total_quantity"]
     totals = allowed_bits([c for c in conditions if c.type == "total_amount"], cap)
-    return any(
-        items >= 1
-        and bits & totals
-        and all(holds(c.operator, items, c.value) for c in total_counts)
-        for items, bits in carts.items()
-    )
+    return bool(carts.get(1, 0) & totals)

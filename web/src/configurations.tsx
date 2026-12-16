@@ -210,7 +210,6 @@ function DialogueEditor(props: {
                 lines.map((old) => (old === line ? { ...line, text: event.target.value } : old)),
               )
             }
-            required
           />
           <span className="row">
             <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)}>
@@ -599,6 +598,10 @@ export function ConfigurationEditor() {
   function dialogueProblem() {
     if (opening.length === 0) return '開場對話至少要有一句'
     if (ending.length === 0) return '結束對話至少要有一句'
+    // Not left to the browser: it cannot point at a line inside a section that is closed.
+    const blank = (lines: Line[]) => lines.some((line) => line.text.trim() === '')
+    if (blank(opening)) return '開場對話有空白的句子，請填寫或刪除'
+    if (blank(ending)) return '結束對話有空白的句子，請填寫或刪除'
     return null
   }
 

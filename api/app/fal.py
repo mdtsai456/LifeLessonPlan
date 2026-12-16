@@ -96,10 +96,10 @@ class Fal:
     def submit(self, key: str, model: str, arguments: dict[str, Any]) -> Submitted:
         body = self.call(key, "POST", f"{QUEUE}/{model}", json=arguments)
         # The provider says to use the URLs it returns and not to build them.
-        return Submitted(body["status_url"], body["response_url"])
+        return Submitted(given(body, "status_url"), given(body, "response_url"))
 
     def finished(self, key: str, status_url: str) -> bool:
-        return bool(self.call(key, "GET", status_url)["status"] == "COMPLETED")
+        return given(self.call(key, "GET", status_url), "status") == "COMPLETED"
 
     def result(self, key: str, response_url: str) -> dict[str, Any]:
         return self.call(key, "GET", response_url)
@@ -116,6 +116,13 @@ class Fal:
                 return data
         except httpx.HTTPError as error:
             raise GenerationFailed(f"cannot download the result: {type(error).__name__}") from None
+
+
+def given(body: dict[str, Any], field: str) -> str:
+    """A field every answer of the queue has; one without it is no answer to go on with."""
+    if field not in body:
+        raise GenerationFailed(f"no {field} in the provider's answer: {sorted(body)}")
+    return str(body[field])
 
 
 def model_url(result: dict[str, Any]) -> str:

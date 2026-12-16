@@ -1016,8 +1016,8 @@ const market = (settings: object = {}) => ({
   settings: {
     mode: 'order_list',
     slots: [
-      { slot_id: 'shelf-1', material_id: 1, stock: 2 },
-      { slot_id: 'fruit_stand-1', material_id: 2, stock: 3 },
+      { slot_id: 'shelf-1', material_id: 1 },
+      { slot_id: 'fruit_stand-1', material_id: 2 },
     ],
     prices: [],
     order_list: [2, 1],
@@ -1056,16 +1056,16 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   fireEvent.click(await within(dialog).findByRole('button', { name: '模型2' }))
   await waitFor(() => expect(calls.at(-1)!.path).toBe('/api/materials?page=1&type=model&tag_id=2'))
   await put('普通貨架第 2 格', '模型1')
-  fireEvent.change(screen.getByLabelText('水果陳列台第 1 格的庫存'), { target: { value: '3' } })
+  expect(screen.queryByText('庫存')).toBeNull()
 
   save()
   expect(alertText()).toBe('購物清單至少要有一項')
   fireEvent.click(screen.getByRole('button', { name: '把素材 2 加入購物清單' }))
   const add = screen.getByRole('button', { name: '把素材 1 加入購物清單' }) as HTMLButtonElement
-  fireEvent.click(add)
-  fireEvent.click(add)
+  for (let item = 2; item <= 20; item++) fireEvent.click(add)
   expect(add.disabled).toBe(true)
-  fireEvent.click(screen.getByRole('button', { name: '從購物清單移除第 3 項（素材 1）' }))
+  for (let item = 20; item >= 3; item--)
+    fireEvent.click(screen.getByRole('button', { name: `從購物清單移除第 ${item} 項（素材 1）` }))
 
   fireEvent.click(screen.getByLabelText('清單加條件：先買完清單，再滿足條件'))
   fireEvent.change(screen.getByLabelText('素材 1 的價格'), { target: { value: '35' } })
@@ -1077,20 +1077,16 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   fireEvent.change(screen.getByLabelText('第 1 個條件的數值'), { target: { value: '200' } })
   fireEvent.click(screen.getByRole('button', { name: '新增條件' }))
   fireEvent.change(screen.getByLabelText('第 2 個條件的對象'), {
-    target: { value: 'category_quantity' },
+    target: { value: 'category_subtotal' },
   })
   fireEvent.change(screen.getByLabelText('第 2 個條件的分類'), { target: { value: '2' } })
   fireEvent.change(screen.getByLabelText('第 2 個條件的比較'), { target: { value: 'gte' } })
-  fireEvent.change(screen.getByLabelText('第 2 個條件的數值'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('button', { name: '新增條件' }))
-  fireEvent.change(screen.getByLabelText('第 3 個條件的對象'), {
-    target: { value: 'product_quantity' },
-  })
-  fireEvent.change(screen.getByLabelText('第 3 個條件的比較'), { target: { value: 'eq' } })
-  fireEvent.change(screen.getByLabelText('第 3 個條件的數值'), { target: { value: '1' } })
-  save()
-  expect(alertText()).toBe('商品數量條件要選一個商品')
-  fireEvent.click(screen.getByRole('button', { name: '第 3 個條件算素材 1' }))
+  fireEvent.change(screen.getByLabelText('第 2 個條件的數值'), { target: { value: '40' } })
+  expect(
+    within(screen.getByLabelText('第 1 個條件的對象'))
+      .getAllByRole('option')
+      .map((o) => o.textContent),
+  ).toEqual(['某個分類的總額', '購物車總額'])
 
   addDialogue()
   routes['POST /api/students/1/configurations'] = { status: 201, body: market() }
@@ -1104,9 +1100,9 @@ test('creates a MarketShopping configuration with a list and conditions', async 
     settings: {
       mode: 'order_list_budget',
       slots: [
-        { slot_id: 'shelf-1', material_id: 1, stock: 1 },
-        { slot_id: 'shelf-2', material_id: 1, stock: 1 },
-        { slot_id: 'fruit_stand-1', material_id: 2, stock: 3 },
+        { slot_id: 'shelf-1', material_id: 1 },
+        { slot_id: 'shelf-2', material_id: 1 },
+        { slot_id: 'fruit_stand-1', material_id: 2 },
       ],
       prices: [
         { material_id: 1, price: 35 },
@@ -1114,9 +1110,8 @@ test('creates a MarketShopping configuration with a list and conditions', async 
       ],
       order_list: [2, 1],
       conditions: [
-        { type: 'total_amount', operator: 'lte', value: 200, material_id: null, tag_id: null },
-        { type: 'category_quantity', operator: 'gte', value: 2, material_id: null, tag_id: 2 },
-        { type: 'product_quantity', operator: 'eq', value: 1, material_id: 1, tag_id: null },
+        { type: 'total_amount', operator: 'lte', value: 200, tag_id: null },
+        { type: 'category_subtotal', operator: 'gte', value: 40, tag_id: 2 },
       ],
     },
   })
@@ -1160,7 +1155,7 @@ test('edits a MarketShopping configuration: a product taken off display leaves t
     revision: 1,
     settings: {
       mode: 'order_list',
-      slots: [{ slot_id: 'fruit_stand-1', material_id: 2, stock: 3 }],
+      slots: [{ slot_id: 'fruit_stand-1', material_id: 2 }],
       prices: [],
       order_list: [2],
       conditions: [],

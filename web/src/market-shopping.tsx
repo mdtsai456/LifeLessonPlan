@@ -8,7 +8,7 @@ export const AREAS: { id: string; name: string; slots: number; tag?: string }[] 
   { id: 'meat_fridge', name: '肉類冷藏櫃', slots: 4, tag: '肉類' },
   { id: 'milk_fridge', name: '牛奶冷藏櫃', slots: 2, tag: '牛奶類' },
 ]
-export const MAX_STOCK = 10
+export const MAX_ORDER = 20
 export const MAX_PRICE = 10000
 export const MAX_CONDITIONS = 10
 export const MAX_VALUE = 100000
@@ -19,10 +19,7 @@ const MODES = {
   order_list_budget: '清單加條件：先買完清單，再滿足條件',
 }
 const TYPES = {
-  product_quantity: '某個商品的數量',
-  category_quantity: '某個分類的數量',
   category_subtotal: '某個分類的總額',
-  total_quantity: '購物車商品總數',
   total_amount: '購物車總額',
 }
 const OPERATORS = { eq: '=', gte: '≥', lte: '≤' }
@@ -33,26 +30,24 @@ type Condition = {
   type: keyof typeof TYPES
   operator: keyof typeof OPERATORS
   value: string
-  material: number | null
   tag: string
 }
 export type MarketDraft = {
   mode: Mode
-  slots: Record<string, { material: number; stock: string }>
+  slots: Record<string, number>
   prices: Record<number, string>
   order: number[]
   conditions: Condition[]
 }
 export type MarketSettings = {
   mode: Mode
-  slots: { slot_id: string; material_id: number; stock: number }[]
+  slots: { slot_id: string; material_id: number }[]
   prices: { material_id: number; price: number }[]
   order_list: number[]
   conditions: {
     type: keyof typeof TYPES
     operator: keyof typeof OPERATORS
     value: number
-    material_id: number | null
     tag_id: number | null
   }[]
 }
@@ -64,7 +59,6 @@ const newCondition = (): Condition => ({
   type: 'total_amount',
   operator: 'lte',
   value: '',
-  material: null,
   tag: '',
 })
 
@@ -78,12 +72,7 @@ export const newMarket = (): MarketDraft => ({
 
 export const marketFrom = (settings: MarketSettings): MarketDraft => ({
   mode: settings.mode,
-  slots: Object.fromEntries(
-    settings.slots.map((slot) => [
-      slot.slot_id,
-      { material: slot.material_id, stock: String(slot.stock) },
-    ]),
-  ),
+  slots: Object.fromEntries(settings.slots.map((slot) => [slot.slot_id, slot.material_id])),
   prices: Object.fromEntries(
     settings.prices.map((price) => [price.material_id, String(price.price)]),
   ),
@@ -93,7 +82,6 @@ export const marketFrom = (settings: MarketSettings): MarketDraft => ({
     type: condition.type,
     operator: condition.operator,
     value: String(condition.value),
-    material: condition.material_id,
     tag: condition.tag_id === null ? '' : String(condition.tag_id),
   })),
 })
@@ -103,7 +91,7 @@ const slotIds = AREAS.flatMap((area) =>
 )
 
 const products = (market: MarketDraft) => [
-  ...new Set(slotIds.flatMap((id) => (market.slots[id] ? [market.slots[id].material] : []))),
+  ...new Set(slotIds.flatMap((id) => (market.slots[id] ? [market.slots[id]] : []))),
 ]
 
 const ordered = (market: MarketDraft) => market.mode !== 'budget'
@@ -113,11 +101,7 @@ export const marketSettings = (market: MarketDraft): MarketSettings => ({
   mode: market.mode,
   slots: slotIds
     .filter((id) => market.slots[id])
-    .map((id) => ({
-      slot_id: id,
-      material_id: market.slots[id].material,
-      stock: Number(market.slots[id].stock),
-    })),
+    .map((id) => ({ slot_id: id, material_id: market.slots[id] })),
   prices: budgeted(market)
     ? products(market).map((id) => ({ material_id: id, price: Number(market.prices[id]) }))
     : [],
@@ -127,7 +111,6 @@ export const marketSettings = (market: MarketDraft): MarketSettings => ({
         type: condition.type,
         operator: condition.operator,
         value: Number(condition.value),
-        material_id: condition.type === 'product_quantity' ? condition.material : null,
         tag_id: condition.type.startsWith('category') ? Number(condition.tag) : null,
       }))
     : [],
@@ -136,30 +119,21 @@ export const marketSettings = (market: MarketDraft): MarketSettings => ({
 export function marketProblem(market: MarketDraft) {
   if (products(market).length === 0) return '超市裡至少要放一個商品'
   if (ordered(market) && market.order.length === 0) return '購物清單至少要有一項'
-  if (budgeted(market)) {
-    if (market.conditions.length === 0) return '至少要有一個條件'
-    if (market.conditions.some((c) => c.type === 'product_quantity' && c.material === null))
-      return '商品數量條件要選一個商品'
-  }
+  if (ordered(market) && market.order.length > MAX_ORDER) return `購物清單最多 ${MAX_ORDER} 項`
+  if (budgeted(market) && market.conditions.length === 0) return '至少要有一個條件'
   return null
 }
 
 export const placed = (market: MarketDraft, slotId: string, material: number): MarketDraft => ({
   ...market,
-  slots: { ...market.slots, [slotId]: { material, stock: market.slots[slotId]?.stock ?? '1' } },
+  slots: { ...market.slots, [slotId]: material },
 })
 
 function unshelved(market: MarketDraft, slotId: string): MarketDraft {
   const { [slotId]: gone, ...slots } = market.slots
   const next = { ...market, slots }
-  if (products(next).includes(gone.material)) return next
-  return {
-    ...next,
-    order: market.order.filter((id) => id !== gone.material),
-    conditions: market.conditions.map((condition) =>
-      condition.material === gone.material ? { ...condition, material: null } : condition,
-    ),
-  }
+  if (products(next).includes(gone)) return next
+  return { ...next, order: market.order.filter((id) => id !== gone) }
 }
 
 const Thumbnail = ({ id }: { id: number }) => <img src={`/api/materials/${id}/thumbnail`} alt="" />
@@ -179,10 +153,6 @@ export function MarketFields(props: {
   }, [])
 
   const onSale = products(market)
-  const total = (id: number) =>
-    Object.values(market.slots)
-      .filter((slot) => slot.material === id)
-      .reduce((sum, slot) => sum + Number(slot.stock), 0)
   const change = (index: number, changed: Partial<Condition>) =>
     onChange({
       ...market,
@@ -213,40 +183,18 @@ export function MarketFields(props: {
             {Array.from({ length: area.slots }, (_, index) => {
               const slotId = `${area.id}-${index + 1}`
               const label = `${area.name}第 ${index + 1} 格`
-              const slot = market.slots[slotId]
-              return slot ? (
-                <div key={slotId} className="shelf">
-                  <button
-                    type="button"
-                    className="slot"
-                    aria-label={`清空${label}（素材 ${slot.material}）`}
-                    title="按一下清空"
-                    onClick={() => onChange(unshelved(market, slotId))}
-                  >
-                    <Thumbnail id={slot.material} />
-                  </button>
-                  <label>
-                    庫存
-                    <input
-                      aria-label={`${label}的庫存`}
-                      type="number"
-                      min="1"
-                      max={MAX_STOCK}
-                      step="1"
-                      value={slot.stock}
-                      onChange={(event) =>
-                        onChange({
-                          ...market,
-                          slots: {
-                            ...market.slots,
-                            [slotId]: { ...slot, stock: event.target.value },
-                          },
-                        })
-                      }
-                      required
-                    />
-                  </label>
-                </div>
+              const material = market.slots[slotId]
+              return material ? (
+                <button
+                  key={slotId}
+                  type="button"
+                  className="slot"
+                  aria-label={`清空${label}（素材 ${material}）`}
+                  title="按一下清空"
+                  onClick={() => onChange(unshelved(market, slotId))}
+                >
+                  <Thumbnail id={material} />
+                </button>
               ) : (
                 <button
                   key={slotId}
@@ -319,7 +267,7 @@ export function MarketFields(props: {
             <small>
               {onSale.length === 0
                 ? '先在上面的陳列區放商品。'
-                : '按商品加到清單最後面，同一個商品不能超過它的總庫存：'}
+                : `按商品加到清單最後面，最多 ${MAX_ORDER} 項：`}
             </small>
           </p>
           <div className="row wrap">
@@ -329,7 +277,7 @@ export function MarketFields(props: {
                 type="button"
                 className="slot small"
                 aria-label={`把素材 ${id} 加入購物清單`}
-                disabled={market.order.filter((listed) => listed === id).length >= total(id)}
+                disabled={market.order.length >= MAX_ORDER}
                 onClick={() => onChange({ ...market, order: [...market.order, id] })}
               >
                 <Thumbnail id={id} />
@@ -410,22 +358,6 @@ export function MarketFields(props: {
                 >
                   刪除條件
                 </button>
-                {condition.type === 'product_quantity' && (
-                  <div className="row wrap models">
-                    {onSale.map((id) => (
-                      <button
-                        key={id}
-                        type="button"
-                        className="slot small"
-                        aria-label={`第 ${index + 1} 個條件算素材 ${id}`}
-                        aria-pressed={condition.material === id}
-                        onClick={() => change(index, { material: id })}
-                      >
-                        <Thumbnail id={id} />
-                      </button>
-                    ))}
-                  </div>
-                )}
               </li>
             ))}
           </ol>

@@ -6,7 +6,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from tests.test_configurations import create, images
-from tests.test_market_shopping import budget, goods, slot  # noqa: F401 - fixtures
+from tests.test_market_shopping import budget, condition, goods, slot  # noqa: F401 - fixtures
 from tests.test_market_shopping import create as create_market
 from tests.test_students import add as add_student
 
@@ -56,7 +56,7 @@ def test_a_rule_across_fields_is_told_in_its_own_words(
     assert message(create_market(teacher, student, twice)) == (
         "遊戲設定不合規則：同一個插槽不能設定兩次"
     )
-    overstocked = budget(goods, slots=[slot("shelf-1", apple, 11)])
-    assert message(create_market(teacher, student, overstocked)) == (
-        "遊戲設定不合規則：settings.slots.0.stock 不能大於 10"
+    expensive = budget(goods, conditions=[condition("total_amount", "lte", 100001)])
+    assert message(create_market(teacher, student, expensive)) == (
+        "遊戲設定不合規則：settings.conditions.0.value 不能大於 100000"
     )

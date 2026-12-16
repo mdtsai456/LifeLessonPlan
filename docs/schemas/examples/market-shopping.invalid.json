@@ -4,7 +4,7 @@
     {
       "slot_id": "shelf-1",
       "material_id": 501,
-      "stock": 0
+      "stock": 5
     }
   ],
   "prices": [
@@ -28,17 +28,15 @@
   ],
   "conditions": [
     {
-      "type": "category_quantity",
+      "type": "category_subtotal",
       "operator": "gte",
-      "value": 3,
-      "material_id": null,
+      "value": 60,
       "tag_id": 2
     },
     {
       "type": "total_amount",
       "operator": "lte",
       "value": 200,
-      "material_id": null,
       "tag_id": null
     }
   ]

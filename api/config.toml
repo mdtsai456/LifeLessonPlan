@@ -70,6 +70,7 @@ poll_seconds = 5              # 多久向生成服務查一次進度
 unsent_minutes = 2            # 請求送出後這麼久還沒有回條，就算失敗；不會重送
 timeout_minutes = 20          # 超過這麼久沒有結果就算失敗；不會重送
 pending_hours = 24            # 未確認的生成結果保留多久
+max_unfinished_per_teacher = 5  # 每位老師同時最多幾個進行中或尚未確認的生成；失敗的不算
 source_url_seconds = 3600     # 來源圖片的下載連結給生成服務用多久
 
 [unity]

@@ -19,7 +19,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from app import db
@@ -211,6 +211,18 @@ def start_generation(
                 raise ApiError(422, "validation_error", "來源必須是圖片素材")
         if session.get(db.Tag, body.tag_id) is None:
             raise ApiError(404, "not_found", "找不到這個種類")
+        unfinished = session.scalar(
+            select(func.count())
+            .select_from(db.Generation)
+            .where(db.Generation.teacher_id == teacher.id, db.Generation.status != "failed")
+        )
+        most = SETTINGS["max_unfinished_per_teacher"]
+        if unfinished >= most:
+            raise ApiError(
+                409,
+                "generation_limit_reached",
+                f"同時最多 {most} 個生成中或尚未確認的結果，請先確認或取消幾個再試",
+            )
         now = db.now()
         generation = db.Generation(
             teacher_id=teacher.id,

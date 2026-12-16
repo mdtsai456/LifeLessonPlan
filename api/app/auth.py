@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app import db
 from app.config import CONFIG
 from app.errors import ApiError
+from app.unity import RateLimiter, client_ip
 
 COOKIE = "session"
 AUTH = CONFIG["auth"]
@@ -83,6 +84,9 @@ def record_failure(teacher: db.Teacher) -> None:
 
 @router.post("/login")
 def login(credentials: Credentials, request: Request, response: Response) -> TeacherOut:
+    # Counted before anything else: every attempt costs a slow hash, whoever it names.
+    limiter: RateLimiter = request.app.state.login_limiter
+    limiter.count(client_ip(request), AUTH["login_rate_per_ip_per_minute"])
     engine = request.app.state.engine
     # The password is checked before the write transaction begins. Hashing is slow on purpose,
     # and inside the transaction every other teacher's save would wait behind it.

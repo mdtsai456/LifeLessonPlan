@@ -49,11 +49,15 @@ class RateLimiter:
             raise RateLimited(math.ceil((minute + 1) * 60 - seconds) or 1)
 
 
-def student_id(request: Request, student_code: str) -> int:
-    """Rate-limit, then check the credentials, then find the student, in that order."""
+def client_ip(request: Request) -> str:
     # Railway's edge gives the caller's address in X-Real-IP. On Railway the client host comes
     # from X-Forwarded-For, which may start with whatever the caller sent, so it is a fallback.
-    ip = request.headers.get("X-Real-IP") or (request.client.host if request.client else "")
+    return request.headers.get("X-Real-IP") or (request.client.host if request.client else "")
+
+
+def student_id(request: Request, student_code: str) -> int:
+    """Rate-limit, then check the credentials, then find the student, in that order."""
+    ip = client_ip(request)
     limiter: RateLimiter = request.app.state.unity_limiter
     limiter.count(ip, UNITY["rate_per_ip_per_minute"])
     limiter.count(f"{ip} {student_code}", UNITY["rate_per_student_per_minute"])

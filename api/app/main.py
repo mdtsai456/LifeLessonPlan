@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -23,6 +24,8 @@ from app import (
 from app.errors import ApiError, error_response, handle_api_error, handle_validation_error
 from app.fal import Fal, Generator
 from app.storage import Storage, make_backup_storage, make_storage
+
+log = logging.getLogger("uvicorn.error")
 
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 
@@ -60,6 +63,13 @@ def create_app(
         return response
 
     app.add_exception_handler(RequestValidationError, handle_validation_error)
+
+    @app.exception_handler(OverflowError)
+    async def number_too_large(request: Request, error: OverflowError) -> JSONResponse:
+        # SQLite holds 64-bit integers and the driver refuses a longer one, wherever the
+        # request carried it: an ID in the address, or a number in the query or the body.
+        log.warning("Number out of range in %s %s", request.method, request.url.path)
+        return error_response(422, "validation_error", "請求內容不合規則：數字超出範圍")
 
     @app.middleware("http")
     async def require_csrf_header(

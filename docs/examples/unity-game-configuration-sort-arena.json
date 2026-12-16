@@ -4,10 +4,10 @@
   "schema_version": 1,
   "revision": 1,
   "opening_dialogue": [
-    "把東西踢進正確的球門。"
+    { "speaker": "teacher", "text": "把東西踢進正確的球門。" }
   ],
   "ending_dialogue": [
-    "全部分對了。"
+    { "speaker": "teacher", "text": "全部分對了。" }
   ],
   "settings": {
     "categories": [

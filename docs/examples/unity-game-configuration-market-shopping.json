@@ -4,10 +4,10 @@
   "schema_version": 1,
   "revision": 1,
   "opening_dialogue": [
-    "先買清單上的東西，再看看還能買什麼。"
+    { "speaker": "teacher", "text": "先買清單上的東西，再看看還能買什麼。" }
   ],
   "ending_dialogue": [
-    "結帳完成。"
+    { "speaker": "teacher", "text": "結帳完成。" }
   ],
   "settings": {
     "mode": "order_list_budget",

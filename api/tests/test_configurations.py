@@ -32,8 +32,11 @@ def body(ids: list[int], **changes: Any) -> dict[str, Any]:
     content: dict[str, Any] = {
         "game_type": "memory_match",
         "name": "第一關",
-        "opening_dialogue": ["你好", "我們來玩翻牌"],
-        "ending_dialogue": ["做得好"],
+        "opening_dialogue": [
+            {"speaker": "teacher", "text": "你好"},
+            {"speaker": "teacher", "text": "我們來玩翻牌"},
+        ],
+        "ending_dialogue": [{"speaker": "teacher", "text": "做得好"}],
         "settings": {
             "memory_seconds": 5,
             "pair_material_ids": ids[:4],
@@ -88,7 +91,10 @@ def test_create_read_and_list(teacher: TestClient, student: int, ids: list[int])
         2,
         1,
     )
-    assert created["opening_dialogue"] == ["你好", "我們來玩翻牌"]
+    assert created["opening_dialogue"] == [
+        {"speaker": "teacher", "text": "你好"},
+        {"speaker": "teacher", "text": "我們來玩翻牌"},
+    ]
     assert created["settings"] == {
         "memory_seconds": 5,
         "pair_material_ids": ids[:4],
@@ -143,9 +149,26 @@ def test_resending_create_with_the_same_key_makes_one(
         ({"name": "  "}, "name"),
         ({"name": "字" * 51}, "name"),
         ({"game_type": "chess"}, "game_type"),
-        ({"opening_dialogue": ["字" * 201]}, "opening_dialogue.0"),
-        ({"opening_dialogue": ["好", " "]}, "opening_dialogue.1"),
-        ({"ending_dialogue": ["好"] * 21}, "ending_dialogue"),
+        (
+            {"opening_dialogue": [{"speaker": "teacher", "text": "字" * 201}]},
+            "opening_dialogue.0.text",
+        ),
+        (
+            {"opening_dialogue": [{"speaker": "principal", "text": "好"}]},
+            "opening_dialogue.0.speaker",
+        ),
+        ({"opening_dialogue": [{"text": "好"}]}, "opening_dialogue.0.speaker"),
+        ({"opening_dialogue": ["好"]}, "opening_dialogue.0"),
+        (
+            {
+                "opening_dialogue": [
+                    {"speaker": "teacher", "text": "好"},
+                    {"speaker": "teacher", "text": " "},
+                ]
+            },
+            "opening_dialogue.1.text",
+        ),
+        ({"ending_dialogue": [{"speaker": "teacher", "text": "好"}] * 21}, "ending_dialogue"),
         ({"opening_dialogue": []}, "opening_dialogue"),
         ({"ending_dialogue": []}, "ending_dialogue"),
         ({"npc_name": "小幫手"}, "npc_name"),
@@ -180,7 +203,7 @@ def test_the_limits_themselves_are_accepted(
         student,
         ids,
         name="字" * 50,
-        opening_dialogue=["字" * 200] * 20,
+        opening_dialogue=[{"speaker": "teacher", "text": "字" * 200}] * 20,
         settings={"memory_seconds": 0.5},
     )
     assert response.status_code == 201
@@ -293,7 +316,45 @@ def test_a_configuration_saved_before_dialogue_was_required_still_loads(
         (complete["id"], False),
     ]
     assert save(teacher, old).status_code == 422
-    assert save(teacher, old, opening_dialogue=["你好"]).status_code == 200
+    assert (
+        save(teacher, old, opening_dialogue=[{"speaker": "teacher", "text": "你好"}]).status_code
+        == 200
+    )
+
+
+def test_one_speaker_can_say_every_line_and_each_line_keeps_its_own(
+    teacher: TestClient, student: int, ids: list[int]
+) -> None:
+    opening = [
+        {"speaker": "student", "text": "老師好"},
+        {"speaker": "student", "text": "我準備好了"},
+        {"speaker": "teacher", "text": "開始吧"},
+    ]
+
+    created = create(teacher, student, ids, opening_dialogue=opening).json()
+
+    assert created["opening_dialogue"] == opening
+    assert teacher.get(f"/api/configurations/{created['id']}").json()["opening_dialogue"] == opening
+
+
+def test_lines_saved_before_they_had_a_speaker_are_the_teachers(
+    teacher: TestClient, student: int, ids: list[int], engine: Engine
+) -> None:
+    created = create(teacher, student, ids).json()
+    with Session(engine) as session:
+        row = session.get_one(db.GameConfiguration, created["id"])
+        row.content = json.dumps(
+            {**json.loads(row.content), "opening_dialogue": ["你好"], "ending_dialogue": ["再見"]}
+        )
+        session.commit()
+
+    old = teacher.get(f"/api/configurations/{created['id']}").json()
+
+    assert old["opening_dialogue"] == [{"speaker": "teacher", "text": "你好"}]
+    assert old["ending_dialogue"] == [{"speaker": "teacher", "text": "再見"}]
+    listing = teacher.get(f"/api/students/{student}/configurations").json()["items"]
+    assert [item["needs_dialogue"] for item in listing] == [False]
+    assert save(teacher, old).status_code == 200
 
 
 def test_a_version_one_configuration_still_loads_and_becomes_version_two_when_saved(
@@ -327,14 +388,16 @@ def test_update_replaces_content_and_raises_the_revision(
 ) -> None:
     created = create(teacher, student, ids).json()
 
-    response = save(teacher, created, name="改過了", ending_dialogue=["再見"])
+    response = save(
+        teacher, created, name="改過了", ending_dialogue=[{"speaker": "teacher", "text": "再見"}]
+    )
 
     assert response.status_code == 200
     updated = response.json()
     assert (updated["revision"], updated["name"], updated["ending_dialogue"]) == (
         2,
         "改過了",
-        ["再見"],
+        [{"speaker": "teacher", "text": "再見"}],
     )
     assert (updated["id"], updated["created_at"]) == (created["id"], created["created_at"])
     assert teacher.get(f"/api/configurations/{created['id']}").json() == updated
@@ -502,7 +565,12 @@ def test_a_copy_is_independent_and_shares_the_materials(
         assert duplicate[name] == original[name]
     assert stored_files(storage) == files_before
 
-    save(teacher, duplicate, name="副本改名", opening_dialogue=["副本的開場"])
+    save(
+        teacher,
+        duplicate,
+        name="副本改名",
+        opening_dialogue=[{"speaker": "teacher", "text": "副本的開場"}],
+    )
     assert teacher.get(f"/api/configurations/{original['id']}").json() == original
     teacher.delete(f"/api/configurations/{original['id']}")
     assert teacher.get(f"/api/configurations/{duplicate['id']}").status_code == 200

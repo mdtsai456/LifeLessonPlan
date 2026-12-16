@@ -35,8 +35,8 @@ def create(client: TestClient, student_id: int, settings: dict[str, Any]) -> Res
     body = {
         "game_type": "market_shopping",
         "name": "超市第一關",
-        "opening_dialogue": ["我們去買東西"],
-        "ending_dialogue": ["買好了"],
+        "opening_dialogue": [{"speaker": "teacher", "text": "我們去買東西"}],
+        "ending_dialogue": [{"speaker": "teacher", "text": "買好了"}],
         "settings": settings,
     }
     response: Response = client.post(

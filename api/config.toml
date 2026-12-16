@@ -25,6 +25,8 @@ batch_max_students = 40           # 貼上名單一次最多幾行
 node_id_max_length = 64           # Game Flow 節點識別碼
 materials_page_size = 50          # 素材列表一頁幾個
 materials_max_page_size = 100     # 素材列表一頁最多可以要求幾個
+request_max_bytes = 1048576       # 1 MB：一個請求的內容最多多大，超過就不再讀，不論有沒有登入
+upload_request_max_bytes = 11534336   # 11 MB：上傳素材的請求。比 images.max_upload_bytes 多 1 MB，留給表單的其他欄位
 
 [decision_parkour]
 questions = 6                 # 題數固定，不能多也不能少

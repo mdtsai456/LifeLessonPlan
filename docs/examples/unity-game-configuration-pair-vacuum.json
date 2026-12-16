@@ -4,10 +4,10 @@
   "schema_version": 1,
   "revision": 1,
   "opening_dialogue": [
-    "把一樣的東西吸起來。"
+    { "speaker": "teacher", "text": "把一樣的東西吸起來。" }
   ],
   "ending_dialogue": [
-    "全部配對完成。"
+    { "speaker": "teacher", "text": "全部配對完成。" }
   ],
   "settings": {
     "pair_material_ids": [

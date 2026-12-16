@@ -64,8 +64,9 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   ]) {
     const panel = page.locator('fieldset', { hasText: title })
     await panel.getByRole('button', { name: '新增一句' }).click()
-    await page.getByLabel(`${title}第 1 句`).fill(line)
+    await page.getByLabel(`${title}第 1 句`, { exact: true }).fill(line)
   }
+  await page.getByLabel('開場對話第 1 句誰說').selectOption('學生')
   await page.getByRole('button', { name: '儲存' }).click()
   await expect(page.getByText('主流程配置')).toBeVisible()
 
@@ -120,6 +121,8 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   const configuration = await configurationResponse.json()
   expect(configuration.revision).toBe(revision)
   expect(configuration.game_type).toBe('memory_match')
+  expect(configuration.opening_dialogue).toEqual([{ speaker: 'student', text: '我們來玩翻牌' }])
+  expect(configuration.ending_dialogue).toEqual([{ speaker: 'teacher', text: '做得好' }])
   expect(configuration.materials).toHaveLength(8)
   for (const material of configuration.materials) {
     expect(material.url).toBeTruthy()

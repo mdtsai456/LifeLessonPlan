@@ -43,8 +43,8 @@ type Configuration = {
   student_id: number
   name: string
   revision: number
-  opening_dialogue: string[]
-  ending_dialogue: string[]
+  opening_dialogue: Said[]
+  ending_dialogue: Said[]
 } & (
   | { game_type: 'memory_match'; settings: MemoryMatch }
   | { game_type: 'pair_vacuum'; settings: PairVacuum }
@@ -58,9 +58,15 @@ type Picking =
   | { game: 'sort_arena'; category: number }
   | { game: 'decision_parkour'; question: number; slot: number }
   | { game: 'memory_match'; group: 'pairs' | 'distractors'; index: number }
-type Line = { key: number; text: string }
+const SPEAKERS = [
+  ['teacher', '老師'],
+  ['student', '學生'],
+] as const
+type Speaker = (typeof SPEAKERS)[number][0]
+type Said = { speaker: Speaker; text: string }
+type Line = Said & { key: number }
 let nextLine = 0
-const newLine = (text = ''): Line => ({ key: nextLine++, text })
+const newLine = (said: Said): Line => ({ key: nextLine++, ...said })
 type Material = { id: number; name: string; tag_id: number }
 type MaterialPage = {
   items: Material[]
@@ -200,6 +206,26 @@ function DialogueEditor(props: {
       {lines.length === 0 && <p>至少要有一句。</p>}
       {lines.map((line, index) => (
         <div key={line.key} className="row wrap">
+          <label>
+            誰說
+            <select
+              aria-label={`${title}第 ${index + 1} 句誰說`}
+              value={line.speaker}
+              onChange={(event) =>
+                onChange(
+                  lines.map((old) =>
+                    old === line ? { ...line, speaker: event.target.value as Speaker } : old,
+                  ),
+                )
+              }
+            >
+              {SPEAKERS.map(([speaker, label]) => (
+                <option key={speaker} value={speaker}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <textarea
             aria-label={`${title}第 ${index + 1} 句`}
             value={line.text}
@@ -235,7 +261,10 @@ function DialogueEditor(props: {
       <button
         type="button"
         disabled={lines.length >= MAX_LINES}
-        onClick={() => onChange([...lines, newLine()])}
+        onClick={() =>
+          // Whoever said the last line goes on speaking, so one speaker needs no picking.
+          onChange([...lines, newLine({ speaker: lines.at(-1)?.speaker ?? 'teacher', text: '' })])
+        }
       >
         新增一句
       </button>
@@ -515,8 +544,8 @@ export function ConfigurationEditor() {
         setPairs(fourSlots(configuration.settings.pair_material_ids))
         setDistractors(fourSlots(configuration.settings.distractor_material_ids))
     }
-    setOpening(configuration.opening_dialogue.map(newLine))
-    setEnding(configuration.ending_dialogue.map(newLine))
+    setOpening(configuration.opening_dialogue.map((said) => newLine(said)))
+    setEnding(configuration.ending_dialogue.map((said) => newLine(said)))
     setRevision(configuration.revision)
   }
 
@@ -530,8 +559,8 @@ export function ConfigurationEditor() {
 
   const content = () => ({
     name,
-    opening_dialogue: opening.map((line) => line.text),
-    ending_dialogue: ending.map((line) => line.text),
+    opening_dialogue: opening.map(({ speaker, text }) => ({ speaker, text })),
+    ending_dialogue: ending.map(({ speaker, text }) => ({ speaker, text })),
     settings: shopping
       ? marketSettings(market)
       : vacuum

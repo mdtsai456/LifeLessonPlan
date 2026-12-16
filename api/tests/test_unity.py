@@ -113,7 +113,10 @@ def test_game_configuration_matches_the_contract(
     }
     assert (body["configuration_id"], body["game_type"]) == (configurations[0], "memory_match")
     assert (body["schema_version"], body["revision"]) == (2, 1)
-    assert body["opening_dialogue"] == ["你好", "我們來玩翻牌"]
+    assert body["opening_dialogue"] == [
+        {"speaker": "teacher", "text": "你好"},
+        {"speaker": "teacher", "text": "我們來玩翻牌"},
+    ]
     validator("memory-match").validate(body["settings"])
     used = body["settings"]["pair_material_ids"] + body["settings"]["distractor_material_ids"]
     assert sorted(material["material_id"] for material in body["materials"]) == sorted(used)
@@ -155,6 +158,27 @@ def test_a_version_one_memory_match_is_served_and_copied_as_it_is(
 
     assert (served["schema_version"], served["settings"]) == (1, three_and_three)
     assert (duplicate["schema_version"], duplicate["settings"]) == (1, three_and_three)
+
+
+def test_lines_saved_before_they_had_a_speaker_are_served_as_the_teachers(
+    teacher: TestClient, student: int, engine: Engine
+) -> None:
+    created = create(teacher, student, images(teacher)).json()
+    with Session(engine) as session:
+        row = session.get_one(db.GameConfiguration, created["id"])
+        row.content = json.dumps(
+            {**json.loads(row.content), "opening_dialogue": ["你好"], "ending_dialogue": []}
+        )
+        session.commit()
+
+    served = configuration(teacher, created["id"]).json()
+    assert copy(teacher, created["id"], [student]).status_code == 200
+    listing = teacher.get(f"/api/students/{student}/configurations").json()["items"]
+    duplicate = teacher.get(f"/api/configurations/{listing[1]['id']}").json()
+
+    assert served["opening_dialogue"] == [{"speaker": "teacher", "text": "你好"}]
+    assert served["ending_dialogue"] == []
+    assert duplicate["opening_dialogue"] == served["opening_dialogue"]
 
 
 def test_material_urls_download_the_stored_file(teacher: TestClient, student: int) -> None:

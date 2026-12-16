@@ -50,8 +50,8 @@ def body(ids: list[int], **settings: Any) -> dict[str, Any]:
     return {
         "game_type": "decision_parkour",
         "name": "跑酷第一關",
-        "opening_dialogue": ["準備好了嗎"],
-        "ending_dialogue": ["你跑完了"],
+        "opening_dialogue": [{"speaker": "teacher", "text": "準備好了嗎"}],
+        "ending_dialogue": [{"speaker": "teacher", "text": "你跑完了"}],
         "settings": {
             "theme": "哪一個是水果？",
             "speed": 3,

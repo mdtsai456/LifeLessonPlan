@@ -3,8 +3,8 @@
   "game_type": "memory_match",
   "schema_version": 2,
   "revision": 4,
-  "opening_dialogue": ["我們來玩翻牌遊戲。", "先記住每張牌的位置。"],
-  "ending_dialogue": ["你全部找到了。"],
+  "opening_dialogue": [{ "speaker": "teacher", "text": "我們來玩翻牌遊戲。" }, { "speaker": "teacher", "text": "先記住每張牌的位置。" }],
+  "ending_dialogue": [{ "speaker": "teacher", "text": "你全部找到了。" }],
   "settings": {
     "memory_seconds": 10,
     "pair_material_ids": [101, 102, 103, 104],

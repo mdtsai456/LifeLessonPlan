@@ -59,6 +59,7 @@ import { Canvas, NODE_TYPES } from './game-flow-nodes.tsx'
 import type { ShownNode } from './game-flow-nodes.tsx'
 import { Picker } from './game-flow-picker.tsx'
 import type { Summary } from './game-flow-picker.tsx'
+import { useLeaving } from './leaving.ts'
 
 type Stored = Parameters<typeof fromApi>[0] & { revision: number }
 type Detail = { message: string; node_id?: string }
@@ -149,11 +150,6 @@ function Dialog(props: { title: string; onClose: () => void; children: ReactNode
     </Modal>
   )
 }
-
-// The second history entry the page keeps for itself while it has changes.
-const marked = () => Boolean(window.history.state?.flowSecond)
-const keyHere = (): string | null => window.history.state?.key ?? null
-const mark = () => window.history.pushState({ ...window.history.state, flowSecond: true }, '')
 
 // A flow as text that does not depend on the order its nodes and edges are kept in.
 function written(flow: Flow): string {
@@ -253,57 +249,7 @@ function GameFlowEditor() {
     load()
   }, [studentId, retries])
 
-  // Leaving with changes that are not saved asks first.
-  const leaving = useRef(false)
-  useEffect(() => {
-    if (!dirty) return
-    const onUnload = (event: BeforeUnloadEvent) => {
-      // Already answered, when the back button is what is leaving.
-      if (!leaving.current) event.preventDefault()
-    }
-    const onClick = (event: MouseEvent) => {
-      const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
-      if (!link || link.target === '_blank') return
-      if (!window.confirm(LEAVING)) event.preventDefault()
-    }
-    window.addEventListener('beforeunload', onUnload)
-    document.addEventListener('click', onClick, true)
-    return () => {
-      window.removeEventListener('beforeunload', onUnload)
-      document.removeEventListener('click', onClick, true)
-    }
-  }, [dirty])
-
-  // The back button cannot be refused, so the first change puts a second entry for this
-  // page in the history, marked as such. One step back from it lands on this page still,
-  // where it can be asked about: staying puts the entry back, leaving goes back once more.
-  // `second` is the router's key for the entry the page was on before the last move in the
-  // history, when that entry was the marked one.
-  const second = useRef<string | null | undefined>(undefined)
-  useEffect(() => {
-    // A page reloaded, or come back to, on its second entry has it already.
-    if (!marked() && dirty) mark()
-    if (marked()) second.current = keyHere()
-  }, [dirty])
-  const onMoved = useEffectEvent(() => {
-    const from = second.current
-    second.current = marked() ? keyHere() : undefined
-    // Only the step from the second entry to the first is the page's to answer: anything
-    // else went where the teacher sent it, and the router has shown it already.
-    if (from === undefined || marked() || keyHere() !== from) return
-    if (dirty && !window.confirm(LEAVING)) {
-      mark()
-      second.current = keyHere()
-      return
-    }
-    leaving.current = true
-    window.history.back()
-  })
-  useEffect(() => {
-    const onPop = () => onMoved()
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [])
+  useLeaving(dirty, LEAVING)
 
   const titleOf = (node: FlowNode) =>
     node.type === 'game'

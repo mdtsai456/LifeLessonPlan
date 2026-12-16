@@ -27,6 +27,7 @@ import {
 import type { MarketSettings } from './market-shopping.tsx'
 import { messageOf, useRequest } from './request.ts'
 import { useEditor } from './editor.ts'
+import { useLeaving } from './leaving.ts'
 import { useSubmissionKey } from './submission-key.ts'
 
 type Student = { id: number; code: string; display_name: string }
@@ -58,6 +59,7 @@ type Picking =
   | { game: 'sort_arena'; category: number }
   | { game: 'decision_parkour'; question: number; slot: number }
   | { game: 'memory_match'; group: 'pairs' | 'distractors'; index: number }
+const LEAVING = '配置有還沒儲存的變更，確定要離開嗎？'
 const SPEAKERS = [
   ['teacher', '老師'],
   ['father', '爸爸'],
@@ -506,6 +508,8 @@ export function ConfigurationEditor() {
   const [opening, setOpening] = useState<Line[]>([])
   const [ending, setEnding] = useState<Line[]>([])
   const [revision, setRevision] = useState(0)
+  // What was last loaded or saved, as text; null until the form shows it.
+  const [saved, setSaved] = useState<string | null>(null)
   const [picking, setPicking] = useState<Picking | null>(null)
   const submitCreate = useSubmissionKey()
 
@@ -548,6 +552,7 @@ export function ConfigurationEditor() {
     setOpening(configuration.opening_dialogue.map((said) => newLine(said)))
     setEnding(configuration.ending_dialogue.map((said) => newLine(said)))
     setRevision(configuration.revision)
+    setSaved(null)
   }
 
   useEffect(() => {
@@ -590,13 +595,19 @@ export function ConfigurationEditor() {
   })
 
   async function put(withRevision: number) {
-    const saved = await api<Configuration>(`/api/configurations/${configurationId}`, {
+    const stored = await api<Configuration>(`/api/configurations/${configurationId}`, {
       method: 'PUT',
       body: { ...content(), revision: withRevision },
     })
-    setRevision(saved.revision)
+    setRevision(stored.revision)
+    setSaved(written)
     return { notice: '已儲存' }
   }
+
+  const written = JSON.stringify(content())
+  if (saved === null && state.status === 'editing') setSaved(written)
+  const dirty = saved !== null && written !== saved
+  useLeaving(dirty, LEAVING)
 
   function problem() {
     if (shopping) return marketProblem(market)
@@ -827,7 +838,8 @@ export function ConfigurationEditor() {
         <DialogueEditor title="開場對話" lines={opening} onChange={setOpening} />
         <DialogueEditor title="結束對話" lines={ending} onChange={setEnding} />
         {error && <p role="alert">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
+        {notice && !dirty && <p role="status">{notice}</p>}
+        {dirty && <small>有還沒儲存的變更</small>}
         <button className="primary" type="submit" disabled={busy}>
           儲存
         </button>

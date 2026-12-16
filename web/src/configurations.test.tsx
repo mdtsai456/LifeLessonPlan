@@ -93,6 +93,8 @@ function start(path: string, routes: Parameters<typeof fakeServer>[0]) {
   return { routes, calls }
 }
 
+const UNSAVED = '有還沒儲存的變更'
+
 const sent = (calls: Call[], method: string) => calls.filter((call) => call.method === method)
 
 function addLine(title: string, text: string) {
@@ -643,7 +645,54 @@ test('on a revision conflict the teacher can discard and load the latest', async
   fireEvent.click(screen.getByRole('button', { name: '放棄並載入最新版' }))
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   expect((screen.getByLabelText('配置名稱') as HTMLInputElement).value).toBe('別人的版本')
+  expect(screen.queryByText(UNSAVED)).toBeNull()
   expect(sent(calls, 'PUT')).toHaveLength(1)
+})
+
+test('a change that is not saved is said so, until it is saved or taken back', async () => {
+  start('/configurations/7', {
+    'GET /api/configurations/7': { status: 200, body: configuration() },
+    ...PICTURES,
+    'PUT /api/configurations/7': { status: 200, body: configuration({ revision: 4 }) },
+  })
+  const name = await screen.findByLabelText('配置名稱')
+  expect(screen.queryByText(UNSAVED)).toBeNull()
+
+  fireEvent.change(name, { target: { value: '改過的名稱' } })
+  expect(screen.getByText(UNSAVED)).toBeTruthy()
+  fireEvent.change(name, { target: { value: '水果翻牌' } })
+  expect(screen.queryByText(UNSAVED)).toBeNull()
+
+  fireEvent.change(name, { target: { value: '改過的名稱' } })
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect((await screen.findByRole('status')).textContent).toBe('已儲存')
+  expect(screen.queryByText(UNSAVED)).toBeNull()
+
+  // What was saved is no longer what the form holds: "saved" would be untrue.
+  fireEvent.change(screen.getByLabelText('記憶時間（秒）'), { target: { value: '8' } })
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.getByText(UNSAVED)).toBeTruthy()
+})
+
+test('a link away from a new configuration with something filled in asks first', async () => {
+  start('/students/1/configurations/new', {
+    'GET /api/students': STUDENTS,
+    'GET /api/students/1/configurations': listOf(SUMMARY),
+  })
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  fireEvent.click(screen.getByRole('link', { name: '← 配置列表' }))
+  expect(await screen.findByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
+  expect(confirm).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('link', { name: '新增記憶配對配置' }))
+  fireEvent.change(await screen.findByLabelText('配置名稱'), { target: { value: '新配置' } })
+  fireEvent.click(screen.getByRole('link', { name: '← 配置列表' }))
+  expect(confirm).toHaveBeenCalledWith('配置有還沒儲存的變更，確定要離開嗎？')
+  expect(screen.getByLabelText('配置名稱')).toBeTruthy()
+
+  confirm.mockReturnValue(true)
+  fireEvent.click(screen.getByRole('link', { name: '← 配置列表' }))
+  expect(await screen.findByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
 })
 
 test('shows an error when the configuration cannot be loaded', async () => {

@@ -76,7 +76,7 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   const side = page.getByRole('region', { name: '挑選配置' })
   await side.getByLabel(/主流程配置/).check()
   await side.getByRole('button', { name: '加入流程' }).click()
-  await side.getByRole('button', { name: /讓學生選擇/ }).click()
+  await side.getByRole('button', { name: /創造分支/ }).click()
   await side.getByLabel(/主流程配置/).check()
   await side.getByText('題目與文字').click()
   await side.getByLabel('加一個讓學生結束的選項').check()

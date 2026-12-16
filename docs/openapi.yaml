@@ -290,6 +290,7 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
 
   /api/materials:
     get:
@@ -319,6 +320,7 @@ paths:
                   page: { type: integer }
                   page_size: { type: integer }
         "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
     post:
       tags: [materials]
       summary: 上傳圖片素材
@@ -365,6 +367,7 @@ paths:
               schema: { $ref: "#/components/schemas/Material" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
     patch:
       tags: [materials]
       summary: 改名，或把私有素材改為共用
@@ -395,7 +398,7 @@ paths:
     delete:
       tags: [materials]
       summary: 刪除素材
-      description: 只有建立者可以。仍被任何配置引用時回 409。
+      description: 只有建立者可以。仍被任何配置或生成結果引用時回 409。
       parameters:
         - $ref: "#/components/parameters/Csrf"
       responses:
@@ -439,7 +442,7 @@ paths:
   /api/generations:
     get:
       tags: [generations]
-      summary: 列出自己進行中與待確認的生成結果
+      summary: 列出自己所有的生成：進行中、待確認與失敗的
       description: 只有發起的老師看得到。未確認的結果 24 小時後自動清除。
       responses:
         "200":
@@ -489,6 +492,7 @@ paths:
               schema: { $ref: "#/components/schemas/Generation" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
 
@@ -551,6 +555,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
 
   /api/generations/{generation_id}/confirm:
     parameters:
@@ -573,7 +578,7 @@ paths:
                 is_private: { type: boolean, default: false }
       responses:
         "201":
-          description: 建立的模型素材
+          description: 建立的素材（模型或圖片）
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Material" }
@@ -645,6 +650,7 @@ paths:
               schema: { $ref: "#/components/schemas/Configuration" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
     put:
       tags: [configurations]
       summary: 更新配置
@@ -722,6 +728,7 @@ paths:
               schema: { $ref: "schemas/game-flow.schema.json" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
     put:
       tags: [game-flow]
       summary: 建立或取代 Game Flow
@@ -1153,20 +1160,21 @@ components:
               error: { $ref: "#/components/schemas/Error" }
 
     UnityGameFlow:
-      allOf:
-        - $ref: "schemas/game-flow.schema.json"
-        - type: object
-          required: [configurations]
-          properties:
-            configurations:
-              type: array
-              items:
-                type: object
-                required: [configuration_id, game_type, revision]
-                properties:
-                  configuration_id: { type: integer }
-                  game_type: { $ref: "#/components/schemas/GameType" }
-                  revision: { type: integer }
+      type: object
+      required: [revision, nodes, edges, configurations]
+      properties:
+        revision: { $ref: "schemas/game-flow.schema.json#/properties/revision" }
+        nodes: { $ref: "schemas/game-flow.schema.json#/properties/nodes" }
+        edges: { $ref: "schemas/game-flow.schema.json#/properties/edges" }
+        configurations:
+          type: array
+          items:
+            type: object
+            required: [configuration_id, game_type, revision]
+            properties:
+              configuration_id: { type: integer }
+              game_type: { $ref: "#/components/schemas/GameType" }
+              revision: { type: integer }
 
     UnityMaterial:
       type: object

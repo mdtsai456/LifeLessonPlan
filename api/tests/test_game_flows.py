@@ -1,4 +1,5 @@
 import copy
+import json
 from typing import Any
 from uuid import uuid4
 
@@ -447,3 +448,19 @@ def test_a_set_copy_needs_a_flow_and_valid_targets(teacher: TestClient, student:
     assert response.json()["code"] == "game_flow_not_found"
     assert copy_flow(teacher, student, []).status_code == 422
     assert copy_flow(teacher, student, [target, target]).status_code == 422
+
+
+@pytest.mark.parametrize("number", ["NaN", "Infinity", "1e999"])
+def test_a_position_that_is_not_a_finite_number_is_refused(
+    teacher: TestClient, student: int, flow: Flow, number: str
+) -> None:
+    # Python reads these from JSON but cannot write them back, so a saved one could never be read.
+    flow["nodes"][0]["position"]["x"] = "@"
+    body = json.dumps(flow).replace('"@"', number)
+    response = teacher.put(
+        f"/api/students/{student}/game-flow",
+        content=body,
+        headers={"Content-Type": "application/json"},
+    )
+    assert (response.status_code, response.json()["code"]) == (422, "validation_error")
+    assert teacher.get(f"/api/students/{student}/game-flow").status_code == 404

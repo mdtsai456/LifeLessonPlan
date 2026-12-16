@@ -255,7 +255,12 @@ test('creates a configuration from picked materials and dialogue', async () => {
   addLine('開場對話', '你好')
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(screen.getByRole('alert').textContent).toBe('結束對話至少要有一句')
-  addLine('結束對話', '再見')
+  // A line left blank is said in words: its section may be closed, where the browser cannot
+  // point at it.
+  addLine('結束對話', '  ')
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(screen.getByRole('alert').textContent).toBe('結束對話有空白的句子，請填寫或刪除')
+  fireEvent.change(screen.getByLabelText('結束對話第 1 句'), { target: { value: '再見' } })
 
   routes['POST /api/students/1/configurations'] = {
     status: 422,

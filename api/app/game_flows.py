@@ -37,9 +37,13 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# Finite: JSON as Python reads it has NaN and Infinity, which a response cannot carry back.
+Coordinate = Annotated[float, Field(allow_inf_nan=False)]
+
+
 class Position(Strict):
-    x: float
-    y: float
+    x: Coordinate
+    y: Coordinate
 
 
 class StartNode(Strict):

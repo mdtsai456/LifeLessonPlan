@@ -798,6 +798,23 @@ def test_a_reply_that_is_not_a_json_object_fails_like_a_refusal(
         fal.finished(MODEL_KEY, "https://queue.fal.run/status")
 
 
+def test_a_reply_without_what_it_should_say_fails_like_a_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    from app.fal import Fal
+
+    monkeypatch.setenv("FAL_MODEL_API_KEY", "not-a-real-key")
+    fal = Fal()
+    reply = Response(200, json={"request_id": "1"})
+    fal.http = httpx.Client(transport=httpx.MockTransport(lambda request: reply))
+    with pytest.raises(GenerationFailed, match="status_url"):
+        fal.submit(MODEL_KEY, "fal-ai/trellis", {})
+    with pytest.raises(GenerationFailed, match="status"):
+        fal.finished(MODEL_KEY, "https://queue.fal.run/status")
+
+
 # Pictures as the result
 
 

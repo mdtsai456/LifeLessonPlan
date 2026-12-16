@@ -109,6 +109,11 @@ export default tseslint.config(
           message: '逐一引入用到的圖示，不要整包引入。',
         },
         {
+          selector: "JSXOpeningElement[name.name='select']",
+          message:
+            '不用原生的 <select>：固定的幾個選項用 .segmented，其餘用 Menu（docs/design.md）。',
+        },
+        {
           selector: "JSXAttribute[name.name='style']",
           message: '樣式寫成 src/index.css 的 class，顏色用變數，不寫行內樣式（docs/design.md）。',
         },

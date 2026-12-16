@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.ts'
+import { Menu } from './menu.tsx'
 
 export const AREAS: { id: string; name: string; slots: number; tag?: string }[] = [
   { id: 'shelf', name: '普通貨架', slots: 21 },
@@ -122,6 +123,10 @@ export function marketProblem(market: MarketDraft) {
   if (ordered(market) && market.order.length === 0) return '購物清單至少要有一項'
   if (ordered(market) && market.order.length > MAX_ORDER) return `購物清單最多 ${MAX_ORDER} 項`
   if (budgeted(market) && market.conditions.length === 0) return '至少要有一個條件'
+  const unpicked = budgeted(market)
+    ? market.conditions.findIndex((each) => each.type.startsWith('category') && each.tag === '')
+    : -1
+  if (unpicked !== -1) return `第 ${unpicked + 1} 個條件還沒選分類`
   return null
 }
 
@@ -308,19 +313,15 @@ export function MarketFields(props: {
                   ))}
                 </div>
                 {condition.type.startsWith('category') && (
-                  <select
-                    aria-label={`第 ${index + 1} 個條件的分類`}
+                  <Menu
+                    label={`第 ${index + 1} 個條件的分類`}
                     value={condition.tag}
-                    onChange={(event) => change(index, { tag: event.target.value })}
-                    required
-                  >
-                    <option value="">選擇分類</option>
-                    {tags?.map((tag) => (
-                      <option key={tag.id} value={tag.id}>
-                        {tag.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: '', label: '選擇分類' },
+                      ...(tags ?? []).map((tag) => ({ value: String(tag.id), label: tag.name })),
+                    ]}
+                    onChange={(tag) => change(index, { tag })}
+                  />
                 )}
                 <div className="segmented" role="group" aria-label={`第 ${index + 1} 個條件的比較`}>
                   {Object.entries(OPERATORS).map(([operator, [sign, name]]) => (

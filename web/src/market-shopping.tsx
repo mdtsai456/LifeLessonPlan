@@ -22,7 +22,8 @@ const TYPES = {
   category_subtotal: '某個分類的總額',
   total_amount: '購物車總額',
 }
-const OPERATORS = { eq: '=', gte: '≥', lte: '≤' }
+// The sign on the button, and what a screen reader calls it.
+const OPERATORS = { eq: ['=', '等於'], gte: ['≥', '至少'], lte: ['≤', '至多'] }
 
 type Mode = keyof typeof MODES
 type Condition = {
@@ -294,19 +295,18 @@ export function MarketFields(props: {
           <ol className="plain questions">
             {market.conditions.map((condition, index) => (
               <li key={condition.key} className="row wrap">
-                <select
-                  aria-label={`第 ${index + 1} 個條件的對象`}
-                  value={condition.type}
-                  onChange={(event) =>
-                    change(index, { type: event.target.value as Condition['type'] })
-                  }
-                >
+                <div className="segmented" role="group" aria-label={`第 ${index + 1} 個條件的對象`}>
                   {Object.entries(TYPES).map(([type, label]) => (
-                    <option key={type} value={type}>
+                    <button
+                      key={type}
+                      type="button"
+                      aria-pressed={condition.type === type}
+                      onClick={() => change(index, { type: type as Condition['type'] })}
+                    >
                       {label}
-                    </option>
+                    </button>
                   ))}
-                </select>
+                </div>
                 {condition.type.startsWith('category') && (
                   <select
                     aria-label={`第 ${index + 1} 個條件的分類`}
@@ -322,19 +322,19 @@ export function MarketFields(props: {
                     ))}
                   </select>
                 )}
-                <select
-                  aria-label={`第 ${index + 1} 個條件的比較`}
-                  value={condition.operator}
-                  onChange={(event) =>
-                    change(index, { operator: event.target.value as Condition['operator'] })
-                  }
-                >
-                  {Object.entries(OPERATORS).map(([operator, sign]) => (
-                    <option key={operator} value={operator}>
+                <div className="segmented" role="group" aria-label={`第 ${index + 1} 個條件的比較`}>
+                  {Object.entries(OPERATORS).map(([operator, [sign, name]]) => (
+                    <button
+                      key={operator}
+                      type="button"
+                      aria-label={name}
+                      aria-pressed={condition.operator === operator}
+                      onClick={() => change(index, { operator: operator as Condition['operator'] })}
+                    >
                       {sign}
-                    </option>
+                    </button>
                   ))}
-                </select>
+                </div>
                 <input
                   aria-label={`第 ${index + 1} 個條件的數值`}
                   type="number"

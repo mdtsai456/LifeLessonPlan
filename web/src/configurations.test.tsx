@@ -1177,16 +1177,24 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   fireEvent.click(screen.getByRole('button', { name: '新增條件' }))
   fireEvent.change(screen.getByLabelText('第 1 個條件的數值'), { target: { value: '200' } })
   fireEvent.click(screen.getByRole('button', { name: '新增條件' }))
-  fireEvent.change(screen.getByLabelText('第 2 個條件的對象'), {
-    target: { value: 'category_subtotal' },
-  })
+  const who = screen.getByRole('group', { name: '第 2 個條件的對象' })
+  expect(within(who).getByRole('button', { pressed: true }).textContent).toBe('購物車總額')
+  fireEvent.click(within(who).getByRole('button', { name: '某個分類的總額' }))
+  expect(within(who).getByRole('button', { pressed: true }).textContent).toBe('某個分類的總額')
   fireEvent.change(screen.getByLabelText('第 2 個條件的分類'), { target: { value: '2' } })
-  fireEvent.change(screen.getByLabelText('第 2 個條件的比較'), { target: { value: 'gte' } })
+  const how = screen.getByRole('group', { name: '第 2 個條件的比較' })
+  expect(
+    within(how)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['=', '≥', '≤'])
+  fireEvent.click(within(how).getByRole('button', { name: '至少' }))
+  expect(within(how).getByRole('button', { pressed: true }).textContent).toBe('≥')
   fireEvent.change(screen.getByLabelText('第 2 個條件的數值'), { target: { value: '40' } })
   expect(
-    within(screen.getByLabelText('第 1 個條件的對象'))
-      .getAllByRole('option')
-      .map((o) => o.textContent),
+    within(screen.getByRole('group', { name: '第 1 個條件的對象' }))
+      .getAllByRole('button')
+      .map((button) => button.textContent),
   ).toEqual(['某個分類的總額', '購物車總額'])
 
   addDialogue()

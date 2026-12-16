@@ -1,21 +1,23 @@
 {
   "configuration_id": 12,
   "game_type": "memory_match",
-  "schema_version": 1,
+  "schema_version": 2,
   "revision": 4,
   "opening_dialogue": ["我們來玩翻牌遊戲。", "先記住每張牌的位置。"],
   "ending_dialogue": ["你全部找到了。"],
   "settings": {
     "memory_seconds": 10,
-    "pair_material_ids": [101, 102, 103],
-    "distractor_material_ids": [104, 105, 106]
+    "pair_material_ids": [101, 102, 103, 104],
+    "distractor_material_ids": [105, 106, 107, 108]
   },
   "materials": [
     { "material_id": 101, "type": "image", "name": "蘋果", "url": "https://bucket.example/materials/3f2a.png?X-Amz-Signature=abc", "size_bytes": 184320, "tag_id": 2, "tag_name": "水果類" },
     { "material_id": 102, "type": "image", "name": "香蕉", "url": "https://bucket.example/materials/9c1d.jpg?X-Amz-Signature=abc", "size_bytes": 96211, "tag_id": 2, "tag_name": "水果類" },
-    { "material_id": 103, "type": "image", "name": "牛奶", "url": "https://bucket.example/materials/77b0.jpg?X-Amz-Signature=abc", "size_bytes": 120044, "tag_id": 2, "tag_name": "水果類" },
-    { "material_id": 104, "type": "image", "name": "高麗菜", "url": "https://bucket.example/materials/a410.jpg?X-Amz-Signature=abc", "size_bytes": 143002, "tag_id": 2, "tag_name": "水果類" },
-    { "material_id": 105, "type": "image", "name": "雞肉", "url": "https://bucket.example/materials/e2c9.jpg?X-Amz-Signature=abc", "size_bytes": 131877, "tag_id": 2, "tag_name": "水果類" },
-    { "material_id": 106, "type": "image", "name": "葡萄", "url": "https://bucket.example/materials/0d5e.png?X-Amz-Signature=abc", "size_bytes": 201533, "tag_id": 2, "tag_name": "水果類" }
+    { "material_id": 103, "type": "image", "name": "葡萄", "url": "https://bucket.example/materials/0d5e.png?X-Amz-Signature=abc", "size_bytes": 201533, "tag_id": 2, "tag_name": "水果類" },
+    { "material_id": 104, "type": "image", "name": "西瓜", "url": "https://bucket.example/materials/5b7e.jpg?X-Amz-Signature=abc", "size_bytes": 167540, "tag_id": 2, "tag_name": "水果類" },
+    { "material_id": 105, "type": "image", "name": "牛奶", "url": "https://bucket.example/materials/77b0.jpg?X-Amz-Signature=abc", "size_bytes": 120044, "tag_id": 4, "tag_name": "牛奶類" },
+    { "material_id": 106, "type": "image", "name": "高麗菜", "url": "https://bucket.example/materials/a410.jpg?X-Amz-Signature=abc", "size_bytes": 143002, "tag_id": 1, "tag_name": "蔬菜類" },
+    { "material_id": 107, "type": "image", "name": "雞肉", "url": "https://bucket.example/materials/e2c9.jpg?X-Amz-Signature=abc", "size_bytes": 131877, "tag_id": 3, "tag_name": "肉類" },
+    { "material_id": 108, "type": "image", "name": "紅蘿蔔", "url": "https://bucket.example/materials/c63f.jpg?X-Amz-Signature=abc", "size_bytes": 118406, "tag_id": 1, "tag_name": "蔬菜類" }
   ]
 }

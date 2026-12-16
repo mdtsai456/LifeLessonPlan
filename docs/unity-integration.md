@@ -83,14 +83,14 @@
 {
   "configuration_id": 12,
   "game_type": "memory_match",
-  "schema_version": 1,
+  "schema_version": 2,
   "revision": 4,
   "opening_dialogue": ["我們來玩翻牌遊戲。", "先記住每張牌的位置。"],
   "ending_dialogue": ["你全部找到了。"],
   "settings": {
     "memory_seconds": 10,
-    "pair_material_ids": [101, 102, 103],
-    "distractor_material_ids": [104, 105, 106]
+    "pair_material_ids": [101, 102, 103, 104],
+    "distractor_material_ids": [105, 106, 107, 108]
   },
   "materials": [
     { "material_id": 101, "type": "image", "name": "蘋果",
@@ -103,7 +103,7 @@
 | 欄位 | 說明 |
 |---|---|
 | `game_type` | 決定 `settings` 的形狀，見下表。 |
-| `schema_version` | `settings` 的格式版本，目前都是 1。 |
+| `schema_version` | `settings` 的格式版本。MemoryMatch 現在儲存的是 2，較早存下的是 1；其他遊戲都是 1。 |
 | `revision` | 這份配置的修訂版號，老師每次儲存就加一。 |
 | `opening_dialogue`、`ending_dialogue` | 開場與結尾對話，各是一串依序播放的句子，最多 20 句。現在儲存的配置至少一句；較早存下的配置可能是空陣列，遇到空陣列就跳過。 |
 | `settings` | 這款遊戲的設定，裡面以 `material_id` 引用素材。 |
@@ -118,6 +118,11 @@
 | `sort_arena` | `schemas/sort-arena.schema.json` | `examples/unity-game-configuration-sort-arena.json` | `model` |
 | `decision_parkour` | `schemas/decision-parkour.schema.json` | `examples/unity-game-configuration-decision-parkour.json` | `model` |
 | `market_shopping` | `schemas/market-shopping.schema.json` | `examples/unity-game-configuration-market-shopping.json` | `model` |
+
+MemoryMatch 有兩個版本，請依 `schema_version` 處理：
+
+- 版本 2：`pair_material_ids` 是四張正確圖片，同一個種類；`distractor_material_ids` 是四張干擾圖片，種類都和正確圖片不同。Schema 與範例描述的是這個版本。
+- 版本 1：兩個欄位各是三張圖片，沒有種類規則。老師重新儲存後就會變成版本 2。
 
 每個欄位的意思寫在各 Schema 的 `description`。
 

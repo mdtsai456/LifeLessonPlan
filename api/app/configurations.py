@@ -56,7 +56,7 @@ Line = Annotated[
 ]
 Dialogue = Annotated[list[Line], Field(min_length=1, max_length=LIMITS["dialogue_max_lines"])]
 MaterialId = Annotated[int, Field(ge=1)]
-ThreeMaterials = Annotated[list[MaterialId], Field(min_length=3, max_length=3)]
+FourMaterials = Annotated[list[MaterialId], Field(min_length=4, max_length=4)]
 GameType = Literal[
     "memory_match", "decision_parkour", "sort_arena", "pair_vacuum", "market_shopping"
 ]
@@ -79,9 +79,11 @@ class Settings(BaseModel):
 
 
 class MemoryMatchSettings(Settings):
+    """The four correct pictures share one tag, and no distractor has that tag."""
+
     memory_seconds: Annotated[float, Field(gt=0)]
-    pair_material_ids: ThreeMaterials
-    distractor_material_ids: ThreeMaterials
+    pair_material_ids: FourMaterials
+    distractor_material_ids: FourMaterials
 
     @field_validator("memory_seconds")
     @classmethod
@@ -91,9 +93,9 @@ class MemoryMatchSettings(Settings):
         return value
 
     @model_validator(mode="after")
-    def six_different_materials(self) -> "MemoryMatchSettings":
-        if len(set(self.material_ids())) != 6:
-            raise ValueError("六個素材不能重複")
+    def eight_different_materials(self) -> "MemoryMatchSettings":
+        if len(set(self.material_ids())) != 8:
+            raise ValueError("八個素材不能重複")
         return self
 
     def material_ids(self) -> list[int]:
@@ -101,6 +103,13 @@ class MemoryMatchSettings(Settings):
 
     def material_type(self) -> str:
         return "image"
+
+    def check(self, session: Session, tag_of: dict[int, int]) -> None:
+        correct = {tag_of[material_id] for material_id in self.pair_material_ids}
+        if len(correct) != 1:
+            raise ApiError(422, "validation_error", "四張正確圖片必須是同一個種類")
+        if any(tag_of[material_id] in correct for material_id in self.distractor_material_ids):
+            raise ApiError(422, "validation_error", "干擾圖片不能和正確圖片同一個種類")
 
 
 class Question(BaseModel):
@@ -335,8 +344,9 @@ class MarketShoppingSettings(Settings):
 
 
 # One entry per game: its schema version and its settings.
+# Memory match version 1 had three correct pictures and three distractors, of any tag.
 GAMES: dict[str, tuple[int, type[Settings]]] = {
-    "memory_match": (1, MemoryMatchSettings),
+    "memory_match": (2, MemoryMatchSettings),
     "decision_parkour": (1, DecisionParkourSettings),
     "sort_arena": (1, SortArenaSettings),
     "pair_vacuum": (1, PairVacuumSettings),
@@ -563,6 +573,7 @@ def update_configuration(
         .values(
             name=body.name,
             content=stored_content(body, settings),
+            schema_version=GAMES[configuration.game_type][0],
             revision=db.GameConfiguration.revision + 1,
             updated_at=db.now(),
         )

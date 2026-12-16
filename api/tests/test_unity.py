@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -7,11 +8,13 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from httpx import Response
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
-from app import unity
+from app import db, unity
 from tests.conftest import UNITY_KEY as KEY
 from tests.conftest import Clock
-from tests.test_configurations import create, images
+from tests.test_configurations import copy, create, images
 from tests.test_contracts import DOCS, validator
 from tests.test_game_flows import put, tree
 from tests.test_materials import png, upload
@@ -109,7 +112,7 @@ def test_game_configuration_matches_the_contract(
         "materials",
     }
     assert (body["configuration_id"], body["game_type"]) == (configurations[0], "memory_match")
-    assert (body["schema_version"], body["revision"]) == (1, 1)
+    assert (body["schema_version"], body["revision"]) == (2, 1)
     assert body["opening_dialogue"] == ["你好", "我們來玩翻牌"]
     validator("memory-match").validate(body["settings"])
     used = body["settings"]["pair_material_ids"] + body["settings"]["distractor_material_ids"]
@@ -129,9 +132,34 @@ def test_game_configuration_matches_the_contract(
     assert "王小明" not in response.text
 
 
+def test_a_version_one_memory_match_is_served_and_copied_as_it_is(
+    teacher: TestClient, student: int, engine: Engine
+) -> None:
+    ids = images(teacher)
+    created = create(teacher, student, ids).json()
+    three_and_three = {
+        "memory_seconds": 5.0,
+        "pair_material_ids": [ids[0], ids[1], ids[4]],
+        "distractor_material_ids": [ids[2], ids[5], ids[6]],
+    }
+    with Session(engine) as session:
+        row = session.get_one(db.GameConfiguration, created["id"])
+        row.content = json.dumps({**json.loads(row.content), "settings": three_and_three})
+        row.schema_version = 1
+        session.commit()
+
+    served = configuration(teacher, created["id"]).json()
+    assert copy(teacher, created["id"], [student]).status_code == 200
+    listing = teacher.get(f"/api/students/{student}/configurations").json()["items"]
+    duplicate = teacher.get(f"/api/configurations/{listing[1]['id']}").json()
+
+    assert (served["schema_version"], served["settings"]) == (1, three_and_three)
+    assert (duplicate["schema_version"], duplicate["settings"]) == (1, three_and_three)
+
+
 def test_material_urls_download_the_stored_file(teacher: TestClient, student: int) -> None:
     data = png((50, 50))
-    ids = [upload(teacher, data, name="蘋果").json()["id"], *images(teacher, 5)]
+    ids = [upload(teacher, data, name="蘋果").json()["id"], *images(teacher)[1:]]
     created = create(teacher, student, ids).json()
 
     material = configuration(teacher, created["id"]).json()["materials"][0]
@@ -236,14 +264,17 @@ def test_a_renamed_tag_keeps_its_id_and_shows_its_new_name(
     teacher: TestClient, student: int
 ) -> None:
     tag = add_tag(teacher, "文具").json()["id"]
-    ids = images(teacher, tag_id=tag)
+    ids = images(teacher, 4) + images(teacher, 4, tag_id=tag)
     created = create(teacher, student, ids).json()["id"]
     assert teacher.patch(f"/api/tags/{tag}", json={"name": "玩具"}).status_code == 200
 
     materials = configuration(teacher, created).json()["materials"]
 
     assert sorted(material["material_id"] for material in materials) == sorted(ids)
-    assert {(material["tag_id"], material["tag_name"]) for material in materials} == {(tag, "玩具")}
+    assert {(material["tag_id"], material["tag_name"]) for material in materials} == {
+        (1, "蔬菜類"),
+        (tag, "玩具"),
+    }
 
 
 def test_the_limits_come_from_the_settings_file() -> None:

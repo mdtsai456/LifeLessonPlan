@@ -1,5 +1,5 @@
 {
   "memory_seconds": 0,
-  "pair_material_ids": [101, 101, 103],
-  "distractor_material_ids": [104, 105]
+  "pair_material_ids": [101, 101, 103, 104],
+  "distractor_material_ids": [105, 106]
 }

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "memory-match.schema.json",
   "title": "MemoryMatch settings",
-  "description": "schema_version 1。伺服器另外檢查：六個素材互不相同、皆為 image 類型、皆為共用或屬於該老師。",
+  "description": "schema_version 2。伺服器另外檢查：八個素材互不相同、皆為 image 類型、皆為共用或屬於該老師；四張正確圖片同一個種類，干擾圖片都不是那個種類。schema_version 1 的配置是三張正確圖片與三張干擾圖片，沒有種類規則，其餘相同。",
   "type": "object",
   "required": ["memory_seconds", "pair_material_ids", "distractor_material_ids"],
   "additionalProperties": false,
@@ -13,20 +13,20 @@
       "exclusiveMinimum": 0
     },
     "pair_material_ids": {
-      "description": "三組正確配對各自使用的素材。",
-      "$ref": "#/$defs/threeMaterials"
+      "description": "四張正確圖片使用的素材，同一個種類。",
+      "$ref": "#/$defs/fourMaterials"
     },
     "distractor_material_ids": {
-      "description": "三張干擾圖片使用的素材。",
-      "$ref": "#/$defs/threeMaterials"
+      "description": "四張干擾圖片使用的素材，種類都和正確圖片不同。",
+      "$ref": "#/$defs/fourMaterials"
     }
   },
   "$defs": {
-    "threeMaterials": {
+    "fourMaterials": {
       "type": "array",
       "items": { "type": "integer", "minimum": 1 },
-      "minItems": 3,
-      "maxItems": 3,
+      "minItems": 4,
+      "maxItems": 4,
       "uniqueItems": true
     }
   }

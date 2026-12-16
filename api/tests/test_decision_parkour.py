@@ -239,8 +239,8 @@ def test_an_update_cannot_turn_it_into_another_game(
     picture_ids = images(teacher)
     memory_match = {
         "memory_seconds": 5,
-        "pair_material_ids": picture_ids[:3],
-        "distractor_material_ids": picture_ids[3:],
+        "pair_material_ids": picture_ids[:4],
+        "distractor_material_ids": picture_ids[4:],
     }
 
     response = save(teacher, created, settings=memory_match)

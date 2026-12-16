@@ -944,6 +944,7 @@ components:
         | `invalid_game_flow` | 422 | Game Flow 違反結構規則 |
         | `idempotency_key_reused` | 422 | 同一個 `Idempotency-Key` 被用在不同的請求 |
         | `file_too_large` | 413 | 上傳的檔案超過大小上限 |
+        | `request_too_large` | 413 | 請求內容超過大小上限（上傳素材 11 MB，其他 1 MB）。任何帶內容的請求都可能收到，登入檢查之前就會回 |
         | `unsupported_file` | 422 | 檔案不是可接受的格式，或內容損毀 |
         | `revision_conflict` | 409 | 資料已被更新，送出的 `revision` 過期 |
         | `student_limit_reached` | 409 | 會超過每位老師的學生人數上限 |
@@ -973,6 +974,7 @@ components:
         - invalid_game_flow
         - idempotency_key_reused
         - file_too_large
+        - request_too_large
         - unsupported_file
         - revision_conflict
         - student_limit_reached

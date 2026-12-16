@@ -8,6 +8,8 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import Engine
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import (
     auth,
@@ -21,6 +23,7 @@ from app import (
     tasks,
     unity,
 )
+from app.config import CONFIG
 from app.errors import ApiError, error_response, handle_api_error, handle_validation_error
 from app.fal import Fal, Generator
 from app.storage import Storage, make_backup_storage, make_storage
@@ -28,6 +31,56 @@ from app.storage import Storage, make_backup_storage, make_storage
 log = logging.getLogger("uvicorn.error")
 
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
+REQUEST_MAX_BYTES: int = CONFIG["limits"]["request_max_bytes"]
+UPLOAD_REQUEST_MAX_BYTES: int = CONFIG["limits"]["upload_request_max_bytes"]
+
+
+class BodyLimit:
+    """Refuses a request body over its limit without reading the rest of it.
+
+    The body is read before the route runs, so before anyone is asked to log in: without this
+    anybody could fill the memory, or the disk an upload is spooled to.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        upload = scope["method"] == "POST" and scope["path"] == "/api/materials"
+        limit = UPLOAD_REQUEST_MAX_BYTES if upload else REQUEST_MAX_BYTES
+        too_large = error_response(413, "request_too_large", "請求內容太大")
+        declared = Headers(scope=scope).get("content-length", "")
+        if declared.isascii() and declared.isdigit() and int(declared) > limit:
+            await too_large(scope, receive, send)
+            return
+
+        # A body need not say its size, so what arrives is counted as well.
+        received = 0
+        refused = False
+
+        async def counted() -> Message:
+            nonlocal received, refused
+            if refused:
+                return {"type": "http.disconnect"}
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    # Answered here, and the app is told the client has gone: it stops reading.
+                    refused = True
+                    await too_large(scope, receive, send)
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def unless_refused(message: Message) -> None:
+            # Whatever the app says after that has nowhere to go.
+            if not refused:
+                await send(message)
+
+        await self.app(scope, counted, unless_refused)
 
 
 def create_app(
@@ -86,6 +139,9 @@ def create_app(
         ):
             return error_response(403, "csrf_header_missing", "缺少 X-CSRF-Protection 標頭")
         return await call_next(request)
+
+    # Added last, so it is outermost: nothing else reads the body first.
+    app.add_middleware(BodyLimit)
 
     app.include_router(auth.router)
     app.include_router(students.router)

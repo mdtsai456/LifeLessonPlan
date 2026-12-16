@@ -34,7 +34,7 @@ const configuration = (extra: object = {}) => ({
   name: '水果翻牌',
   revision: 3,
   opening_dialogue: ['你好', '開始囉'],
-  ending_dialogue: [],
+  ending_dialogue: ['再見'],
   settings: {
     memory_seconds: 5,
     pair_material_ids: [1, 2, 3],
@@ -73,6 +73,17 @@ function start(path: string, routes: Parameters<typeof fakeServer>[0]) {
 }
 
 const sent = (calls: Call[], method: string) => calls.filter((call) => call.method === method)
+
+function addLine(title: string, text: string) {
+  const panel = screen.getByText(new RegExp(`^${title}（`)).closest('details')!
+  fireEvent.click(within(panel).getByRole('button', { name: '新增一句' }))
+  fireEvent.change(screen.getByLabelText(`${title}第 1 句`), { target: { value: text } })
+}
+
+function addDialogue() {
+  addLine('開場對話', '開始')
+  addLine('結束對話', '做得好')
+}
 
 test('lists a student’s configurations, or says there are none', async () => {
   const { routes } = start('/students/1/configurations', {
@@ -204,11 +215,12 @@ test('creates a configuration from picked materials and dialogue', async () => {
   )
   fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
 
-  const openingPanel = screen.getByText(/開場對話/).closest('details')!
-  fireEvent.click(within(openingPanel).getByRole('button', { name: '新增一句' }))
-  fireEvent.change(screen.getByLabelText('開場對話第 1 句'), {
-    target: { value: '你好' },
-  })
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(screen.getByRole('alert').textContent).toBe('開場對話至少要有一句')
+  addLine('開場對話', '你好')
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(screen.getByRole('alert').textContent).toBe('結束對話至少要有一句')
+  addLine('結束對話', '再見')
 
   routes['POST /api/students/1/configurations'] = {
     status: 422,
@@ -229,7 +241,7 @@ test('creates a configuration from picked materials and dialogue', async () => {
     game_type: 'memory_match',
     name: '新配置',
     opening_dialogue: ['你好'],
-    ending_dialogue: [],
+    ending_dialogue: ['再見'],
     settings: {
       memory_seconds: 5,
       pair_material_ids: [1, 2, 3],
@@ -327,7 +339,7 @@ test('edits an existing configuration: reorder and remove dialogue, then save', 
     name: '水果翻牌',
     revision: 3,
     opening_dialogue: ['開始囉'],
-    ending_dialogue: [],
+    ending_dialogue: ['再見'],
     settings: {
       memory_seconds: 2.5,
       pair_material_ids: [1, 2, 3],
@@ -422,8 +434,8 @@ const parkour = (extra: object = {}) => ({
   game_type: 'decision_parkour',
   name: '水果跑酷',
   revision: 2,
-  opening_dialogue: [],
-  ending_dialogue: [],
+  opening_dialogue: ['開始'],
+  ending_dialogue: ['做得好'],
   settings: {
     theme: '哪一個是水果？',
     speed: 2.5,
@@ -502,14 +514,15 @@ test('creates a DecisionParkour configuration from models, in the order set', as
     fireEvent.click(screen.getByRole('button', { name: `第 ${from} 題上移` }))
   fireEvent.click(screen.getByRole('button', { name: '刪除第 3 題' }))
 
+  addDialogue()
   routes['POST /api/students/1/configurations'] = { status: 201, body: parkour() }
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(await screen.findByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
   expect(sent(calls, 'POST')[0].body).toEqual({
     game_type: 'decision_parkour',
     name: '水果跑酷',
-    opening_dialogue: [],
-    ending_dialogue: [],
+    opening_dialogue: ['開始'],
+    ending_dialogue: ['做得好'],
     settings: {
       theme: '哪一個是水果？',
       speed: 2.5,
@@ -544,8 +557,8 @@ test('edits a DecisionParkour configuration: drag a question, then save', async 
   expect((await screen.findByRole('status')).textContent).toBe('已儲存')
   expect(sent(calls, 'PUT')[0].body).toEqual({
     name: '水果跑酷',
-    opening_dialogue: [],
-    ending_dialogue: [],
+    opening_dialogue: ['開始'],
+    ending_dialogue: ['做得好'],
     revision: 2,
     settings: {
       theme: '哪一個是水果？',
@@ -555,14 +568,29 @@ test('edits a DecisionParkour configuration: drag a question, then save', async 
   })
 })
 
+test('a configuration saved without dialogue cannot be saved again until it has some', async () => {
+  const { calls } = start('/configurations/8', {
+    'GET /api/configurations/8': {
+      status: 200,
+      body: parkour({ opening_dialogue: [], ending_dialogue: [] }),
+    },
+  })
+  await screen.findByRole('heading', { name: '編輯決策跑酷配置' })
+  expect(screen.getAllByText('至少要有一句。')).toHaveLength(2)
+
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(screen.getByRole('alert').textContent).toBe('開場對話至少要有一句')
+  expect(sent(calls, 'PUT')).toHaveLength(0)
+})
+
 const arena = (extra: object = {}) => ({
   id: 9,
   student_id: 1,
   game_type: 'sort_arena',
   name: '分類競技',
   revision: 1,
-  opening_dialogue: [],
-  ending_dialogue: [],
+  opening_dialogue: ['開始'],
+  ending_dialogue: ['做得好'],
   settings: {
     categories: [
       { name: '水果', material_ids: [1, 2] },
@@ -617,14 +645,15 @@ test('creates a SortArena configuration: name the goals and put models in them',
   fireEvent.click(screen.getByRole('button', { name: '從第 1 個分類移除素材 2' }))
   await addModel(1, '模型2')
 
+  addDialogue()
   routes['POST /api/students/1/configurations'] = { status: 201, body: arena() }
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(await screen.findByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
   expect(sent(calls, 'POST')[0].body).toEqual({
     game_type: 'sort_arena',
     name: '分類競技',
-    opening_dialogue: [],
-    ending_dialogue: [],
+    opening_dialogue: ['開始'],
+    ending_dialogue: ['做得好'],
     settings: arena().settings,
   })
 })
@@ -674,8 +703,8 @@ test('edits a SortArena configuration and saves it', async () => {
   expect((await screen.findByRole('status')).textContent).toBe('已儲存')
   expect(sent(calls, 'PUT')[0].body).toEqual({
     name: '分類競技',
-    opening_dialogue: [],
-    ending_dialogue: [],
+    opening_dialogue: ['開始'],
+    ending_dialogue: ['做得好'],
     revision: 1,
     settings: {
       categories: [
@@ -702,8 +731,8 @@ const vacuum = (extra: object = {}) => ({
   game_type: 'pair_vacuum',
   name: '配對吸塵',
   revision: 1,
-  opening_dialogue: [],
-  ending_dialogue: [],
+  opening_dialogue: ['開始'],
+  ending_dialogue: ['做得好'],
   settings: { pair_material_ids: [1, 2, 3], distractor_material_ids: [4, 5, 6] },
   ...extra,
 })
@@ -741,14 +770,15 @@ test('creates a PairVacuum configuration from pair and distractor models', async
   for (const id of [5, 6]) await addTo('干擾', `模型${id}`)
   expect(screen.getByText(/遊戲中會有 9 個物件/)).toBeTruthy()
 
+  addDialogue()
   routes['POST /api/students/1/configurations'] = { status: 201, body: vacuum() }
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(await screen.findByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
   expect(sent(calls, 'POST')[0].body).toEqual({
     game_type: 'pair_vacuum',
     name: '配對吸塵',
-    opening_dialogue: [],
-    ending_dialogue: [],
+    opening_dialogue: ['開始'],
+    ending_dialogue: ['做得好'],
     settings: vacuum().settings,
   })
 })
@@ -779,8 +809,8 @@ test('edits a PairVacuum configuration: no more than nine of each', async () => 
   expect((await screen.findByRole('status')).textContent).toBe('已儲存')
   expect(sent(calls, 'PUT')[0].body).toEqual({
     name: '配對吸塵',
-    opening_dialogue: [],
-    ending_dialogue: [],
+    opening_dialogue: ['開始'],
+    ending_dialogue: ['做得好'],
     revision: 1,
     settings: {
       pair_material_ids: [1, 2, 3, 4, 5, 6, 7, 8],
@@ -795,8 +825,8 @@ const market = (settings: object = {}) => ({
   game_type: 'market_shopping',
   name: '買水果',
   revision: 1,
-  opening_dialogue: [],
-  ending_dialogue: [],
+  opening_dialogue: ['開始'],
+  ending_dialogue: ['做得好'],
   settings: {
     mode: 'order_list',
     slots: [
@@ -876,14 +906,15 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   expect(alertText()).toBe('商品數量條件要選一個商品')
   fireEvent.click(screen.getByRole('button', { name: '第 3 個條件算素材 1' }))
 
+  addDialogue()
   routes['POST /api/students/1/configurations'] = { status: 201, body: market() }
   save()
   expect(await screen.findByRole('heading', { name: '小明 的遊戲配置' })).toBeTruthy()
   expect(sent(calls, 'POST')[0].body).toEqual({
     game_type: 'market_shopping',
     name: '買水果',
-    opening_dialogue: [],
-    ending_dialogue: [],
+    opening_dialogue: ['開始'],
+    ending_dialogue: ['做得好'],
     settings: {
       mode: 'order_list_budget',
       slots: [
@@ -938,8 +969,8 @@ test('edits a MarketShopping configuration: a product taken off display leaves t
   )
   expect(sent(calls, 'PUT')[0].body).toEqual({
     name: '買水果',
-    opening_dialogue: [],
-    ending_dialogue: [],
+    opening_dialogue: ['開始'],
+    ending_dialogue: ['做得好'],
     revision: 1,
     settings: {
       mode: 'order_list',

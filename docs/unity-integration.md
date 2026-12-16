@@ -105,7 +105,7 @@
 | `game_type` | 決定 `settings` 的形狀，見下表。 |
 | `schema_version` | `settings` 的格式版本，目前都是 1。 |
 | `revision` | 這份配置的修訂版號，老師每次儲存就加一。 |
-| `opening_dialogue`、`ending_dialogue` | 開場與結尾對話，各是一串依序播放的句子，最多 20 句。空陣列表示跳過。 |
+| `opening_dialogue`、`ending_dialogue` | 開場與結尾對話，各是一串依序播放的句子，最多 20 句。現在儲存的配置至少一句；較早存下的配置可能是空陣列，遇到空陣列就跳過。 |
 | `settings` | 這款遊戲的設定，裡面以 `material_id` 引用素材。 |
 | `materials` | `settings` 引用到的每個素材，各列一次。 |
 

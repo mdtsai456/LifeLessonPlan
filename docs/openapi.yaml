@@ -1064,7 +1064,9 @@ components:
       enum: [memory_match, decision_parkour, sort_arena, pair_vacuum, market_shopping]
 
     Dialogue:
-      description: 依序播放的句子。空陣列表示跳過。
+      description: >-
+        依序播放的句子。新增與儲存配置時至少一句；這條規則之前存下的配置可能是空陣列，
+        Unity 讀到空陣列時跳過這段對話。
       type: array
       items: { type: string, minLength: 1 }
 

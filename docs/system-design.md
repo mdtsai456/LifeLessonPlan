@@ -18,7 +18,7 @@
 7. 所有主鍵都是自動遞增的整數，刪除後不重用。Material ID 與 Configuration ID 就是主鍵。
 8. 標頭與 Cookie 的名稱：Cookie `session`、防 CSRF 的 `X-CSRF-Protection: 1`、防重複的 `Idempotency-Key`。
 9. 老師端 API 的錯誤在 `{code, message}` 之外，可以多帶一個 `details` 陣列，用來指出有問題的欄位或 Game Flow 節點。Unity API 的錯誤仍然只有 `{code, message}`。
-10. 設定檔中三個設計文件沒有給值的數字：JPEG 品質 90、超市每個插槽最多 10 件、貼上名單一次最多 40 行。
+10. 設定檔中兩個設計文件沒有給值的數字：JPEG 品質 90、貼上名單一次最多 40 行。
 
 ## 2. 資料表
 

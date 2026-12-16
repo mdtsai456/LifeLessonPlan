@@ -1174,7 +1174,8 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   for (let item = 20; item >= 3; item--)
     fireEvent.click(screen.getByRole('button', { name: `從購物清單移除第 ${item} 項（素材 1）` }))
 
-  fireEvent.click(screen.getByLabelText('清單加條件：先買完清單，再滿足條件'))
+  fireEvent.click(screen.getByRole('button', { name: '清單加條件' }))
+  expect(screen.getByText('先買完清單，再滿足條件')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('素材 1 的價格'), { target: { value: '35' } })
   fireEvent.change(screen.getByLabelText('素材 2 的價格'), { target: { value: '20' } })
   save()
@@ -1249,8 +1250,12 @@ test('edits a MarketShopping configuration: a product taken off display leaves t
     'GET /api/configurations/11': { status: 200, body: market() },
   })
   expect(await screen.findByRole('heading', { name: '編輯超市購物配置' })).toBeTruthy()
-  expect((screen.getByLabelText('照清單買：依序買完購物清單') as HTMLInputElement).checked).toBe(
-    true,
+  expect(
+    within(screen.getByRole('group', { name: '遊戲模式' })).getByRole('button', { pressed: true })
+      .textContent,
+  ).toBe('照清單買')
+  expect(screen.getByRole('group', { name: '遊戲模式' })).toHaveAccessibleDescription(
+    '依序買完購物清單',
   )
   expect(screen.queryByText('商品價格（新臺幣）')).toBeNull()
   expect(screen.queryByRole('button', { name: '新增條件' })).toBeNull()

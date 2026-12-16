@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { api } from './api.ts'
 import { Menu } from './menu.tsx'
 
@@ -14,10 +14,11 @@ export const MAX_PRICE = 10000
 export const MAX_CONDITIONS = 10
 export const MAX_VALUE = 100000
 
+// The name on the button, and what the mode asks of the student.
 const MODES = {
-  order_list: '照清單買：依序買完購物清單',
-  budget: '自由購買：結帳時滿足條件',
-  order_list_budget: '清單加條件：先買完清單，再滿足條件',
+  order_list: ['照清單買', '依序買完購物清單'],
+  budget: ['自由購買', '結帳時滿足條件'],
+  order_list_budget: ['清單加條件', '先買完清單，再滿足條件'],
 }
 const TYPES = {
   category_subtotal: '某個分類的總額',
@@ -151,6 +152,7 @@ export function MarketFields(props: {
 }) {
   const { market, onChange } = props
   const [tags, setTags] = useState<Tag[] | null>([])
+  const modeHint = useId()
   useEffect(() => {
     api<{ items: Tag[] }>('/api/tags').then(
       (result) => setTags(result.items),
@@ -167,19 +169,21 @@ export function MarketFields(props: {
 
   return (
     <>
-      <fieldset>
+      <fieldset aria-describedby={modeHint}>
         <legend>遊戲模式</legend>
-        {Object.entries(MODES).map(([mode, label]) => (
-          <label key={mode} className="check">
-            <input
-              type="radio"
-              name="mode"
-              checked={market.mode === mode}
-              onChange={() => onChange({ ...market, mode: mode as Mode })}
-            />
-            {label}
-          </label>
-        ))}
+        <div className="segmented">
+          {Object.entries(MODES).map(([mode, [name]]) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={market.mode === mode}
+              onClick={() => onChange({ ...market, mode: mode as Mode })}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <p id={modeHint}>{MODES[market.mode][1]}</p>
       </fieldset>
 
       {AREAS.map((area) => (

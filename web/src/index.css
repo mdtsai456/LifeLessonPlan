@@ -1014,6 +1014,10 @@ progress {
   background: var(--tint);
 }
 
+.panel .config-card:has(input:disabled) {
+  cursor: not-allowed;
+}
+
 .config-card svg {
   flex: none;
   width: 2rem;

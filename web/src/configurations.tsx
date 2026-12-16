@@ -24,7 +24,7 @@ import { useEditor } from './editor.ts'
 import { useSubmissionKey } from './submission-key.ts'
 
 type Student = { id: number; code: string; display_name: string }
-type Summary = { id: number; game_type: string; name: string }
+type Summary = { id: number; game_type: string; name: string; needs_dialogue?: boolean }
 type PairVacuum = { pair_material_ids: number[]; distractor_material_ids: number[] }
 type MemoryMatch = PairVacuum & { memory_seconds: number }
 type DecisionParkour = {
@@ -134,7 +134,10 @@ export function ConfigurationsPage() {
               <span className="name">
                 {item.name}
                 <br />
-                <small>{GAME_NAMES[item.game_type] ?? item.game_type}</small>
+                <small>
+                  {GAME_NAMES[item.game_type] ?? item.game_type}
+                  {item.needs_dialogue && '・缺對話，補齊後才能加入遊戲流程'}
+                </small>
               </span>
               <Link to={`/configurations/${item.id}`}>編輯</Link>
               <button type="button" onClick={() => setCopying(item)}>

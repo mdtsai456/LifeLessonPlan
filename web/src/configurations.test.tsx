@@ -101,6 +101,22 @@ test('lists a student’s configurations, or says there are none', async () => {
   expect(await screen.findByText(/^還沒有配置。/)).toBeTruthy()
 })
 
+test('the list marks a configuration that still has no dialogue', async () => {
+  start('/students/1/configurations', {
+    'GET /api/students': STUDENTS,
+    'GET /api/students/1/configurations': listOf(SUMMARY, {
+      id: 8,
+      game_type: 'decision_parkour',
+      name: '舊跑酷',
+      revision: 1,
+      needs_dialogue: true,
+    }),
+  })
+  const old = (await screen.findByText('舊跑酷')).closest('li')
+  expect(old).toHaveTextContent('缺對話，補齊後才能加入遊戲流程')
+  expect(screen.getByText('水果翻牌').closest('li')).not.toHaveTextContent('缺對話')
+})
+
 test('does not delete when the teacher cancels, and shows why a delete failed', async () => {
   const { routes, calls } = start('/students/1/configurations', {
     'GET /api/students': STUDENTS,

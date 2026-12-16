@@ -5,8 +5,9 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
+from sqlalchemy import Engine
 
-from tests.test_configurations import create, images
+from tests.test_configurations import create, empty_opening, images
 from tests.test_contracts import validator
 from tests.test_students import add as add_student
 
@@ -268,6 +269,25 @@ def test_configuration_not_owned(
     }
     flow["nodes"][1]["configuration_id"] = 9999
     assert codes(put(teacher, student, flow)) == {("configuration_not_owned", "g1")}
+
+
+def test_a_configuration_without_dialogue_cannot_be_used_until_it_has_some(
+    teacher: TestClient, student: int, flow: Flow, configurations: list[int], engine: Engine
+) -> None:
+    assert put(teacher, student, flow).status_code == 200
+    empty_opening(engine, configurations[1])
+
+    assert codes(put(teacher, student, {**flow, "revision": 1})) == {
+        ("configuration_needs_dialogue", "g2")
+    }
+
+    old = teacher.get(f"/api/configurations/{configurations[1]}").json()
+    content = {name: old[name] for name in ("name", "ending_dialogue", "settings", "revision")}
+    saved = teacher.put(
+        f"/api/configurations/{configurations[1]}", json={**content, "opening_dialogue": ["你好"]}
+    )
+    assert saved.status_code == 200, saved.text
+    assert put(teacher, student, {**flow, "revision": 1}).status_code == 200
 
 
 def test_a_configuration_in_the_flow_cannot_be_deleted(

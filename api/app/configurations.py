@@ -374,6 +374,12 @@ class CopyTargets(BaseModel):
         return value
 
 
+def needs_dialogue(content: str) -> bool:
+    """Whether a configuration saved before dialogue was required still lacks some."""
+    stored = json.loads(content)
+    return not (stored["opening_dialogue"] and stored["ending_dialogue"])
+
+
 def summary(configuration: db.GameConfiguration, in_game_flow: bool) -> dict[str, Any]:
     return {
         "id": configuration.id,
@@ -381,6 +387,7 @@ def summary(configuration: db.GameConfiguration, in_game_flow: bool) -> dict[str
         "name": configuration.name,
         "revision": configuration.revision,
         "in_game_flow": in_game_flow,
+        "needs_dialogue": needs_dialogue(configuration.content),
         "updated_at": configuration.updated_at.replace(tzinfo=UTC).isoformat(),
     }
 

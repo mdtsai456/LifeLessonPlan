@@ -2,12 +2,18 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { GAME_CARDS, GAME_ICONS, GAME_NAMES } from './games.ts'
 
-export type Summary = { id: number; name: string; game_type: string }
+export type Summary = {
+  id: number
+  name: string
+  game_type: string
+  needs_dialogue?: boolean
+}
 
 const RANK = new Map(GAME_CARDS.map(({ type }, index) => [type, index]))
 
 // The student's configurations as cards: one to tick, or several. The search and the
-// filter only hide cards; what is ticked stays ticked.
+// filter only hide cards; what is ticked stays ticked. One still missing dialogue cannot be
+// ticked, but one already in the flow can be taken out.
 export function Picker(props: {
   configurations: Summary[]
   many: boolean
@@ -71,12 +77,14 @@ export function Picker(props: {
                 type={props.many ? 'checkbox' : 'radio'}
                 name="configuration"
                 checked={props.chosen.includes(item.id)}
+                disabled={item.needs_dialogue && !props.chosen.includes(item.id)}
                 onChange={(event) => toggle(item.id, event.target.checked)}
               />
               <Icon weight="fill" aria-hidden />
               <span>
                 <strong>{item.name}</strong>
                 <small>{GAME_NAMES[item.game_type]}</small>
+                {item.needs_dialogue && <small>缺對話，補齊後才能加入</small>}
               </span>
             </label>
           )

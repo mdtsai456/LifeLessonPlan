@@ -58,6 +58,14 @@ def save(client: TestClient, configuration: dict[str, Any], **changes: Any) -> R
     return response
 
 
+def empty_opening(engine: Engine, configuration_id: int) -> None:
+    """Make the configuration one saved before dialogue was required."""
+    with Session(engine) as session:
+        row = session.get_one(db.GameConfiguration, configuration_id)
+        row.content = json.dumps({**json.loads(row.content), "opening_dialogue": []})
+        session.commit()
+
+
 @pytest.fixture
 def ids(teacher: TestClient) -> list[int]:
     return images(teacher)
@@ -89,6 +97,7 @@ def test_create_read_and_list(teacher: TestClient, student: int, ids: list[int])
             "name": "第一關",
             "revision": 1,
             "in_game_flow": False,
+            "needs_dialogue": False,
             "updated_at": created["updated_at"],
         }
     ]
@@ -236,14 +245,17 @@ def test_a_configuration_saved_before_dialogue_was_required_still_loads(
     teacher: TestClient, student: int, ids: list[int], engine: Engine
 ) -> None:
     created = create(teacher, student, ids).json()
-    with Session(engine) as session:
-        row = session.get_one(db.GameConfiguration, created["id"])
-        row.content = json.dumps({**json.loads(row.content), "opening_dialogue": []})
-        session.commit()
+    complete = create(teacher, student, ids, name="第二關").json()
+    empty_opening(engine, created["id"])
 
     old = teacher.get(f"/api/configurations/{created['id']}").json()
 
     assert old["opening_dialogue"] == []
+    listing = teacher.get(f"/api/students/{student}/configurations").json()["items"]
+    assert [(item["id"], item["needs_dialogue"]) for item in listing] == [
+        (created["id"], True),
+        (complete["id"], False),
+    ]
     assert save(teacher, old).status_code == 422
     assert save(teacher, old, opening_dialogue=["你好"]).status_code == 200
 

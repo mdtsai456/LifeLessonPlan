@@ -3,8 +3,7 @@ import { useRef } from 'react'
 export type Slot = number | null
 export type Question = { key: number; correct: Slot; distractors: Slot[] }
 
-const MIN_QUESTIONS = 3
-const MAX_QUESTIONS = 9
+export const QUESTIONS = 6
 const SLOT_NAMES = ['正確物件', '干擾物件 1', '干擾物件 2']
 
 let nextKey = 0
@@ -62,9 +61,7 @@ export function ParkourFields(props: {
         />
       </label>
       <fieldset>
-        <legend>
-          題目（{questions.length} 題，{MIN_QUESTIONS} 到 {MAX_QUESTIONS} 題）
-        </legend>
+        <legend>題目</legend>
         <p>
           <small>
             依這裡的順序出題，可以拖曳或用上移、下移調整。三個物件會由遊戲隨機排在左、中、右跑道。
@@ -118,26 +115,10 @@ export function ParkourFields(props: {
                 >
                   下移
                 </button>
-                <button
-                  className="danger"
-                  type="button"
-                  aria-label={`刪除第 ${index + 1} 題`}
-                  disabled={questions.length <= MIN_QUESTIONS}
-                  onClick={() => onQuestions(questions.filter((_, at) => at !== index))}
-                >
-                  刪除
-                </button>
               </span>
             </li>
           ))}
         </ol>
-        <button
-          type="button"
-          disabled={questions.length >= MAX_QUESTIONS}
-          onClick={() => onQuestions([...questions, newQuestion()])}
-        >
-          新增一題
-        </button>
       </fieldset>
     </>
   )

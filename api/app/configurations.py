@@ -121,7 +121,7 @@ class DecisionParkourSettings(Settings):
     speed: Annotated[float, Field(gt=0, allow_inf_nan=False)]
     questions: Annotated[
         list[Question],
-        Field(min_length=PARKOUR["min_questions"], max_length=PARKOUR["max_questions"]),
+        Field(min_length=PARKOUR["questions"], max_length=PARKOUR["questions"]),
     ]
 
     def material_ids(self) -> list[int]:

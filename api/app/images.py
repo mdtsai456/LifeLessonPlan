@@ -23,27 +23,27 @@ class Processed:
     extension: str
 
 
-def encode(image: Image.Image, transparent: bool) -> bytes:
+def encode(image: Image.Image, as_png: bool) -> bytes:
     buffer = io.BytesIO()
-    if transparent:
+    if as_png:
         image.save(buffer, "PNG", optimize=True)
     else:
         image.save(buffer, "JPEG", quality=IMAGES["jpeg_quality"])
     return buffer.getvalue()
 
 
-def process(upload: bytes) -> Processed:
+def process(upload: bytes, always_png: bool = False) -> Processed:
     """Check an uploaded image and re-encode it with its thumbnail.
 
-    Images with any see-through pixel become PNG, the rest JPEG. The long edge
-    is reduced to the configured maximum. Re-encoding also drops metadata.
+    Images with any see-through pixel become PNG, the rest JPEG; with always_png, all become
+    PNG. The long edge is reduced to the configured maximum. Re-encoding also drops metadata.
     Only a few are processed at a time; the others wait.
     """
     with turns:
-        return convert(upload)
+        return convert(upload, always_png)
 
 
-def convert(upload: bytes) -> Processed:
+def convert(upload: bytes, always_png: bool) -> Processed:
     try:
         with Image.open(io.BytesIO(upload)) as probe:
             if probe.format not in ACCEPTED:
@@ -61,16 +61,16 @@ def convert(upload: bytes) -> Processed:
         raise ApiError(422, "unsupported_file", "檔案不是可用的圖片，或內容已損毀") from None
 
     lowest_alpha, _ = cast(tuple[int, int], image.getchannel("A").getextrema())
-    transparent = lowest_alpha < 255
-    if not transparent:
+    as_png = always_png or lowest_alpha < 255
+    if not as_png:
         image = image.convert("RGB")
     limit = IMAGES["max_long_edge"]
     image.thumbnail((limit, limit), Image.Resampling.LANCZOS)
     thumbnail = image.copy()
     thumbnail.thumbnail((IMAGES["thumbnail_size"],) * 2, Image.Resampling.LANCZOS)
     return Processed(
-        data=encode(image, transparent),
-        thumbnail=encode(thumbnail, transparent),
-        content_type="image/png" if transparent else "image/jpeg",
-        extension="png" if transparent else "jpg",
+        data=encode(image, as_png),
+        thumbnail=encode(thumbnail, as_png),
+        content_type="image/png" if as_png else "image/jpeg",
+        extension="png" if as_png else "jpg",
     )

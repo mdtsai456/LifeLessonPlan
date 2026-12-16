@@ -10,7 +10,7 @@ Unity 透過 Get Game Configuration 的回應取得素材。每個素材是 `{ma
 
 | 項目 | 規格 |
 |---|---|
-| 格式 | 含透明像素的圖片為 PNG，其餘為 JPEG。待確認：Unity 兩種都能在執行時載入。 |
+| 格式 | 生成的圖片一律為 PNG。上傳的圖片含透明像素時為 PNG，其餘為 JPEG。待確認：Unity 兩種都能在執行時載入。 |
 | 判斷格式 | 下載回應的 `Content-Type` 為 `image/png` 或 `image/jpeg`，網址路徑的副檔名為 `.png` 或 `.jpg`。 |
 | 尺寸 | 長邊最多 2048 像素。長寬比不固定，維持老師上傳時的比例。 |
 | 色彩 | sRGB，8 位元。PNG 為 RGBA。 |

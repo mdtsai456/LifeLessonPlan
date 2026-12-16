@@ -33,8 +33,11 @@ const configuration = (extra: object = {}) => ({
   game_type: 'memory_match',
   name: '水果翻牌',
   revision: 3,
-  opening_dialogue: ['你好', '開始囉'],
-  ending_dialogue: ['再見'],
+  opening_dialogue: [
+    { speaker: 'teacher', text: '你好' },
+    { speaker: 'teacher', text: '開始囉' },
+  ],
+  ending_dialogue: [{ speaker: 'teacher', text: '再見' }],
   settings: {
     memory_seconds: 5,
     pair_material_ids: [1, 2, 3, 4],
@@ -281,8 +284,8 @@ test('creates a configuration from picked materials and dialogue', async () => {
   expect(posts[1].body).toEqual({
     game_type: 'memory_match',
     name: '新配置',
-    opening_dialogue: ['你好'],
-    ending_dialogue: ['再見'],
+    opening_dialogue: [{ speaker: 'teacher', text: '你好' }],
+    ending_dialogue: [{ speaker: 'teacher', text: '再見' }],
     settings: {
       memory_seconds: 5,
       pair_material_ids: [1, 2, 3, 4],
@@ -456,6 +459,39 @@ test('the picker shows an error when materials cannot be loaded', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe('連線失敗，請再試一次')
 })
 
+test('each line says who speaks: a new line keeps the last speaker, and it moves with its line', async () => {
+  const { calls } = start('/configurations/7', {
+    'GET /api/configurations/7': { status: 200, body: configuration() },
+    ...PICTURES,
+    'PUT /api/configurations/7': { status: 200, body: configuration({ revision: 4 }) },
+  })
+  await screen.findByLabelText('配置名稱')
+  const speakers = () =>
+    screen
+      .getAllByLabelText(/開場對話第 \d+ 句誰說/)
+      .map((select) => (select as HTMLSelectElement).value)
+  expect(speakers()).toEqual(['teacher', 'teacher'])
+
+  fireEvent.change(screen.getByLabelText('開場對話第 2 句誰說'), { target: { value: 'student' } })
+  const panel = screen.getByRole('group', { name: /開場對話/ })
+  fireEvent.click(within(panel).getByRole('button', { name: '新增一句' }))
+  expect(speakers()).toEqual(['teacher', 'student', 'student'])
+  fireEvent.change(screen.getByLabelText('開場對話第 3 句'), { target: { value: '好' } })
+  fireEvent.click(within(panel).getAllByRole('button', { name: '上移' })[1])
+  expect(speakers()).toEqual(['student', 'teacher', 'student'])
+
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect((await screen.findByRole('status')).textContent).toBe('已儲存')
+  expect(sent(calls, 'PUT')[0].body).toMatchObject({
+    opening_dialogue: [
+      { speaker: 'student', text: '開始囉' },
+      { speaker: 'teacher', text: '你好' },
+      { speaker: 'student', text: '好' },
+    ],
+    ending_dialogue: [{ speaker: 'teacher', text: '再見' }],
+  })
+})
+
 test('edits an existing configuration: reorder and remove dialogue, then save', async () => {
   const { calls } = start('/configurations/7', {
     'GET /api/configurations/7': { status: 200, body: configuration() },
@@ -467,7 +503,9 @@ test('edits an existing configuration: reorder and remove dialogue, then save', 
   })
   expect(((await screen.findByLabelText('配置名稱')) as HTMLInputElement).value).toBe('水果翻牌')
   const texts = () =>
-    screen.getAllByLabelText(/開場對話第/).map((area) => (area as HTMLTextAreaElement).value)
+    screen
+      .getAllByLabelText(/開場對話第 \d+ 句$/)
+      .map((area) => (area as HTMLTextAreaElement).value)
   expect(texts()).toEqual(['你好', '開始囉'])
 
   const first = screen.getByLabelText('開場對話第 1 句')
@@ -487,8 +525,8 @@ test('edits an existing configuration: reorder and remove dialogue, then save', 
   expect(sent(calls, 'PUT')[0].body).toEqual({
     name: '水果翻牌',
     revision: 3,
-    opening_dialogue: ['開始囉'],
-    ending_dialogue: ['再見'],
+    opening_dialogue: [{ speaker: 'teacher', text: '開始囉' }],
+    ending_dialogue: [{ speaker: 'teacher', text: '再見' }],
     settings: {
       memory_seconds: 2.5,
       pair_material_ids: [1, 2, 3, 4],
@@ -593,8 +631,8 @@ const parkour = (extra: object = {}) => ({
   game_type: 'decision_parkour',
   name: '水果跑酷',
   revision: 2,
-  opening_dialogue: ['開始'],
-  ending_dialogue: ['做得好'],
+  opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+  ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
   settings: {
     theme: '哪一個是水果？',
     speed: 2.5,
@@ -673,8 +711,8 @@ test('creates a DecisionParkour configuration from models, in the order set', as
   expect(sent(calls, 'POST')[0].body).toEqual({
     game_type: 'decision_parkour',
     name: '水果跑酷',
-    opening_dialogue: ['開始'],
-    ending_dialogue: ['做得好'],
+    opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+    ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
     settings: {
       theme: '哪一個是水果？',
       speed: 2.5,
@@ -701,8 +739,8 @@ test('edits a DecisionParkour configuration: drag a question, then save', async 
   expect((await screen.findByRole('status')).textContent).toBe('已儲存')
   expect(sent(calls, 'PUT')[0].body).toEqual({
     name: '水果跑酷',
-    opening_dialogue: ['開始'],
-    ending_dialogue: ['做得好'],
+    opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+    ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
     revision: 2,
     settings: {
       theme: '哪一個是水果？',
@@ -738,8 +776,8 @@ const arena = (extra: object = {}) => ({
   game_type: 'sort_arena',
   name: '分類競技',
   revision: 1,
-  opening_dialogue: ['開始'],
-  ending_dialogue: ['做得好'],
+  opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+  ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
   settings: {
     categories: [
       { name: '水果', material_ids: [1, 2] },
@@ -804,8 +842,8 @@ test('creates a SortArena configuration: name the four goals and put models in t
   expect(sent(calls, 'POST')[0].body).toEqual({
     game_type: 'sort_arena',
     name: '分類競技',
-    opening_dialogue: ['開始'],
-    ending_dialogue: ['做得好'],
+    opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+    ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
     settings: arena().settings,
   })
 })
@@ -850,8 +888,8 @@ test('edits a SortArena configuration and saves it', async () => {
   expect((await screen.findByRole('status')).textContent).toBe('已儲存')
   expect(sent(calls, 'PUT')[0].body).toEqual({
     name: '分類競技',
-    opening_dialogue: ['開始'],
-    ending_dialogue: ['做得好'],
+    opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+    ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
     revision: 1,
     settings: {
       categories: [
@@ -879,8 +917,8 @@ const vacuum = (extra: object = {}) => ({
   game_type: 'pair_vacuum',
   name: '配對吸塵',
   revision: 1,
-  opening_dialogue: ['開始'],
-  ending_dialogue: ['做得好'],
+  opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+  ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
   settings: { pair_material_ids: [1, 2, 3], distractor_material_ids: [4, 5, 6] },
   ...extra,
 })
@@ -925,8 +963,8 @@ test('creates a PairVacuum configuration from pair and distractor models', async
   expect(sent(calls, 'POST')[0].body).toEqual({
     game_type: 'pair_vacuum',
     name: '配對吸塵',
-    opening_dialogue: ['開始'],
-    ending_dialogue: ['做得好'],
+    opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+    ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
     settings: vacuum().settings,
   })
 })
@@ -957,8 +995,8 @@ test('edits a PairVacuum configuration: no more than nine of each', async () => 
   expect((await screen.findByRole('status')).textContent).toBe('已儲存')
   expect(sent(calls, 'PUT')[0].body).toEqual({
     name: '配對吸塵',
-    opening_dialogue: ['開始'],
-    ending_dialogue: ['做得好'],
+    opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+    ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
     revision: 1,
     settings: {
       pair_material_ids: [1, 2, 3, 4, 5, 6, 7, 8],
@@ -973,8 +1011,8 @@ const market = (settings: object = {}) => ({
   game_type: 'market_shopping',
   name: '買水果',
   revision: 1,
-  opening_dialogue: ['開始'],
-  ending_dialogue: ['做得好'],
+  opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+  ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
   settings: {
     mode: 'order_list',
     slots: [
@@ -1061,8 +1099,8 @@ test('creates a MarketShopping configuration with a list and conditions', async 
   expect(sent(calls, 'POST')[0].body).toEqual({
     game_type: 'market_shopping',
     name: '買水果',
-    opening_dialogue: ['開始'],
-    ending_dialogue: ['做得好'],
+    opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+    ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
     settings: {
       mode: 'order_list_budget',
       slots: [
@@ -1117,8 +1155,8 @@ test('edits a MarketShopping configuration: a product taken off display leaves t
   )
   expect(sent(calls, 'PUT')[0].body).toEqual({
     name: '買水果',
-    opening_dialogue: ['開始'],
-    ending_dialogue: ['做得好'],
+    opening_dialogue: [{ speaker: 'teacher', text: '開始' }],
+    ending_dialogue: [{ speaker: 'teacher', text: '做得好' }],
     revision: 1,
     settings: {
       mode: 'order_list',

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app import db, shopping
 from app.auth import current_teacher
 from app.config import CONFIG
+from app.dialogue import loaded
 from app.errors import ApiError, broken_rule, validation_details
 from app.idempotency import IdempotencyKey, run_once
 from app.materials import visible_to
@@ -48,12 +49,21 @@ Name = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=LIMITS["name_max_length"]),
 ]
-Line = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True, min_length=1, max_length=LIMITS["dialogue_line_max_length"]
-    ),
-]
+Speaker = Literal["teacher", "student"]
+
+
+class Line(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    speaker: Speaker
+    text: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=LIMITS["dialogue_line_max_length"]
+        ),
+    ]
+
+
 Dialogue = Annotated[list[Line], Field(min_length=1, max_length=LIMITS["dialogue_max_lines"])]
 MaterialId = Annotated[int, Field(ge=1)]
 FourMaterials = Annotated[list[MaterialId], Field(min_length=4, max_length=4)]
@@ -410,7 +420,7 @@ def to_json(configuration: db.GameConfiguration) -> dict[str, Any]:
         "schema_version": configuration.schema_version,
         "revision": configuration.revision,
         "name": configuration.name,
-        **json.loads(configuration.content),
+        **loaded(configuration.content),
         "created_at": configuration.created_at.replace(tzinfo=UTC).isoformat(),
         "updated_at": configuration.updated_at.replace(tzinfo=UTC).isoformat(),
     }
@@ -471,8 +481,8 @@ def checked_settings(
 def stored_content(body: Content, settings: Settings) -> str:
     return json.dumps(
         {
-            "opening_dialogue": body.opening_dialogue,
-            "ending_dialogue": body.ending_dialogue,
+            "opening_dialogue": [line.model_dump() for line in body.opening_dialogue],
+            "ending_dialogue": [line.model_dump() for line in body.ending_dialogue],
             "settings": settings.model_dump(),
         },
         ensure_ascii=False,

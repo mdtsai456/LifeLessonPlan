@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app import db
 from app.config import CONFIG
+from app.dialogue import loaded
 from app.errors import ApiError
 
 UNITY = CONFIG["unity"]
@@ -140,7 +141,7 @@ def get_game_configuration(
         "game_type": configuration.game_type,
         "schema_version": configuration.schema_version,
         "revision": configuration.revision,
-        **json.loads(configuration.content),
+        **loaded(configuration.content),
         "materials": [
             {
                 "material_id": material.id,

@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from './api.ts'
-import { AuthProvider, step } from './auth.tsx'
+import { AuthProvider, step, teacherOf, useAuth } from './auth.tsx'
 import type { Session } from './auth.tsx'
+import { useEditor } from './editor.ts'
+import { useRequest } from './request.ts'
 import { fakeServer, UNAUTHENTICATED } from './test-server.ts'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -66,6 +68,60 @@ test('when the session expires, logging in again keeps the unsaved edits', async
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(await screen.findByText('已儲存')).toBeInTheDocument()
   expect(calls.at(-1)?.body).toEqual({ text: '還沒存的內容' })
+})
+
+function Listing() {
+  const { state } = useRequest(() => api<{ name: string }>('/api/thing'))
+  if (state.status === 'unavailable') return <p role="alert">{state.error}</p>
+  return <p>{state.status === 'loading' ? '載入中…' : `清單：${state.data.name}`}</p>
+}
+
+function Form() {
+  const { state, loaded, loadFailed, retries } = useEditor('loading')
+  const [name, setName] = useState('')
+  useEffect(() => {
+    api<{ name: string }>('/api/thing').then((thing) => {
+      setName(thing.name)
+      loaded()
+    }, loadFailed)
+  }, [loaded, loadFailed, retries])
+  if (state.status === 'unavailable') return <p role="alert">{state.error}</p>
+  return <p>{state.status === 'loading' ? '載入中…' : `表單：${name}`}</p>
+}
+
+/** As in the app, pages are there only for a teacher who is, or was, signed in. */
+function Pages() {
+  if (!teacherOf(useAuth().session)) return null
+  return (
+    <>
+      <Listing />
+      <Form />
+    </>
+  )
+}
+
+test('a page that could not load because the session had run out loads after logging in again', async () => {
+  const routes = {
+    'GET /api/auth/me': { status: 200, body: { username: 'Teacher001' } },
+    'GET /api/thing': UNAUTHENTICATED,
+    'POST /api/auth/login': { status: 200, body: { username: 'Teacher001' } },
+  }
+  fakeServer(routes)
+  render(
+    <AuthProvider>
+      <Pages />
+    </AuthProvider>,
+  )
+  await screen.findByRole('dialog', { name: '登入已過期，請重新登入' })
+  expect(screen.getAllByRole('alert')).toHaveLength(2)
+
+  routes['GET /api/thing'] = { status: 200, body: { name: '蘋果' } }
+  fireEvent.change(screen.getByLabelText('密碼'), { target: { value: 'secret' } })
+  fireEvent.click(screen.getByRole('button', { name: '登入' }))
+
+  expect(await screen.findByText('清單：蘋果')).toBeInTheDocument()
+  expect(await screen.findByText('表單：蘋果')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 test('a wrong password in the re-login dialog keeps the dialog and the edits', async () => {

@@ -1,5 +1,6 @@
-import { useCallback, useReducer } from 'react'
+import { useCallback, useEffect, useEffectEvent, useReducer } from 'react'
 import { ApiError } from './api.ts'
+import { useSignIns } from './auth.tsx'
 import { messageOf } from './request.ts'
 import type { Message } from './request.ts'
 
@@ -18,6 +19,8 @@ import type { Message } from './request.ts'
  * `conflict` is the choice between the teacher's version and the latest one; it stays open,
  * with the error, when the choice could not be carried out. A choice that fails with
  * problems goes back to `editing`, where they can be fixed.
+ * `retried` takes `unavailable` back to `loading` once the teacher has signed in again; the page
+ * loads when `retries` changes.
  */
 export type Editor<Problem = never> =
   | { status: 'loading' }
@@ -39,6 +42,7 @@ export type EditorEvent<Problem = never> =
   | { type: 'succeeded'; notice?: string }
   | ({ type: 'failed' } & Reason<Problem>)
   | { type: 'conflicted' }
+  | { type: 'retried' }
 
 function told<Problem>(reason: Reason<Problem>): Editor<Problem> {
   return {
@@ -60,7 +64,7 @@ export function step<Problem = never>(
       if (event.type === 'loadFailed') return { status: 'unavailable', error: event.error }
       return state
     case 'unavailable':
-      return state
+      return event.type === 'retried' ? { status: 'loading' } : state
     case 'editing':
       if (event.type === 'started') return { status: 'saving' }
       if (event.type === 'refused') return told(event)
@@ -100,6 +104,18 @@ export function useEditor<Problem = never>(
   )
   const refuse = (reason: Reason<Problem>) => dispatch({ type: 'refused', ...reason })
 
+  // A page opened as the session ran out could not load; signing in again is its second chance.
+  const signIns = useSignIns()
+  const [retries, retriedOnce] = useReducer((count: number) => count + 1, 0)
+  const retry = useEffectEvent(() => {
+    if (state.status !== 'unavailable') return
+    dispatch({ type: 'retried' })
+    retriedOnce()
+  })
+  useEffect(() => {
+    if (signIns > 0) retry()
+  }, [signIns])
+
   async function run(action: () => Promise<{ notice?: string } | void>) {
     if (state.status !== 'editing' && state.status !== 'conflict') return
     dispatch({ type: 'started' })
@@ -117,5 +133,5 @@ export function useEditor<Problem = never>(
     }
   }
 
-  return { state, loaded, loadFailed, refuse, run }
+  return { state, loaded, loadFailed, refuse, run, retries }
 }

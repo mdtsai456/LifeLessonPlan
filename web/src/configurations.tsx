@@ -450,7 +450,7 @@ export function ConfigurationEditor() {
   const navigate = useNavigate()
   const configurationId = params.configurationId ? Number(params.configurationId) : null
   const [studentId, setStudentId] = useState(params.studentId ? Number(params.studentId) : null)
-  const { state, loaded, loadFailed, refuse, run } = useEditor(
+  const { state, loaded, loadFailed, refuse, run, retries } = useEditor(
     configurationId === null ? 'editing' : 'loading',
   )
   const asked = useSearchParams()[0].get('game') ?? ''
@@ -526,7 +526,7 @@ export function ConfigurationEditor() {
       show(read)
       loaded()
     }, loadFailed)
-  }, [configurationId, loaded, loadFailed])
+  }, [configurationId, loaded, loadFailed, retries])
 
   const content = () => ({
     name,

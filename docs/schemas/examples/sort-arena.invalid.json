@@ -15,6 +15,12 @@
       "material_ids": [
         304
       ]
+    },
+    {
+      "name": "玩具",
+      "material_ids": [
+        307
+      ]
     }
   ]
 }

@@ -31,6 +31,12 @@
           305,
           306
         ]
+      },
+      {
+        "name": "玩具",
+        "material_ids": [
+          307
+        ]
       }
     ]
   },
@@ -86,6 +92,15 @@
       "name": "書櫃",
       "url": "https://bucket.example/materials/132c4.glb?X-Amz-Signature=abc",
       "size_bytes": 1506000,
+      "tag_id": 5,
+      "tag_name": "日常用品"
+    },
+    {
+      "material_id": 307,
+      "type": "model",
+      "name": "積木",
+      "url": "https://bucket.example/materials/133c4.glb?X-Amz-Signature=abc",
+      "size_bytes": 1507000,
       "tag_id": 5,
       "tag_name": "日常用品"
     }

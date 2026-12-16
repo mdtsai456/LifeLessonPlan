@@ -18,6 +18,14 @@ needs_bucket = pytest.mark.skipif(
 )
 
 
+def test_an_empty_region_counts_as_not_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in REQUIRED:
+        monkeypatch.setenv(name, "https://bucket.invalid" if name == "BUCKET_ENDPOINT" else "x")
+    monkeypatch.setenv("BUCKET_REGION", "")
+
+    assert BucketStorage().client.meta.region_name == "auto"
+
+
 @needs_bucket
 def test_bucket_storage_puts_gets_and_deletes() -> None:
     storage = BucketStorage()
@@ -45,7 +53,7 @@ def test_upload_presigned_download_and_delete() -> None:
         endpoint_url=os.environ["BUCKET_ENDPOINT"],
         aws_access_key_id=os.environ["BUCKET_ACCESS_KEY_ID"],
         aws_secret_access_key=os.environ["BUCKET_SECRET_ACCESS_KEY"],
-        region_name=os.environ.get("BUCKET_REGION", "auto"),
+        region_name=os.environ.get("BUCKET_REGION") or "auto",
         config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}),
     )
     key = f"ci/{uuid.uuid4()}.txt"

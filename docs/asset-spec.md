@@ -2,7 +2,7 @@
 
 這份草稿交給 Unity 端確認。標示「待確認」的項目在 Unity 端回覆前都是暫定值。
 
-Unity 透過 Get Game Configuration 的回應取得素材。每個素材是 `{material_id, type, name, url, size_bytes}`。`url` 是 Presigned URL，效期 1 小時，Unity 直接向 Bucket 下載。完整的回應範例在 `examples/`。
+Unity 透過 Get Game Configuration 的回應取得素材。每個素材是 `{material_id, type, name, url, size_bytes, tag_id, tag_name}`。`tag_id` 與 `tag_name` 是素材所屬的種類；`tag_id` 不會變，`tag_name` 在老師改名後跟著變。`url` 是 Presigned URL，效期 1 小時，Unity 直接向 Bucket 下載。完整的回應範例在 `examples/`。
 
 ## 圖片
 
@@ -20,7 +20,7 @@ Unity 透過 Get Game Configuration 的回應取得素材。每個素材是 `{ma
 
 ## 3D 模型
 
-`type` 為 `model`。第一段交付不含模型，以下數值供 Unity 端先行確認。
+`type` 為 `model`。
 
 | 項目 | 規格 |
 |---|---|

@@ -5,7 +5,13 @@ import { api } from './api.ts'
 import { useArrival } from './arrival.ts'
 import { GAME_CARDS, GAME_ICONS, GAME_NAMES } from './games.ts'
 import { CopyPanel } from './copy.tsx'
-import { materialsOf, newQuestion, ParkourFields, withMaterial } from './decision-parkour.tsx'
+import {
+  materialsOf,
+  newQuestion,
+  ParkourFields,
+  QUESTIONS,
+  withMaterial,
+} from './decision-parkour.tsx'
 import type { Question, Slot } from './decision-parkour.tsx'
 import { ArenaFields, GOALS, newCategory } from './sort-arena.tsx'
 import type { Category } from './sort-arena.tsx'
@@ -24,7 +30,7 @@ import { useEditor } from './editor.ts'
 import { useSubmissionKey } from './submission-key.ts'
 
 type Student = { id: number; code: string; display_name: string }
-type Summary = { id: number; game_type: string; name: string }
+type Summary = { id: number; game_type: string; name: string; needs_dialogue?: boolean }
 type PairVacuum = { pair_material_ids: number[]; distractor_material_ids: number[] }
 type MemoryMatch = PairVacuum & { memory_seconds: number }
 type DecisionParkour = {
@@ -134,7 +140,10 @@ export function ConfigurationsPage() {
               <span className="name">
                 {item.name}
                 <br />
-                <small>{GAME_NAMES[item.game_type] ?? item.game_type}</small>
+                <small>
+                  {GAME_NAMES[item.game_type] ?? item.game_type}
+                  {item.needs_dialogue && '・缺對話，補齊後才能加入遊戲流程'}
+                </small>
               </span>
               <Link to={`/configurations/${item.id}`}>編輯</Link>
               <button type="button" onClick={() => setCopying(item)}>
@@ -426,11 +435,9 @@ export function ConfigurationEditor() {
   )
   const [theme, setTheme] = useState('')
   const [speed, setSpeed] = useState('1')
-  const [questions, setQuestions] = useState<Question[]>(() => [
-    newQuestion(),
-    newQuestion(),
-    newQuestion(),
-  ])
+  const [questions, setQuestions] = useState<Question[]>(() =>
+    Array.from({ length: QUESTIONS }, () => newQuestion()),
+  )
   const [name, setName] = useState('')
   const [seconds, setSeconds] = useState('5')
   const [pairs, setPairs] = useState<Slot[]>([null, null, null])

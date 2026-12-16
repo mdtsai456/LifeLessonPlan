@@ -34,6 +34,27 @@
           203,
           205
         ]
+      },
+      {
+        "correct_material_id": 201,
+        "distractor_material_ids": [
+          203,
+          205
+        ]
+      },
+      {
+        "correct_material_id": 204,
+        "distractor_material_ids": [
+          202,
+          203
+        ]
+      },
+      {
+        "correct_material_id": 206,
+        "distractor_material_ids": [
+          202,
+          205
+        ]
       }
     ]
   },

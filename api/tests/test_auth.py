@@ -192,3 +192,27 @@ def test_a_password_reset_while_it_was_being_checked_does_not_log_in(
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(db.LoginSession)) == 0
         assert session.get_one(db.Teacher, 1).failed_login_count == 0
+
+
+def test_each_ip_may_try_to_log_in_only_so_often_a_minute(
+    client: TestClient, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It bounds how much hashing and how many lockouts one address can cause; it stops neither."""
+    monkeypatch.setitem(auth.AUTH, "login_rate_per_ip_per_minute", 3)
+    here = {"X-Real-IP": "203.0.113.7"}
+    for n in range(3):
+        unknown = {"username": f"Nobody{n}", "password": "x"}
+        assert client.post("/api/auth/login", json=unknown, headers=here).status_code == 401
+
+    limited = client.post("/api/auth/login", json=GOOD, headers=here)
+    assert (limited.status_code, limited.json()["code"]) == (429, "rate_limited")
+    assert 1 <= int(limited.headers["Retry-After"]) <= 60
+    elsewhere = {"X-Real-IP": "203.0.113.8"}
+    assert client.post("/api/auth/login", json=GOOD, headers=elsewhere).status_code == 200
+
+    clock.advance(seconds=60)
+    assert client.post("/api/auth/login", json=GOOD, headers=here).status_code == 200
+
+
+def test_the_login_limit_is_the_agreed_one() -> None:
+    assert auth.AUTH["login_rate_per_ip_per_minute"] == 20

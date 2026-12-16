@@ -54,6 +54,7 @@ def create_app(
     app.state.storage = storage or make_storage()
     app.state.generator = generator or Fal()
     app.state.unity_limiter = unity.RateLimiter()
+    app.state.login_limiter = unity.RateLimiter()
     app.add_exception_handler(ApiError, handle_api_error)
 
     @app.exception_handler(unity.RateLimited)

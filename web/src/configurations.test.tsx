@@ -101,6 +101,22 @@ test('lists a student’s configurations, or says there are none', async () => {
   expect(await screen.findByText(/^還沒有配置。/)).toBeTruthy()
 })
 
+test('the list marks a configuration that still has no dialogue', async () => {
+  start('/students/1/configurations', {
+    'GET /api/students': STUDENTS,
+    'GET /api/students/1/configurations': listOf(SUMMARY, {
+      id: 8,
+      game_type: 'decision_parkour',
+      name: '舊跑酷',
+      revision: 1,
+      needs_dialogue: true,
+    }),
+  })
+  const old = (await screen.findByText('舊跑酷')).closest('li')
+  expect(old).toHaveTextContent('缺對話，補齊後才能加入遊戲流程')
+  expect(screen.getByText('水果翻牌').closest('li')).not.toHaveTextContent('缺對話')
+})
+
 test('does not delete when the teacher cancels, and shows why a delete failed', async () => {
   const { routes, calls } = start('/students/1/configurations', {
     'GET /api/students': STUDENTS,
@@ -428,6 +444,14 @@ const question = (correct: number, ...distractors: number[]) => ({
   correct_material_id: correct,
   distractor_material_ids: distractors,
 })
+const PARKOUR_QUESTIONS = [
+  question(1, 2, 3),
+  question(2, 3, 4),
+  question(3, 4, 1),
+  question(4, 1, 2),
+  question(1, 3, 4),
+  question(2, 4, 1),
+]
 const parkour = (extra: object = {}) => ({
   id: 8,
   student_id: 1,
@@ -439,7 +463,7 @@ const parkour = (extra: object = {}) => ({
   settings: {
     theme: '哪一個是水果？',
     speed: 2.5,
-    questions: [question(1, 2, 3), question(2, 3, 4), question(3, 4, 1)],
+    questions: PARKOUR_QUESTIONS,
   },
   ...extra,
 })
@@ -478,21 +502,19 @@ test('creates a DecisionParkour configuration from models, in the order set', as
   fireEvent.change(screen.getByLabelText(/主題/), { target: { value: '哪一個是水果？' } })
   fireEvent.change(screen.getByLabelText('前進速度'), { target: { value: '2.5' } })
 
-  expect(screen.getAllByRole('listitem')).toHaveLength(3)
-  expect((screen.getByRole('button', { name: '刪除第 1 題' }) as HTMLButtonElement).disabled).toBe(
-    true,
-  )
+  expect(screen.getAllByRole('listitem')).toHaveLength(6)
+  expect(screen.queryByRole('button', { name: /刪除第/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: '新增一題' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect(screen.getByRole('alert').textContent).toBe('每一題的三個模型都要選好才能儲存')
 
-  for (const [number, models] of [
-    [1, [1, 2, 3]],
-    [2, [2, 3, 4]],
-    [3, [3, 4, 1]],
-  ] as const) {
-    await pickModel(`第 ${number} 題正確物件`, `模型${models[0]}`)
-    await pickModel(`第 ${number} 題干擾物件 1`, `模型${models[1]}`)
-    await pickModel(`第 ${number} 題干擾物件 2`, `模型${models[2]}`)
+  for (const [
+    index,
+    { correct_material_id, distractor_material_ids },
+  ] of PARKOUR_QUESTIONS.entries()) {
+    await pickModel(`第 ${index + 1} 題正確物件`, `模型${correct_material_id}`)
+    await pickModel(`第 ${index + 1} 題干擾物件 1`, `模型${distractor_material_ids[0]}`)
+    await pickModel(`第 ${index + 1} 題干擾物件 2`, `模型${distractor_material_ids[1]}`)
   }
 
   fireEvent.click(screen.getByRole('button', { name: '第 1 題正確物件：素材 1' }))
@@ -506,13 +528,8 @@ test('creates a DecisionParkour configuration from models, in the order set', as
   ).toBe(false)
   fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
 
-  fireEvent.click(screen.getByRole('button', { name: '新增一題' }))
-  await pickModel('第 4 題正確物件', '模型4')
-  await pickModel('第 4 題干擾物件 1', '模型1')
-  await pickModel('第 4 題干擾物件 2', '模型2')
-  for (const from of [4, 3, 2])
+  for (const from of [6, 5, 4, 3, 2])
     fireEvent.click(screen.getByRole('button', { name: `第 ${from} 題上移` }))
-  fireEvent.click(screen.getByRole('button', { name: '刪除第 3 題' }))
 
   addDialogue()
   routes['POST /api/students/1/configurations'] = { status: 201, body: parkour() }
@@ -526,17 +543,9 @@ test('creates a DecisionParkour configuration from models, in the order set', as
     settings: {
       theme: '哪一個是水果？',
       speed: 2.5,
-      questions: [question(4, 1, 2), question(1, 2, 3), question(3, 4, 1)],
+      questions: [PARKOUR_QUESTIONS[5], ...PARKOUR_QUESTIONS.slice(0, 5)],
     },
   })
-})
-
-test('no more than nine questions can be added', async () => {
-  start('/students/1/configurations/new?game=decision_parkour', {})
-  const add = screen.getByRole('button', { name: '新增一題' }) as HTMLButtonElement
-  for (let count = 3; count < 9; count++) fireEvent.click(add)
-  expect(screen.getAllByRole('listitem')).toHaveLength(9)
-  expect(add.disabled).toBe(true)
 })
 
 test('edits a DecisionParkour configuration: drag a question, then save', async () => {
@@ -563,7 +572,12 @@ test('edits a DecisionParkour configuration: drag a question, then save', async 
     settings: {
       theme: '哪一個是水果？',
       speed: 2.5,
-      questions: [question(3, 4, 1), question(1, 2, 3), question(2, 3, 4)],
+      questions: [
+        PARKOUR_QUESTIONS[2],
+        PARKOUR_QUESTIONS[0],
+        PARKOUR_QUESTIONS[1],
+        ...PARKOUR_QUESTIONS.slice(3),
+      ],
     },
   })
 })

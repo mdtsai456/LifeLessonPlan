@@ -62,8 +62,7 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
     ['開場對話', '我們來玩翻牌'],
     ['結束對話', '做得好'],
   ]) {
-    const panel = page.locator('details', { hasText: title })
-    await panel.locator('summary').click()
+    const panel = page.locator('fieldset', { hasText: title })
     await panel.getByRole('button', { name: '新增一句' }).click()
     await page.getByLabel(`${title}第 1 句`).fill(line)
   }

@@ -465,11 +465,11 @@ details > summary {
   cursor: pointer;
 }
 
-details:not(.panel) {
+details {
   margin: var(--s3) 0;
 }
 
-details:not(.panel) form {
+details form {
   display: grid;
   gap: var(--s2);
   justify-items: start;
@@ -498,12 +498,6 @@ label.check input {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-/* The panel's gap does not reach inside an open <details>. */
-details.panel > .row,
-details.panel > .row + button {
-  margin-top: var(--s2);
 }
 
 .card.wide > .row > input {
@@ -718,7 +712,22 @@ progress {
 }
 
 .card.wide {
+  display: flex;
+  flex-direction: column;
   max-width: 44rem;
+  /* On a screen too short for a row of pictures the dialog keeps its height and the overlay scrolls. */
+  max-height: max(100dvh - var(--s7) * 2, 28rem);
+}
+
+/* The pictures scroll inside the dialog; its search row and page links stay in view. */
+.card.wide > .grid {
+  min-height: 0;
+  margin: 0;
+  overflow-y: auto;
+}
+
+.card.wide > .grid + .row {
+  margin-top: var(--s4);
 }
 
 .card.wide > .row:first-child {
@@ -1218,10 +1227,6 @@ button.flow-node.broken:hover:not(:disabled) {
 
 .panel > button {
   justify-self: start;
-}
-
-details.panel:not([open]) {
-  display: block;
 }
 
 .react-flow__controls-button {

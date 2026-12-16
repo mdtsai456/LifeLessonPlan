@@ -93,7 +93,7 @@ function start(path: string, routes: Parameters<typeof fakeServer>[0]) {
 const sent = (calls: Call[], method: string) => calls.filter((call) => call.method === method)
 
 function addLine(title: string, text: string) {
-  const panel = screen.getByText(new RegExp(`^${title}（`)).closest('details')!
+  const panel = screen.getByText(new RegExp(`^${title}（`)).closest('fieldset')!
   fireEvent.click(within(panel).getByRole('button', { name: '新增一句' }))
   fireEvent.change(screen.getByLabelText(`${title}第 1 句`), { target: { value: text } })
 }
@@ -215,6 +215,7 @@ test('creates a configuration from picked materials and dialogue', async () => {
     'GET /api/tags': TAGS,
     'GET /api/materials?page=1&type=image': MATERIALS,
     'GET /api/materials?page=1&type=image&tag_id=2': MATERIALS,
+    'GET /api/materials?page=1&type=image&exclude_tag_id=2': MATERIALS,
     'GET /api/students': STUDENTS,
     'GET /api/students/1/configurations': listOf(SUMMARY),
   })
@@ -302,6 +303,7 @@ test('the correct pictures are held to one tag, which the distractors may not ha
     'GET /api/tags': TAGS,
     'GET /api/materials?page=1&type=image': MATERIALS,
     'GET /api/materials?page=1&type=image&tag_id=2': MATERIALS,
+    'GET /api/materials?page=1&type=image&exclude_tag_id=2': MATERIALS,
   })
   await pickPicture('正確 1：尚未選擇', '圖1')
 
@@ -320,9 +322,10 @@ test('the correct pictures are held to one tag, which the distractors may not ha
 
   fireEvent.click(screen.getByRole('button', { name: '干擾 1：尚未選擇' }))
   dialog = await screen.findByRole('dialog')
-  const same = await within(dialog).findByRole('button', { name: '圖2（與正確圖片同種類）' })
-  expect((same as HTMLButtonElement).disabled).toBe(true)
-  expect(within(dialog).getByRole('button', { name: '圖1（已選用）' })).toBeTruthy()
+  // The server leaves that tag's pictures out, and the tag is not offered as a filter.
+  expect(await within(dialog).findByRole('button', { name: '圖1（已選用）' })).toBeTruthy()
+  expect(calls.at(-1)!.path).toBe('/api/materials?page=1&type=image&exclude_tag_id=2')
+  expect(within(dialog).queryByRole('option', { name: '水果類' })).toBeNull()
   fireEvent.click(within(dialog).getByRole('button', { name: '圖5' }))
   expect(screen.getByRole('button', { name: '干擾 1：素材 5' })).toBeTruthy()
 })
@@ -360,6 +363,7 @@ test('a configuration of three and three must be completed by the new rules', as
     'GET /api/tags': TAGS,
     'GET /api/materials?page=1&type=image': MATERIALS,
     'GET /api/materials?page=1&type=image&tag_id=2': MATERIALS,
+    'GET /api/materials?page=1&type=image&exclude_tag_id=2': MATERIALS,
     'PUT /api/configurations/7': { status: 200, body: configuration({ revision: 4 }) },
   })
   await screen.findByRole('button', { name: '正確 3：素材 5' })

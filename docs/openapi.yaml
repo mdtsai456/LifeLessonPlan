@@ -299,6 +299,7 @@ paths:
       description: 回傳共用素材與自己的私有素材，不含其他老師的私有素材。
       parameters:
         - { name: tag_id, in: query, schema: { type: integer } }
+        - { name: exclude_tag_id, in: query, description: 不要這個 Tag 的素材, schema: { type: integer } }
         - { name: type, in: query, schema: { $ref: "#/components/schemas/MaterialType" } }
         - { name: q, in: query, description: 名稱包含的文字, schema: { type: string } }
         - { name: mine, in: query, description: 只看我建立的, schema: { type: boolean, default: false } }

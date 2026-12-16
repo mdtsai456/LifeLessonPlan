@@ -91,6 +91,24 @@ test('logging out returns to the login page', async () => {
   expect(calls.some((call) => call.path === '/api/auth/logout')).toBe(true)
 })
 
+test('logging out of a form with unsaved changes asks first', async () => {
+  const calls = fakeServer({
+    'GET /api/auth/me': { status: 200, body: { username: 'Teacher001' } },
+    'POST /api/auth/logout': { status: 200, body: {} },
+  })
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  window.history.pushState({}, '', '/students/1/configurations/new')
+  render(<App />)
+  fireEvent.change(await screen.findByLabelText('配置名稱'), { target: { value: '新配置' } })
+
+  fireEvent.click(screen.getByRole('button', { name: '登出' }))
+
+  expect(confirm).toHaveBeenCalledTimes(1)
+  expect(calls.some((call) => call.path === '/api/auth/logout')).toBe(false)
+  expect(screen.getByLabelText('配置名稱')).toHaveValue('新配置')
+  confirm.mockRestore()
+})
+
 test('logging out after the session ran out still returns to the login page', async () => {
   fakeServer({
     'GET /api/auth/me': { status: 200, body: { username: 'Teacher001' } },

@@ -39,7 +39,8 @@ export function Layout({
         </nav>
         {aside}
         <span>{teacherOf(session)?.username}</span>
-        <button type="button" onClick={logout}>
+        {/* `data-leaves`: a page with unsaved changes asks before this goes on (leaving.ts). */}
+        <button type="button" data-leaves onClick={logout}>
           登出
         </button>
       </header>

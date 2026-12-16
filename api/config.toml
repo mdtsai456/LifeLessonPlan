@@ -10,7 +10,7 @@ max_sequence = 999            # Student Code 流水號的上限，只增不減
 
 [auth]
 session_hours = 24            # 登入有效期限，不因操作延長
-lockout_failures = 5          # 視窗內失敗幾次即鎖定
+lockout_failures = 5          # 同一個來源 IP 對同一個帳號，視窗內失敗幾次即鎖定這一組；其他來源不受影響
 lockout_window_minutes = 15
 lockout_minutes = 15
 login_rate_per_ip_per_minute = 20   # 同一個來源 IP 每分鐘最多嘗試登入幾次，不論帳號與成敗

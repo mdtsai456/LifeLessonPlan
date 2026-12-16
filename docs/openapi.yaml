@@ -936,7 +936,7 @@ components:
         |---|---|---|
         | `unauthenticated` | 401 | 沒有登入，或 Session 已過期 |
         | `invalid_credentials` | 401 | 帳號或密碼錯誤；Unity API 的 Key 或 Probe 錯誤 |
-        | `account_locked` | 429 | 登入失敗次數過多，帳號暫時鎖定 |
+        | `account_locked` | 429 | 這個來源 IP 對這個帳號登入失敗次數過多，暫時不能再試；其他來源不受影響 |
         | `csrf_header_missing` | 403 | 非 GET 請求缺少 `X-CSRF-Protection` |
         | `forbidden` | 403 | 不是建立者，或對象是系統 Tag |
         | `not_found` | 404 | 老師端的資源不存在，或不屬於這位老師 |

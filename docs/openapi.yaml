@@ -1094,12 +1094,13 @@ components:
     DialogueLine:
       description: >-
         一句對話與說這一句的人。前後兩句可以是同一位。在有說話者之前存下的句子，
-        讀取時 `speaker` 一律是 `teacher`。
+        讀取時 `speaker` 一律是 `teacher`。`student` 只會出現在較早存下的句子裡，
+        儲存時不接受。
       type: object
       required: [speaker, text]
       additionalProperties: false
       properties:
-        speaker: { type: string, enum: [teacher, student] }
+        speaker: { type: string, enum: [teacher, father, mother, student] }
         text: { type: string, minLength: 1 }
 
     ConfigurationContent:

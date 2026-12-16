@@ -60,13 +60,19 @@ type Picking =
   | { game: 'memory_match'; group: 'pairs' | 'distractors'; index: number }
 const SPEAKERS = [
   ['teacher', '老師'],
-  ['student', '學生'],
+  ['father', '爸爸'],
+  ['mother', '媽媽'],
 ] as const
 type Speaker = (typeof SPEAKERS)[number][0]
-type Said = { speaker: Speaker; text: string }
-type Line = Said & { key: number }
+type Said = { speaker: string; text: string }
+/** A line saved when a student could speak has no speaker until the teacher picks one. */
+type Line = { key: number; speaker: Speaker | null; text: string }
 let nextLine = 0
-const newLine = (said: Said): Line => ({ key: nextLine++, ...said })
+const newLine = (said: Said): Line => ({
+  key: nextLine++,
+  speaker: SPEAKERS.find(([speaker]) => speaker === said.speaker)?.[0] ?? null,
+  text: said.text,
+})
 type Material = { id: number; name: string; tag_id: number }
 type MaterialPage = {
   items: Material[]
@@ -207,26 +213,20 @@ function DialogueEditor(props: {
       {lines.length === 0 && <p>至少要有一句。</p>}
       {lines.map((line, index) => (
         <div key={line.key} className="row wrap">
-          <label>
-            誰說
-            <select
-              aria-label={`${title}第 ${index + 1} 句誰說`}
-              value={line.speaker}
-              onChange={(event) =>
-                onChange(
-                  lines.map((old) =>
-                    old === line ? { ...line, speaker: event.target.value as Speaker } : old,
-                  ),
-                )
-              }
-            >
-              {SPEAKERS.map(([speaker, label]) => (
-                <option key={speaker} value={speaker}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="segmented" role="group" aria-label={`${title}第 ${index + 1} 句誰說`}>
+            {SPEAKERS.map(([speaker, label]) => (
+              <button
+                key={speaker}
+                type="button"
+                aria-pressed={line.speaker === speaker}
+                onClick={() =>
+                  onChange(lines.map((old) => (old === line ? { ...line, speaker } : old)))
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <textarea
             aria-label={`${title}第 ${index + 1} 句`}
             value={line.text}
@@ -633,6 +633,13 @@ export function ConfigurationEditor() {
     const blank = (lines: Line[]) => lines.some((line) => line.text.trim() === '')
     if (blank(opening)) return '開場對話有空白的句子，請填寫或刪除'
     if (blank(ending)) return '結束對話有空白的句子，請填寫或刪除'
+    for (const [title, lines] of [
+      ['開場對話', opening],
+      ['結束對話', ending],
+    ] as const) {
+      const unsaid = lines.findIndex((line) => line.speaker === null)
+      if (unsaid !== -1) return `${title}第 ${unsaid + 1} 句還沒選誰說`
+    }
     return null
   }
 

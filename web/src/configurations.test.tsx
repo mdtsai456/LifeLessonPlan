@@ -494,27 +494,53 @@ test('each line says who speaks: a new line keeps the last speaker, and it moves
   await screen.findByLabelText('配置名稱')
   const speakers = () =>
     screen
-      .getAllByLabelText(/開場對話第 \d+ 句誰說/)
-      .map((select) => (select as HTMLSelectElement).value)
-  expect(speakers()).toEqual(['teacher', 'teacher'])
+      .getAllByRole('group', { name: /開場對話第 \d+ 句誰說/ })
+      .map((group) => within(group).getByRole('button', { pressed: true }).textContent)
+  expect(speakers()).toEqual(['老師', '老師'])
 
-  fireEvent.change(screen.getByLabelText('開場對話第 2 句誰說'), { target: { value: 'student' } })
-  const panel = screen.getByRole('group', { name: /開場對話/ })
+  const second = screen.getByRole('group', { name: '開場對話第 2 句誰說' })
+  expect(within(second).getAllByRole('button')).toHaveLength(3)
+  fireEvent.click(within(second).getByRole('button', { name: '媽媽' }))
+  const panel = screen.getByRole('group', { name: /^開場對話（/ })
   fireEvent.click(within(panel).getByRole('button', { name: '新增一句' }))
-  expect(speakers()).toEqual(['teacher', 'student', 'student'])
+  expect(speakers()).toEqual(['老師', '媽媽', '媽媽'])
   fireEvent.change(screen.getByLabelText('開場對話第 3 句'), { target: { value: '好' } })
   fireEvent.click(within(panel).getAllByRole('button', { name: '上移' })[1])
-  expect(speakers()).toEqual(['student', 'teacher', 'student'])
+  expect(speakers()).toEqual(['媽媽', '老師', '媽媽'])
 
   fireEvent.click(screen.getByRole('button', { name: '儲存' }))
   expect((await screen.findByRole('status')).textContent).toBe('已儲存')
   expect(sent(calls, 'PUT')[0].body).toMatchObject({
     opening_dialogue: [
-      { speaker: 'student', text: '開始囉' },
+      { speaker: 'mother', text: '開始囉' },
       { speaker: 'teacher', text: '你好' },
-      { speaker: 'student', text: '好' },
+      { speaker: 'mother', text: '好' },
     ],
     ending_dialogue: [{ speaker: 'teacher', text: '再見' }],
+  })
+})
+
+test('a line a student said has no speaker picked, and one must be picked to save', async () => {
+  const { calls } = start('/configurations/7', {
+    'GET /api/configurations/7': {
+      status: 200,
+      body: configuration({ ending_dialogue: [{ speaker: 'student', text: '再見' }] }),
+    },
+    ...PICTURES,
+    'PUT /api/configurations/7': { status: 200, body: configuration({ revision: 4 }) },
+  })
+  const line = await screen.findByRole('group', { name: '結束對話第 1 句誰說' })
+  expect(within(line).queryByRole('button', { pressed: true })).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect(screen.getByRole('alert').textContent).toBe('結束對話第 1 句還沒選誰說')
+  expect(sent(calls, 'PUT')).toHaveLength(0)
+
+  fireEvent.click(within(line).getByRole('button', { name: '爸爸' }))
+  fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+  expect((await screen.findByRole('status')).textContent).toBe('已儲存')
+  expect(sent(calls, 'PUT')[0].body).toMatchObject({
+    ending_dialogue: [{ speaker: 'father', text: '再見' }],
   })
 })
 

@@ -170,6 +170,25 @@ def test_an_earlier_memory_match_is_served_and_copied_as_it_is(
     assert (duplicate["schema_version"], duplicate["settings"]) == (version, earlier)
 
 
+def test_a_line_saved_when_a_student_could_speak_is_served_and_copied_as_it_is(
+    teacher: TestClient, student: int, engine: Engine
+) -> None:
+    created = create(teacher, student, images(teacher)).json()
+    earlier = [{"speaker": "student", "text": "老師好"}]
+    with Session(engine) as session:
+        row = session.get_one(db.GameConfiguration, created["id"])
+        row.content = json.dumps({**json.loads(row.content), "opening_dialogue": earlier})
+        session.commit()
+
+    served = configuration(teacher, created["id"]).json()
+    assert copy(teacher, created["id"], [student]).status_code == 200
+    listing = teacher.get(f"/api/students/{student}/configurations").json()["items"]
+    duplicate = teacher.get(f"/api/configurations/{listing[1]['id']}").json()
+
+    assert served["opening_dialogue"] == earlier
+    assert duplicate["opening_dialogue"] == earlier
+
+
 def test_lines_saved_before_they_had_a_speaker_are_served_as_the_teachers(
     teacher: TestClient, student: int, engine: Engine
 ) -> None:

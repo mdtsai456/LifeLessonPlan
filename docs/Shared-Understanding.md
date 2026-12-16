@@ -68,12 +68,12 @@ Unity 控制角色自動前進，學生選擇左、中、右跑道。題目順�
 
 ### 4.5 MarketShopping 超市購物
 
-實際 Slot ID 及排列由 Unity 端提供；在此之前系統使用 `api/config.toml` 中的暫定值。改值不必改後端程式；網站有一份相同的值，要跟著改，有測試會比對兩邊。
+實際 Slot ID 及排列由 Unity 端提供；在此之前系統使用 `api/config.toml` 中的暫定值。
 
-學生可從任一具有該商品的插槽取得商品。商品沒有庫存，拿不完。
+學生可從任一具有該商品的插槽取得商品。
 
-- OrderList：必須依序購買，錯誤商品不得加入購物車。清單最多 20 項，同一個商品可以重複。
-- BudgetMode：自由選擇商品及購買順序，結帳時必須滿足所有條件，購物車至少須包含一個商品。條件只有兩種：某個分類的總額、購物車總額。
+- OrderList：必須依序購買，錯誤商品不得加入購物車。
+- BudgetMode：自由選擇商品及購買順序，結帳時必須滿足所有條件，購物車至少須包含一個商品。
 - OrderList + BudgetMode：先依序完成購物清單，再允許購買其他商品；所有商品均納入金額計算。
 - BudgetMode 可移除任意商品；OrderList 及混合模式只能移除最後加入的商品。移除後重新計算任務進度及金額。
 - 遊戲期間依模式持續顯示任務資訊、購物車內容及金額。
@@ -106,7 +106,6 @@ Unity 僅部署於受控訓練裝置，不提供一般使用者自由下載安�
 - 使用 Progressive Disclosure，依目前遊戲、模式及操作顯示相關配置欄位，不將所有遊戲配置集中於單一大型表單。
 - 桌上型電腦、筆記型電腦及平板均須支援完整功能，平板包含直向與橫向。不要求相同版面。手機暫不列入強制支援範圍。
 - 支援滑鼠、鍵盤及觸控。Drag and Drop 提供觸控支援及適當替代操作；必要功能不得只依賴 Hover、右鍵或快捷鍵。
-- Game Flow Editor 由老師挑選學生的遊戲配置，系統建立節點、連線、結束節點並自動排列。老師不拖曳節點，也不自行拉線或刪線；插入、接續、調整順序、更換配置與移除都是有名字的操作，每次套用後的流程都合乎規則。畫布支援縮放與移動。決定的經過在 Issue #131。
 - 介面只提供繁體中文，不引入多語系框架。
 - 使用單一 React Codebase，採用 CSS Flexbox、Grid、Media Queries 及共用 UI Components。
 
@@ -121,8 +120,6 @@ Unity 僅部署於受控訓練裝置，不提供一般使用者自由下載安�
 | 檔案下載 | Loading Indicator |
 
 操作開始後立即鎖定相關操作，避免連點。前後端共同防止重複提交。成功後更新資料並解除鎖定；失敗後顯示錯誤、保留輸入及提供安全重試。逾時後先確認原操作結果。只有取得真實進度時才顯示百分比。
-
-會建立資料的請求（新增、複製、批次）由前端附上一次性的識別碼，後端記錄於 `operations`；相同識別碼重送時回傳原結果，不重複建立。儲存時若 `revision` 已過期，顯示資料已被更新，由老師選擇「以我的版本覆蓋」或「放棄並載入最新版」。
 
 ## 7. 資料庫及儲存架構
 
@@ -162,7 +159,7 @@ SQLite 與 Storage Bucket 不共用 Database Transaction，必須處理部分失
 | Repository | Monorepo：`web/`、`api/`、`docs/`；repo `mdtsai456/LifeLessonPlan`（建議設為私有） |
 | Deployment Strategy | Single Application Service / Single Backend Instance |
 
-SQLite 啟用 Foreign Key Constraints、WAL Mode 與 Busy Timeout，等待時間初步設為 5000 ms。交易保持簡短，等待 AI 服務時不占用寫入交易。接受短暫重新部署停機。SQLite 的適用性仍須透過負載測試驗證。
+交易保持簡短，等待 AI 服務時不占用寫入交易。接受短暫重新部署停機。SQLite 的適用性仍須透過負載測試驗證。
 
 ## 9. 系統可靠性及非功能性需求
 
@@ -215,7 +212,7 @@ AI 生成及大型素材傳輸不採用相同回應時間限制，但必須提�
 | Unity API Contract Testing | pytest：驗證兩支 API 的回應符合 OpenAPI 與 JSON Schema |
 | Device Testing | 實際電腦及平板（直向、橫向、觸控） |
 
-前後端各自的 Line Coverage 至少 80%，自第 5 號 Issue 的 PR 起於 CI 強制，那是第一個功能 PR。Playwright 於第 10 號 Issue 完成時撰寫一條主流程，之後每段交付再擴充。老師實際使用的裝置尚未確定，平板實機驗證暫以 iPad Safari 與 Android Chrome 為準。所有關鍵業務規則、權限限制及資料完整性情境須有對應測試，即使覆蓋率已達 80% 也不能省略。
+老師實際使用的裝置尚未確定，平板實機驗證暫以 iPad Safari 與 Android Chrome 為準。所有關鍵業務規則、權限限制及資料完整性情境須有對應測試，即使覆蓋率已達 80% 也不能省略。
 
 測試必須涵蓋登入、權限隔離、學生數量上限、CRUD、素材引用及刪除限制、五款遊戲配置、Game Flow、配置 Revision、Unity 兩支 API 的契約測試、圖片上傳、檔案格式及完整性、AI 生成、非同步操作、重複提交、並行操作、資料庫 Migration、Transaction Rollback、Storage Bucket 一致性、Presigned URL、備份及復原、RWD、觸控與錯誤處理。
 

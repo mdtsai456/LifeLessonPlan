@@ -17,6 +17,10 @@ test('loading ends with the editor open or with the reason it could not be loade
   expect(step(loading, { type: 'loadFailed', error: '連線失敗' })).toEqual(unavailable)
 })
 
+test('an editor that could not be loaded can be loaded again', () => {
+  expect(step(unavailable, { type: 'retried' })).toEqual(loading)
+})
+
 test('saving starts from the editor and clears the last message', () => {
   expect(step(notice('已儲存'), { type: 'started' })).toEqual(saving)
   expect(step(error('名稱重複'), { type: 'started' })).toEqual(saving)
@@ -64,10 +68,11 @@ test('an event that does not belong to the state changes nothing', () => {
     { type: 'succeeded' },
     { type: 'failed', error: '名稱重複' },
     { type: 'conflicted' },
+    { type: 'retried' },
   ]
   const accepted: Record<Editor['status'], EditorEvent['type'][]> = {
     loading: ['loaded', 'loadFailed'],
-    unavailable: [],
+    unavailable: ['retried'],
     editing: ['started', 'refused'],
     saving: ['succeeded', 'failed', 'conflicted'],
     conflict: ['started'],

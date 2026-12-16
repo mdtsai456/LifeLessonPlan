@@ -190,7 +190,7 @@ function GameFlowEditor() {
   const [tab, setTab] = useState<'pick' | 'flow'>('pick')
   const [outline, setOutline] = useState(() => window.matchMedia?.(NARROW).matches ?? false)
   const [wide, setWide] = useState(false)
-  const { state, loaded, loadFailed, run } = useEditor<Detail>('loading', (caught) =>
+  const { state, loaded, loadFailed, run, retries } = useEditor<Detail>('loading', (caught) =>
     caught instanceof ApiError && caught.code === 'invalid_game_flow'
       ? (caught.details as Detail[])
       : null,
@@ -251,7 +251,7 @@ function GameFlowEditor() {
 
   useEffect(() => {
     load()
-  }, [studentId])
+  }, [studentId, retries])
 
   // Leaving with changes that are not saved asks first.
   const leaving = useRef(false)

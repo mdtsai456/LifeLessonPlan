@@ -12,6 +12,13 @@ test('loading ends with the data or with the reason it could not be loaded', () 
   expect(step(loading, { type: 'loadFailed', error: '連線失敗' })).toEqual(unavailable)
 })
 
+test('a page that could not be loaded can be loaded again, and no other state can', () => {
+  expect(step(unavailable, { type: 'retried' })).toEqual(loading)
+  expect(step(loading, { type: 'retried' })).toBe(loading)
+  expect(step(ready, { type: 'retried' })).toBe(ready)
+  expect(step(working, { type: 'retried' })).toBe(working)
+})
+
 test('a request starts only when the page is ready, and clears the last message', () => {
   const told: Request<number> = { ...ready, message: { kind: 'notice', text: '已儲存' } }
   expect(step(told, { type: 'started' })).toEqual(working)

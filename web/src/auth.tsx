@@ -53,6 +53,12 @@ type Auth = {
 }
 
 const AuthContext = createContext<Auth | null>(null)
+const SignInsContext = createContext(0)
+
+/** How many times the teacher has signed in since the page opened; it rises after `expired`. */
+export function useSignIns(): number {
+  return useContext(SignInsContext)
+}
 
 export function useAuth(): Auth {
   const auth = useContext(AuthContext)
@@ -62,6 +68,7 @@ export function useAuth(): Auth {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, dispatch] = useReducer(step, { status: 'checking' })
+  const [signIns, setSignIns] = useState(0)
 
   useEffect(() => {
     setUnauthenticatedHandler(() => dispatch({ type: 'expired' }))
@@ -80,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { username, password },
       })
       dispatch({ type: 'loggedIn', teacher })
+      setSignIns((count) => count + 1)
     },
     async logout() {
       // Out either way: a session that has already run out has nothing left to end.
@@ -90,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={auth}>
-      {children}
+      <SignInsContext.Provider value={signIns}>{children}</SignInsContext.Provider>
       {session.status === 'expired' && (
         <div role="dialog" aria-modal="true" aria-labelledby="relogin-title" className="overlay">
           <div className="card">

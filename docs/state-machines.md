@@ -26,6 +26,8 @@
 | `Copy` | `web/src/copy.tsx` | 複製面板 | `choosing` 選學生；`copying` 複製中；`copied` 顯示每位學生的結果 |
 | `Session` | `web/src/auth.tsx` | 整個網站的登入狀態 | `checking` 第一次確認中；`signedOut`；`signedIn`；`expired` 做事途中登入過期 |
 
+`Request` 與 `Editor` 的 `unavailable` 只有一條出路：登入過期後重新登入，載入失敗的頁面會自己再載入一次（`retried`）。已經載入的頁面不動，沒存的編輯不會不見。
+
 測試在同名的測試檔。這張表由 `web/checks/docs.test.ts` 對照程式：寫了 `step` 的檔案沒列進來，或狀態的名字對不上，測試會失敗。
 
 ## 新頁面該用哪一個

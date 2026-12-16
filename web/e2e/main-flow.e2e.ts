@@ -24,14 +24,18 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   const row = page.getByRole('listitem').filter({ has: page.getByText(name, { exact: true }) })
   const code = await row.locator('code').innerText()
 
-  // Four images into each of two tags, into the tag that is open: no form asks which
+  // Five images into one tag and four into another, into the tag that is open: no form asks
+  // which. The picker lists the newest first, so the four are the correct pictures.
   await page.getByRole('link', { name: '素材庫', exact: true }).click()
-  for (const [at, tag] of ['水果類', '蔬菜類'].entries()) {
+  for (const [tag, from, to] of [
+    ['水果類', 0, 5],
+    ['蔬菜類', 5, 9],
+  ] as const) {
     await page
       .getByRole('navigation', { name: '素材種類' })
       .getByRole('link', { name: tag, exact: true })
       .click()
-    for (let n = at * 4; n < at * 4 + 4; n++) {
+    for (let n = from; n < to; n++) {
       await page.getByRole('link', { name: '上傳圖片' }).click()
       await page.locator('input[type=file]').setInputFiles({
         name: `color${n}.png`,
@@ -50,8 +54,11 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   await page.getByRole('link', { name: '新增記憶配對配置' }).click()
   await page.getByLabel('配置名稱').fill('主流程配置')
   // The picker holds the correct pictures to one tag and keeps it from the distractors.
-  for (const label of ['正確', '干擾'])
-    for (let n = 1; n <= 4; n++) {
+  for (const [label, count] of [
+    ['正確', 4],
+    ['干擾', 5],
+  ] as const)
+    for (let n = 1; n <= count; n++) {
       await page.getByRole('button', { name: `${label} ${n}：尚未選擇` }).click()
       const picker = page.getByRole('dialog')
       await picker.getByLabel('搜尋名稱').fill(name)
@@ -123,7 +130,7 @@ test('a teacher prepares a student, and Unity reads the result', async ({ page, 
   expect(configuration.game_type).toBe('memory_match')
   expect(configuration.opening_dialogue).toEqual([{ speaker: 'student', text: '我們來玩翻牌' }])
   expect(configuration.ending_dialogue).toEqual([{ speaker: 'teacher', text: '做得好' }])
-  expect(configuration.materials).toHaveLength(8)
+  expect(configuration.materials).toHaveLength(9)
   for (const material of configuration.materials) {
     expect(material.url).toBeTruthy()
     expect(material.size_bytes).toBeGreaterThan(0)

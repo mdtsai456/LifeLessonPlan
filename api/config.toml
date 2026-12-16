@@ -29,6 +29,10 @@ materials_max_page_size = 100     # 素材列表一頁最多可以要求幾個
 [decision_parkour]
 questions = 6                 # 題數固定，不能多也不能少
 
+[memory_match]
+correct = 4                   # 正確圖片張數，要同一個種類
+distractors = 5               # 干擾圖片張數；合計九張牌，Unity 排成 3×3
+
 [sort_arena]
 goals = 4                     # 球門數量固定，不能多也不能少
 max_models = 12               # 所有球門合計的模型數上限

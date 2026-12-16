@@ -27,8 +27,8 @@ test('saving starts from the editor and clears the last message', () => {
 })
 
 test('content the page turns down is refused without saving, replacing the last message', () => {
-  expect(step(notice('已儲存'), { type: 'refused', error: '八張圖片都要選好' })).toEqual(
-    error('八張圖片都要選好'),
+  expect(step(notice('已儲存'), { type: 'refused', error: '九張圖片都要選好' })).toEqual(
+    error('九張圖片都要選好'),
   )
 })
 

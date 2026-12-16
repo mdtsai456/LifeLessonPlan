@@ -1110,7 +1110,7 @@ components:
         settings:
           description: >-
             遊戲專屬的設定，格式依 `game_type` 而定。MemoryMatch 的 Schema 描述的是
-            `schema_version` 2；讀到版本 1 的配置時，兩個素材陣列各是三項。
+            `schema_version` 3；讀到版本 2 的配置時干擾圖片是四項，版本 1 的兩個素材陣列各是三項。
           oneOf:
             - $ref: "schemas/memory-match.schema.json"
             - $ref: "schemas/decision-parkour.schema.json"
@@ -1216,7 +1216,7 @@ components:
         ending_dialogue: { $ref: "#/components/schemas/Dialogue" }
         settings:
           description: >-
-            MemoryMatch 的 Schema 描述的是 `schema_version` 2；版本 1 的配置兩個素材陣列各是三項。
+            MemoryMatch 的 Schema 描述的是 `schema_version` 3；版本 2 的配置干擾圖片是四項，版本 1 的配置兩個素材陣列各是三項。
           oneOf:
             - $ref: "schemas/memory-match.schema.json"
             - $ref: "schemas/decision-parkour.schema.json"

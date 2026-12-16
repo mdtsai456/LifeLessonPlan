@@ -197,7 +197,7 @@ def test_a_password_reset_while_it_was_being_checked_does_not_log_in(
 def test_each_ip_may_try_to_log_in_only_so_often_a_minute(
     client: TestClient, clock: Clock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Without this, one caller could keep every account locked, or keep the server hashing."""
+    """It bounds how much hashing and how many lockouts one address can cause; it stops neither."""
     monkeypatch.setitem(auth.AUTH, "login_rate_per_ip_per_minute", 3)
     here = {"X-Real-IP": "203.0.113.7"}
     for n in range(3):

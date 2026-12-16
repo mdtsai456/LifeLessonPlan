@@ -108,11 +108,53 @@ def test_cleanup_deletes_unreferenced_files_only_after_the_grace_period(
     assert stored_files(storage) == material_files | {"other/keep.txt"}
 
 
+def test_cleanup_deletes_generated_files_that_no_generation_names(
+    engine: Engine, teacher: TestClient, storage: FolderStorage, clock: Clock
+) -> None:
+    with Session(engine) as session:
+        session.add(
+            db.Generation(
+                teacher_id=1,
+                tag_id=1,
+                prompt="紅蘋果",
+                status="ready",
+                object_key="generated/kept.glb",
+                image_key="generated/kept.png",
+                created_at=clock(),
+                updated_at=clock(),
+            )
+        )
+        session.commit()
+    for key in ("generated/kept.glb", "generated/kept.png", "generated/orphan.glb"):
+        storage.put(key, b"x", "application/octet-stream")
+        age(storage, key, clock, minutes=59)
+
+    assert clean_up(engine, storage)["orphan_files"] == 0  # its row may not be written yet
+
+    clock.advance(minutes=2)
+    assert clean_up(engine, storage)["orphan_files"] == 1
+    assert stored_files(storage) == {"generated/kept.glb", "generated/kept.png"}
+
+
 def test_cleanup_keeps_the_files_of_the_database_a_restore_set_aside(
     engine: Engine, teacher: TestClient, storage: FolderStorage, clock: Clock
 ) -> None:
     """Undoing a restore puts that database back, and it needs its files to still be there."""
     upload(teacher, png())
+    with Session(engine) as session:  # a result that was waiting to be confirmed
+        session.add(
+            db.Generation(
+                teacher_id=1,
+                tag_id=1,
+                prompt="紅蘋果",
+                status="ready",
+                object_key="generated/waiting.glb",
+                created_at=clock(),
+                updated_at=clock(),
+            )
+        )
+        session.commit()
+    storage.put("generated/waiting.glb", b"x", "model/gltf-binary")
     material_files = stored_files(storage)
     for key in material_files:
         age(storage, key, clock, days=1)
@@ -121,13 +163,14 @@ def test_cleanup_keeps_the_files_of_the_database_a_restore_set_aside(
         source.backup(target)
     with Session(engine) as session:  # the restored snapshot is older than the upload
         session.execute(delete(db.Material))
+        session.execute(delete(db.Generation))
         session.commit()
 
     assert clean_up(engine, storage)["orphan_files"] == 0
     assert stored_files(storage) == material_files
 
     kept.unlink()  # the restore is not going to be undone
-    assert clean_up(engine, storage)["orphan_files"] == 2
+    assert clean_up(engine, storage)["orphan_files"] == 3
 
 
 # Backup and restore

@@ -494,6 +494,48 @@ def test_unconfirmed_results_are_discarded_after_a_day(
     assert len(stored_files(storage)) == 2
 
 
+def test_a_result_is_kept_a_day_from_when_it_was_made(
+    teacher: TestClient,
+    engine: Engine,
+    storage: FolderStorage,
+    generator: FakeGenerator,
+    clock: Clock,
+) -> None:
+    generation = start(teacher, None).json()
+    generator.finish(png())
+    poll(engine, storage, generator)
+    # The teacher looks at the picture late; the model comes 23 hours after the request.
+    clock.advance(hours=23)
+    assert teacher.post(f"/api/generations/{generation['id']}/model").status_code == 204
+    generator.finish(glb_file())
+    poll(engine, storage, generator)
+    assert pending(teacher)[0]["status"] == "ready"
+
+    clock.advance(hours=23)
+    assert generations.discard_old(engine, storage) == 0
+    clock.advance(hours=2)
+    assert generations.discard_old(engine, storage) == 1
+    assert stored_files(storage) == []
+
+
+def test_a_texture_too_large_to_open_fails_the_generation(
+    teacher: TestClient,
+    picture: int,
+    engine: Engine,
+    storage: FolderStorage,
+    generator: FakeGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    generator.available = ["cheapest"]
+    start(teacher, picture)
+    generator.finish(glb_file())
+    # Pillow refuses to open a picture of more than twice this many pixels.
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 10)
+    poll(engine, storage, generator)
+
+    assert pending(teacher)[0]["status"] == "failed"
+
+
 def test_only_the_teacher_who_started_it_sees_or_uses_a_generation(
     teacher: TestClient,
     other: TestClient,

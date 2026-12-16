@@ -82,40 +82,53 @@ def record_failure(teacher: db.Teacher) -> None:
 
 
 @router.post("/login")
-def login(
-    credentials: Credentials,
-    response: Response,
-    session: Annotated[Session, Depends(db.write_db)],
-) -> TeacherOut:
-    teacher = session.scalar(select(db.Teacher).where(db.Teacher.username == credentials.username))
-    if teacher is None:
+def login(credentials: Credentials, request: Request, response: Response) -> TeacherOut:
+    engine = request.app.state.engine
+    # The password is checked before the write transaction begins. Hashing is slow on purpose,
+    # and inside the transaction every other teacher's save would wait behind it.
+    with Session(engine) as session:
+        found = session.scalar(
+            select(db.Teacher).where(db.Teacher.username == credentials.username)
+        )
+    if found is None:
         password_matches(DUMMY_HASH, credentials.password)
         raise ApiError(401, "invalid_credentials", "帳號或密碼錯誤")
-    now = db.now()
-    if teacher.locked_until is not None and teacher.locked_until > now:
-        raise ApiError(
-            429, "account_locked", f"登入失敗次數過多，請 {AUTH['lockout_minutes']} 分鐘後再試"
-        )
-    if not password_matches(teacher.password_hash, credentials.password):
-        record_failure(teacher)
-        session.commit()
-        raise ApiError(401, "invalid_credentials", "帳號或密碼錯誤")
-
-    teacher.failed_login_count = 0
-    teacher.failed_login_window_start = None
-    teacher.locked_until = None
-    token = secrets.token_urlsafe(32)
-    lifetime = timedelta(hours=AUTH["session_hours"])
-    session.add(
-        db.LoginSession(
-            token_hash=hash_token(token),
-            teacher_id=teacher.id,
-            created_at=now,
-            expires_at=now + lifetime,
-        )
+    locked = ApiError(
+        429, "account_locked", f"登入失敗次數過多，請 {AUTH['lockout_minutes']} 分鐘後再試"
     )
-    username = teacher.username
-    session.commit()
+    if found.locked_until is not None and found.locked_until > db.now():
+        raise locked
+    matches = password_matches(found.password_hash, credentials.password)
+
+    with db.write_session(engine) as session:
+        teacher = session.get_one(db.Teacher, found.id)
+        now = db.now()
+        # Asked again: another attempt may have locked the account while this one was hashing.
+        if teacher.locked_until is not None and teacher.locked_until > now:
+            raise locked
+        # The password was reset meanwhile: what was checked is no longer this account's.
+        if teacher.password_hash != found.password_hash:
+            raise ApiError(401, "invalid_credentials", "帳號或密碼錯誤")
+        if not matches:
+            record_failure(teacher)
+            session.commit()
+            raise ApiError(401, "invalid_credentials", "帳號或密碼錯誤")
+
+        teacher.failed_login_count = 0
+        teacher.failed_login_window_start = None
+        teacher.locked_until = None
+        token = secrets.token_urlsafe(32)
+        lifetime = timedelta(hours=AUTH["session_hours"])
+        session.add(
+            db.LoginSession(
+                token_hash=hash_token(token),
+                teacher_id=teacher.id,
+                created_at=now,
+                expires_at=now + lifetime,
+            )
+        )
+        username = teacher.username
+        session.commit()
     response.set_cookie(
         COOKIE,
         token,

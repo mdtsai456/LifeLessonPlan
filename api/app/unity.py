@@ -105,7 +105,8 @@ def get_game_flow(student: StudentId, session: ReadDb) -> dict[str, Any]:
 def get_game_configuration(
     request: Request, configuration_id: str, student: StudentId, session: ReadDb
 ) -> dict[str, Any]:
-    # Taken as text so that a malformed ID gets the same plain error as a missing one.
+    # Taken as text so that a malformed ID gets the same plain error as a missing one. So does
+    # one too long for the database to hold as a number.
     configuration = (
         session.scalar(
             select(db.GameConfiguration).where(
@@ -113,7 +114,7 @@ def get_game_configuration(
                 db.GameConfiguration.student_id == student,
             )
         )
-        if configuration_id.isdecimal()
+        if configuration_id.isdecimal() and len(configuration_id) <= 18
         else None
     )
     if configuration is None:

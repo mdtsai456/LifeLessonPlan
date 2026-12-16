@@ -32,7 +32,8 @@ class BucketStorage:
             endpoint_url=os.environ[f"{variables}_ENDPOINT"],
             aws_access_key_id=os.environ[f"{variables}_ACCESS_KEY_ID"],
             aws_secret_access_key=os.environ[f"{variables}_SECRET_ACCESS_KEY"],
-            region_name=os.environ.get(f"{variables}_REGION", "auto"),
+            # `or`: a variable that is set but left empty counts as not set.
+            region_name=os.environ.get(f"{variables}_REGION") or "auto",
             config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}),
         )
 

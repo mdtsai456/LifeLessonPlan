@@ -1,9 +1,11 @@
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
-from app import db
+from app import auth, db
 from tests.conftest import Clock
+from tests.test_generations import writes_are_free
 
 GOOD = {"username": "Teacher001", "password": "correct-password"}
 BAD = {"username": "Teacher001", "password": "wrong"}
@@ -153,3 +155,40 @@ def test_read_requests_do_not_need_the_csrf_header(client: TestClient) -> None:
     login(client)
     del client.headers["X-CSRF-Protection"]
     assert client.get("/api/auth/me").status_code == 200
+
+
+def test_the_password_is_checked_while_others_can_still_write(
+    client: TestClient, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    free = []
+    check = auth.password_matches
+
+    def watched(password_hash: str, password: str) -> bool:
+        free.append(writes_are_free(engine))
+        return check(password_hash, password)
+
+    monkeypatch.setattr(auth, "password_matches", watched)
+
+    assert login(client) == 200
+    assert login(client, BAD) == 401
+    assert login(client, {"username": "Nobody", "password": "wrong"}) == 401
+    assert free == [True, True, True]
+
+
+def test_a_password_reset_while_it_was_being_checked_does_not_log_in(
+    client: TestClient, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check = auth.password_matches
+
+    def reset_meanwhile(password_hash: str, password: str) -> bool:
+        with Session(engine) as session:
+            session.get_one(db.Teacher, 1).password_hash = auth.hasher.hash("new-password")
+            session.commit()
+        return check(password_hash, password)
+
+    monkeypatch.setattr(auth, "password_matches", reset_meanwhile)
+
+    assert login(client) == 401
+    with Session(engine) as session:
+        assert session.scalar(select(func.count()).select_from(db.LoginSession)) == 0
+        assert session.get_one(db.Teacher, 1).failed_login_count == 0

@@ -37,6 +37,6 @@ Unity 透過 Get Game Configuration 的回應取得素材。每個素材是 `{ma
 2. 3D 模型的面數、貼圖與檔案大小上限是否合適。
 3. MemoryMatch 記憶時間的範圍與單位。
 4. DecisionParkour 前進速度的單位、範圍與預設值。
-5. MarketShopping 的實際 Slot ID、排列方式，以及每個插槽的最大陳列容量。目前暫定 39 個插槽，每個插槽最多 10 件。
+5. MarketShopping 的實際 Slot ID 與排列方式。目前暫定 39 個插槽。
 6. 預載一次完整流程所需的時間。Presigned URL 的效期依此調整。
 7. 訓練裝置是否多台共用同一個對外 IP。速率限制依此調整。

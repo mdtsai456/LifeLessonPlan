@@ -1,13 +1,17 @@
 """MarketShopping settings. The search for a possible cart is covered in test_shopping; what
 every game shares is covered in test_configurations."""
 
+import json
 from typing import Any
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from httpx import Response
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
+from tests.conftest import API
 from tests.test_configurations import images, key, save
 from tests.test_contracts import validator
 from tests.test_decision_parkour import models
@@ -16,19 +20,12 @@ from tests.test_unity import configuration
 VEGETABLE, FRUIT, MEAT, MILK = 1, 2, 3, 4  # the tags every database starts with
 
 
-def slot(slot_id: str, material_id: int, stock: int = 3) -> dict[str, Any]:
-    return {"slot_id": slot_id, "material_id": material_id, "stock": stock}
+def slot(slot_id: str, material_id: int) -> dict[str, Any]:
+    return {"slot_id": slot_id, "material_id": material_id}
 
 
 def condition(kind: str, operator: str, value: int, **subject: int) -> dict[str, Any]:
-    return {
-        "type": kind,
-        "operator": operator,
-        "value": value,
-        "material_id": None,
-        "tag_id": None,
-        **subject,
-    }
+    return {"type": kind, "operator": operator, "value": value, "tag_id": None, **subject}
 
 
 def create(client: TestClient, student_id: int, settings: dict[str, Any]) -> Response:
@@ -72,7 +69,7 @@ def order_list(goods: dict[str, int], **changes: Any) -> dict[str, Any]:
 def budget(goods: dict[str, int], **changes: Any) -> dict[str, Any]:
     return {
         "mode": "budget",
-        "slots": [slot("shelf-1", goods["apple"]), slot("meat_fridge-1", goods["pork"], 2)],
+        "slots": [slot("shelf-1", goods["apple"]), slot("meat_fridge-1", goods["pork"])],
         "prices": [
             {"material_id": goods["apple"], "price": 20},
             {"material_id": goods["pork"], "price": 120},
@@ -97,11 +94,11 @@ def test_the_three_modes_can_be_created_and_read_back(
         created = create(teacher, student, settings)
         assert created.status_code == 201, created.text
         read = teacher.get(f"/api/configurations/{created.json()['id']}").json()
-        assert (read["game_type"], read["schema_version"]) == ("market_shopping", 1)
+        assert (read["game_type"], read["schema_version"]) == ("market_shopping", 2)
         assert read["settings"] == settings
 
 
-def test_every_slot_of_the_supermarket_can_be_filled_to_the_brim(
+def test_every_slot_of_the_supermarket_can_be_filled(
     teacher: TestClient, student: int, goods: dict[str, int]
 ) -> None:
     areas = {
@@ -112,7 +109,7 @@ def test_every_slot_of_the_supermarket_can_be_filled_to_the_brim(
         "milk_fridge": (2, "milk"),
     }
     slots = [
-        slot(f"{area}-{number}", goods[product], 10)
+        slot(f"{area}-{number}", goods[product])
         for area, (count, product) in areas.items()
         for number in range(1, count + 1)
     ]
@@ -126,25 +123,25 @@ def test_every_slot_of_the_supermarket_can_be_filled_to_the_brim(
 @pytest.mark.parametrize(
     ("bad_slot", "message"),
     [
-        (("shelf-22", "apple", 1), "沒有 shelf-22 這個插槽"),
-        (("shelf-0", "apple", 1), "沒有 shelf-0 這個插槽"),
-        (("freezer-1", "apple", 1), "沒有 freezer-1 這個插槽"),
-        (("shelf-1", "milk", 1), "同一個插槽不能設定兩次"),
-        (("vegetable_fridge-1", "apple", 1), "插槽 vegetable_fridge-1 只能放「蔬菜類」的商品"),
-        (("fruit_stand-8", "pork", 1), "插槽 fruit_stand-8 只能放「水果類」的商品"),
-        (("meat_fridge-4", "milk", 1), "插槽 meat_fridge-4 只能放「肉類」的商品"),
-        (("milk_fridge-2", "cabbage", 1), "插槽 milk_fridge-2 只能放「牛奶類」的商品"),
+        (("shelf-22", "apple"), "沒有 shelf-22 這個插槽"),
+        (("shelf-0", "apple"), "沒有 shelf-0 這個插槽"),
+        (("freezer-1", "apple"), "沒有 freezer-1 這個插槽"),
+        (("shelf-1", "milk"), "同一個插槽不能設定兩次"),
+        (("vegetable_fridge-1", "apple"), "插槽 vegetable_fridge-1 只能放「蔬菜類」的商品"),
+        (("fruit_stand-8", "pork"), "插槽 fruit_stand-8 只能放「水果類」的商品"),
+        (("meat_fridge-4", "milk"), "插槽 meat_fridge-4 只能放「肉類」的商品"),
+        (("milk_fridge-2", "cabbage"), "插槽 milk_fridge-2 只能放「牛奶類」的商品"),
     ],
 )
 def test_slots_must_exist_once_and_respect_their_area(
     teacher: TestClient,
     student: int,
     goods: dict[str, int],
-    bad_slot: tuple[str, str, int],
+    bad_slot: tuple[str, str],
     message: str,
 ) -> None:
-    slot_id, product, stock = bad_slot
-    slots = [*order_list(goods)["slots"], slot(slot_id, goods[product], stock)]
+    slot_id, product = bad_slot
+    slots = [*order_list(goods)["slots"], slot(slot_id, goods[product])]
     assert refused(create(teacher, student, order_list(goods, slots=slots)), message)
 
 
@@ -183,9 +180,18 @@ def test_the_shelf_takes_any_category_and_a_product_may_fill_several_slots(
             "settings.conditions.0.value",
         ),
         (
-            {"conditions": [{"type": "total_quantity", "operator": "gte", "value": 1}] * 11},
+            {"conditions": [{"type": "total_amount", "operator": "gte", "value": 1}] * 11},
             "settings.conditions",
         ),
+        (
+            {"conditions": [{"type": "total_quantity", "operator": "gte", "value": 1}]},
+            "settings.conditions.0.type",
+        ),
+        (
+            {"conditions": [{**condition("total_amount", "gte", 1), "material_id": None}]},
+            "settings.conditions.0.material_id",
+        ),
+        ({"slots": [{**slot("shelf-1", 1), "stock": 3}]}, "settings.slots.0.stock"),
     ],
 )
 def test_each_shape_rule_names_the_field(
@@ -196,15 +202,6 @@ def test_each_shape_rule_names_the_field(
     assert field in [detail["field"] for detail in response.json()["details"]]
 
 
-@pytest.mark.parametrize(("stock", "status"), [(0, 422), (1, 201), (10, 201), (11, 422)])
-def test_stock_is_from_one_to_the_most_a_slot_holds(
-    teacher: TestClient, student: int, goods: dict[str, int], stock: int, status: int
-) -> None:
-    slots = [slot("shelf-1", goods["apple"], stock), slot("milk_fridge-1", goods["milk"])]
-    settings = order_list(goods, slots=slots, order_list=[goods["apple"]])
-    assert create(teacher, student, settings).status_code == status
-
-
 @pytest.mark.parametrize(("price", "status"), [(-1, 422), (0, 201), (10000, 201), (10001, 422)])
 def test_a_price_is_a_whole_number_from_zero(
     teacher: TestClient, student: int, goods: dict[str, int], price: int, status: int
@@ -213,7 +210,7 @@ def test_a_price_is_a_whole_number_from_zero(
         {"material_id": goods["apple"], "price": price},
         {"material_id": goods["pork"], "price": 120},
     ]
-    settings = budget(goods, prices=prices, conditions=[condition("total_quantity", "gte", 1)])
+    settings = budget(goods, prices=prices, conditions=[condition("total_amount", "gte", 0)])
     assert create(teacher, student, settings).status_code == status
     half = [{**prices[0], "price": 19.5}, prices[1]]
     assert create(teacher, student, budget(goods, prices=half)).status_code == 422
@@ -222,7 +219,7 @@ def test_a_price_is_a_whole_number_from_zero(
 def test_what_each_mode_must_and_must_not_have(
     teacher: TestClient, student: int, goods: dict[str, int]
 ) -> None:
-    a_condition = [condition("total_quantity", "gte", 1)]
+    a_condition = [condition("total_amount", "gte", 1)]
     list_message = "購物清單在有清單的模式至少一項，在「自由購買」必須是空的"
     condition_message = "條件在有預算的模式至少一個，在「照清單買」必須是空的"
     price_message = "有預算的模式中，每個商品都要設定價格"
@@ -246,7 +243,7 @@ def test_what_each_mode_must_and_must_not_have(
     assert create(teacher, student, priced).status_code == 201
 
 
-def test_prices_lists_and_conditions_only_name_products_on_the_shelves(
+def test_prices_and_lists_only_name_products_on_the_shelves(
     teacher: TestClient, student: int, goods: dict[str, int]
 ) -> None:
     absent = goods["cabbage"]
@@ -254,7 +251,6 @@ def test_prices_lists_and_conditions_only_name_products_on_the_shelves(
     cases = [
         order_list(goods, order_list=[absent]),
         order_list(goods, prices=[{"material_id": absent, "price": 5}]),
-        budget(goods, conditions=[condition("product_quantity", "gte", 1, material_id=absent)]),
     ]
     for settings in cases:
         assert refused(create(teacher, student, settings), message)
@@ -265,27 +261,17 @@ def test_prices_lists_and_conditions_only_name_products_on_the_shelves(
     )
 
 
-def test_a_condition_names_a_product_or_a_category_only_when_its_type_needs_one(
+def test_a_condition_names_a_category_only_when_its_type_needs_one(
     teacher: TestClient, student: int, goods: dict[str, int]
 ) -> None:
-    apple = goods["apple"]
-    product_message = "只有商品數量條件要指定商品，而且一定要指定"
-    category_message = "只有分類條件要指定分類，而且一定要指定"
-    cases = [
-        (condition("product_quantity", "gte", 1), product_message),
-        (condition("total_amount", "lte", 100, material_id=apple), product_message),
-        (condition("category_quantity", "gte", 1), category_message),
-        (condition("category_subtotal", "lte", 100), category_message),
-        (condition("total_quantity", "gte", 1, tag_id=FRUIT), category_message),
-        (
-            condition("product_quantity", "gte", 1, material_id=apple, tag_id=FRUIT),
-            category_message,
-        ),
-    ]
-    for bad, message in cases:
+    message = "只有分類條件要指定分類，而且一定要指定"
+    for bad in (
+        condition("category_subtotal", "lte", 100),
+        condition("total_amount", "lte", 100, tag_id=FRUIT),
+    ):
         assert refused(create(teacher, student, budget(goods, conditions=[bad])), message)
 
-    unknown_tag = [condition("category_quantity", "eq", 0, tag_id=9999)]
+    unknown_tag = [condition("category_subtotal", "eq", 0, tag_id=9999)]
     assert refused(create(teacher, student, budget(goods, conditions=unknown_tag)), "沒有種類 9999")
 
 
@@ -296,14 +282,14 @@ def test_a_category_condition_needs_a_product_of_that_category_on_display(
         "slots": [slot("shelf-1", goods["apple"])],
         "prices": [{"material_id": goods["apple"], "price": 20}],
     }
-    meat = [condition("category_quantity", "eq", 0, tag_id=MEAT)]
-    fruit = [condition("category_quantity", "gte", 1, tag_id=FRUIT)]
+    meat = [condition("category_subtotal", "eq", 0, tag_id=MEAT)]
+    fruit = [condition("category_subtotal", "gte", 1, tag_id=FRUIT)]
 
     assert refused(
         create(teacher, student, budget(goods, **only_apples, conditions=meat)),
         "分類條件只能選用已上架商品的分類，沒有商品屬於「肉類」",
     )
-    milk = [condition("category_quantity", "gte", 1, tag_id=MILK)]  # apples and pork on display
+    milk = [condition("category_subtotal", "gte", 1, tag_id=MILK)]  # apples and pork on display
     assert refused(
         create(teacher, student, budget(goods, conditions=milk)),
         "分類條件只能選用已上架商品的分類，沒有商品屬於「牛奶類」",
@@ -313,32 +299,30 @@ def test_a_category_condition_needs_a_product_of_that_category_on_display(
     )
 
 
-def test_the_list_cannot_ask_for_more_than_the_stock_of_all_its_slots(
+def test_the_list_may_repeat_a_product_up_to_its_longest(
     teacher: TestClient, student: int, goods: dict[str, int]
 ) -> None:
     apple = goods["apple"]
-    slots = [slot("shelf-1", apple, 2), slot("fruit_stand-1", apple, 1)]
 
-    exactly = create(teacher, student, order_list(goods, slots=slots, order_list=[apple] * 3))
-    one_more = create(teacher, student, order_list(goods, slots=slots, order_list=[apple] * 4))
+    longest = create(teacher, student, order_list(goods, order_list=[apple] * 20))
+    one_more = create(teacher, student, order_list(goods, order_list=[apple] * 21))
 
-    assert exactly.status_code == 201
-    assert refused(one_more, f"購物清單要買的素材 {apple} 比庫存還多")
+    assert longest.status_code == 201
+    assert refused(one_more, "settings.order_list 最多 20 項")
 
 
 def test_a_task_nobody_could_finish_cannot_be_saved(
     teacher: TestClient, student: int, goods: dict[str, int]
 ) -> None:
     impossible = "沒有任何一種買法能滿足全部條件，學生無法過關"
-    apple = goods["apple"]  # the shop has 3 apples at 20 and 2 pork at 120
+    # The shop sells apples at 20 and pork at 120, as many as anyone wants.
 
     cases = [
-        [condition("product_quantity", "gte", 4, material_id=apple)],
-        [condition("category_quantity", "eq", 3, tag_id=MEAT)],
         [condition("total_amount", "lte", 19)],
-        [condition("total_quantity", "gte", 6)],
+        [condition("total_amount", "eq", 130)],
+        [condition("category_subtotal", "eq", 130, tag_id=MEAT)],
         [
-            condition("category_quantity", "eq", 2, tag_id=MEAT),
+            condition("category_subtotal", "gte", 240, tag_id=MEAT),
             condition("total_amount", "lte", 239),
         ],
     ]
@@ -347,13 +331,12 @@ def test_a_task_nobody_could_finish_cannot_be_saved(
     assert teacher.get(f"/api/students/{student}/configurations").json()["items"] == []
 
     possible = [
-        [condition("product_quantity", "gte", 3, material_id=apple)],
-        [condition("category_quantity", "eq", 2, tag_id=MEAT)],
-        [condition("category_subtotal", "lte", 60, tag_id=FRUIT)],
         [condition("total_amount", "lte", 20)],
-        [condition("total_quantity", "gte", 5)],
+        [condition("total_amount", "eq", 140)],
+        [condition("total_amount", "gte", 100000)],
+        [condition("category_subtotal", "eq", 80, tag_id=FRUIT)],
         [
-            condition("category_quantity", "eq", 2, tag_id=MEAT),
+            condition("category_subtotal", "gte", 240, tag_id=MEAT),
             condition("total_amount", "lte", 240),
         ],
     ]
@@ -424,7 +407,7 @@ def test_unity_reads_the_settings_and_each_products_category_but_no_student_name
     teacher: TestClient, client: TestClient, student: int, goods: dict[str, int]
 ) -> None:
     conditions = [
-        condition("category_quantity", "gte", 1, tag_id=MEAT),
+        condition("category_subtotal", "gte", 120, tag_id=MEAT),
         condition("total_amount", "lte", 300),
     ]
     created = create(teacher, student, budget(goods, conditions=conditions)).json()
@@ -434,7 +417,60 @@ def test_unity_reads_the_settings_and_each_products_category_but_no_student_name
     assert read.status_code == 200
     body = read.json()
     validator("market-shopping").validate(body["settings"])
-    assert (body["game_type"], body["schema_version"]) == ("market_shopping", 1)
+    assert (body["game_type"], body["schema_version"]) == ("market_shopping", 2)
     categories = {m["material_id"]: (m["tag_id"], m["tag_name"]) for m in body["materials"]}
     assert categories == {goods["apple"]: (FRUIT, "水果類"), goods["pork"]: (MEAT, "肉類")}
     assert "display_name" not in read.text
+
+
+def test_the_migration_takes_stock_and_quantities_out_of_what_was_saved_before(
+    teacher: TestClient, client: TestClient, student: int, goods: dict[str, int], engine: Engine
+) -> None:
+    apple = goods["apple"]
+    quantity = {"type": "total_quantity", "operator": "gte", "value": 2}
+    of_apples = {"type": "product_quantity", "operator": "gte", "value": 1, "material_id": apple}
+    amount = {"type": "total_amount", "operator": "lte", "value": 300}
+    nothing = {"material_id": None, "tag_id": None}
+    old_conditions = {
+        "with an amount": [{**nothing, **quantity}, {**nothing, **amount}],
+        "only quantities": [{**nothing, **quantity}, {**nothing, **of_apples}],
+    }
+    ids = {name: create(teacher, student, budget(goods)).json()["id"] for name in old_conditions}
+    ids["a long list"] = create(teacher, student, order_list(goods)).json()["id"]
+
+    def old(settings: dict[str, Any], **changes: Any) -> str:
+        slots = [{**slot, "stock": 4} for slot in settings["slots"]]
+        content = {"opening_dialogue": ["開始"], "ending_dialogue": ["結束"]}
+        return json.dumps({**content, "settings": {**settings, "slots": slots, **changes}})
+
+    contents = {
+        **{name: old(budget(goods), conditions=old_conditions[name]) for name in old_conditions},
+        "a long list": old(order_list(goods), order_list=[goods["milk"]] * 25),
+    }
+    with engine.begin() as connection:
+        for name, content in contents.items():
+            connection.execute(
+                text(
+                    "UPDATE game_configurations SET content = :content, schema_version = 1 "
+                    "WHERE id = :id"
+                ),
+                {"content": content, "id": ids[name]},
+            )
+    config = Config(API / "alembic.ini")
+    config.set_main_option("script_location", str(API / "migrations"))
+    command.downgrade(config, "0008")
+    command.upgrade(config, "head")
+
+    read = {name: teacher.get(f"/api/configurations/{ids[name]}").json() for name in ids}
+
+    for body in read.values():
+        assert (body["schema_version"], body["revision"]) == (2, 1)
+        validator("market-shopping").validate(configuration(client, body["id"]).json()["settings"])
+    assert read["with an amount"]["settings"] == budget(goods)
+    assert read["only quantities"]["settings"] == budget(
+        goods, conditions=[condition("total_amount", "gte", 0)]
+    )
+    assert read["a long list"]["settings"] == order_list(goods, order_list=[goods["milk"]] * 25)
+    # What the migration left can be saved again as it is, except the list that is too long.
+    assert save(teacher, read["only quantities"]).status_code == 200
+    assert refused(save(teacher, read["a long list"]), "settings.order_list 最多 20 項")

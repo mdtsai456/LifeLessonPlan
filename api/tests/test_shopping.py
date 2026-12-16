@@ -7,9 +7,9 @@ import pytest
 
 from app.shopping import Condition, Product, TooComplex, can_be_completed, holds
 
-APPLE = Product(material_id=1, tag_id=10, stock=3, price=20)
-PORK = Product(material_id=2, tag_id=20, stock=2, price=120)
-MILK = Product(material_id=3, tag_id=30, stock=1, price=45)
+APPLE = Product(material_id=1, tag_id=10, price=20)
+PORK = Product(material_id=2, tag_id=20, price=120)
+MILK = Product(material_id=3, tag_id=30, price=45)
 SHOP = [APPLE, PORK, MILK]
 
 
@@ -20,29 +20,22 @@ def possible(*conditions: Condition, products: list[Product] = SHOP) -> bool:
 def test_with_no_conditions_any_one_product_is_enough() -> None:
     assert possible()
     assert not possible(products=[])
-    assert not possible(products=[Product(material_id=1, tag_id=10, stock=0, price=20)])
 
 
 @pytest.mark.parametrize(
     ("condition", "expected"),
     [
-        (Condition("product_quantity", "gte", 3, material_id=1), True),
-        (Condition("product_quantity", "gte", 4, material_id=1), False),
-        (Condition("product_quantity", "eq", 0, material_id=1), True),
-        (Condition("category_quantity", "eq", 2, tag_id=20), True),
-        (Condition("category_quantity", "eq", 3, tag_id=20), False),
-        (Condition("category_subtotal", "lte", 100, tag_id=20), True),
-        (Condition("category_subtotal", "eq", 240, tag_id=20), True),
+        (Condition("category_subtotal", "lte", 120, tag_id=20), True),
+        (Condition("category_subtotal", "eq", 600, tag_id=20), True),
         (Condition("category_subtotal", "eq", 100, tag_id=20), False),
-        (Condition("total_quantity", "gte", 6, None), True),
-        (Condition("total_quantity", "gte", 7, None), False),
-        (Condition("total_quantity", "lte", 0, None), False),
-        (Condition("total_amount", "lte", 20, None), True),
-        (Condition("total_amount", "lte", 19, None), False),
-        (Condition("total_amount", "eq", 345, None), True),
-        (Condition("total_amount", "eq", 346, None), False),
-        (Condition("total_amount", "gte", 345, None), True),
-        (Condition("total_amount", "gte", 346, None), False),
+        (Condition("category_subtotal", "gte", 99999, tag_id=20), True),
+        (Condition("total_amount", "lte", 20), True),
+        (Condition("total_amount", "lte", 19), False),
+        (Condition("total_amount", "eq", 0), False),
+        (Condition("total_amount", "eq", 65), True),
+        (Condition("total_amount", "eq", 70), False),
+        (Condition("total_amount", "eq", 1000), True),
+        (Condition("total_amount", "gte", 100000), True),
     ],
 )
 def test_one_condition_at_its_edge(condition: Condition, expected: bool) -> None:
@@ -50,51 +43,56 @@ def test_one_condition_at_its_edge(condition: Condition, expected: bool) -> None
 
 
 def test_conditions_are_all_required_together() -> None:
-    two_pork = Condition("category_quantity", "eq", 2, tag_id=20)
-    cheap = Condition("total_amount", "lte", 239, None)
+    two_pork = Condition("category_subtotal", "gte", 240, tag_id=20)
+    cheap = Condition("total_amount", "lte", 239)
     assert possible(two_pork) and possible(cheap)
     assert not possible(two_pork, cheap)
-    assert possible(two_pork, Condition("total_amount", "lte", 240, None))
+    assert possible(two_pork, Condition("total_amount", "lte", 240))
 
 
-def test_a_category_nobody_stocks_can_only_be_asked_for_zero() -> None:
-    assert possible(Condition("category_quantity", "eq", 0, tag_id=99))
-    assert not possible(Condition("category_quantity", "gte", 1, tag_id=99))
+def test_a_category_nobody_sells_can_only_be_asked_for_nothing() -> None:
+    assert possible(Condition("category_subtotal", "eq", 0, tag_id=99))
+    assert not possible(Condition("category_subtotal", "gte", 1, tag_id=99))
+
+
+def test_something_free_is_enough_of_a_cart() -> None:
+    free = [Product(material_id=1, tag_id=10, price=0), PORK]
+    assert possible(Condition("total_amount", "eq", 0), products=free)
+    assert not possible(Condition("total_amount", "eq", 0), products=[PORK])
 
 
 def test_the_order_list_counts_toward_the_conditions() -> None:
-    ordered = [Product(1, 10, 3, 20, at_least=2), PORK, MILK]
-    assert not possible(Condition("total_amount", "lte", 39, None), products=ordered)
-    assert possible(Condition("total_amount", "lte", 40, None), products=ordered)
-    assert not possible(Condition("product_quantity", "lte", 1, material_id=1), products=ordered)
+    ordered = [Product(1, 10, 20, at_least=2), PORK, MILK]
+    assert not possible(Condition("total_amount", "lte", 39), products=ordered)
+    assert possible(Condition("total_amount", "lte", 40), products=ordered)
+    assert not possible(Condition("category_subtotal", "eq", 20, tag_id=10), products=ordered)
 
 
 def test_too_much_work_is_reported_instead_of_running_on() -> None:
-    many = [Product(n, 10, 10, 7 + n) for n in range(1, 12)]
+    many = [Product(n, 10, 7 + n) for n in range(1, 12)]
     conditions = [
         Condition("category_subtotal", "lte", 5000, tag_id=10),
-        Condition("total_amount", "eq", 4999, None),
+        Condition("total_amount", "eq", 4999),
     ]
     with pytest.raises(TooComplex):
         can_be_completed(many, conditions, max_work=10)
 
 
+MOST = 9  # enough of one product to pass every threshold the test below draws
+
+
 def brute_force(products: list[Product], conditions: list[Condition]) -> bool:
-    for counts in itertools.product(*(range(p.at_least, p.stock + 1) for p in products)):
+    for counts in itertools.product(*(range(p.at_least, p.at_least + MOST + 1) for p in products)):
         if sum(counts) < 1:
             continue
         bought = list(zip(products, counts, strict=True))
 
         def actual(c: Condition) -> int:
-            chosen = [
-                (p, n)
+            return sum(
+                p.price * n
                 for p, n in bought  # noqa: B023
-                if (c.material_id is None or p.material_id == c.material_id)
-                and (c.tag_id is None or p.tag_id == c.tag_id)
-            ]
-            if c.type.endswith("quantity"):
-                return sum(n for _, n in chosen)
-            return sum(p.price * n for p, n in chosen)
+                if c.tag_id is None or p.tag_id == c.tag_id
+            )
 
         if all(holds(c.operator, actual(c), c.value) for c in conditions):
             return True
@@ -109,35 +107,19 @@ def test_it_agrees_with_trying_every_cart() -> None:
             Product(
                 material_id=n,
                 tag_id=rng.choice([10, 20, 30]),
-                stock=rng.randint(0, 3),
                 price=rng.choice([0, 5, 10, 15, 25]),
-                at_least=0,
+                at_least=rng.randint(0, 1),
             )
-            for n in range(1, rng.randint(2, 5))
-        ]
-        products = [
-            Product(p.material_id, p.tag_id, p.stock, p.price, rng.randint(0, min(1, p.stock)))
-            for p in products
+            for n in range(1, rng.randint(2, 4))
         ]
         conditions = []
         for _ in range(rng.randint(0, 4)):
-            kind = rng.choice(
-                [
-                    "product_quantity",
-                    "category_quantity",
-                    "category_subtotal",
-                    "total_quantity",
-                    "total_amount",
-                ]
-            )
+            kind = rng.choice(["category_subtotal", "total_amount"])
             conditions.append(
                 Condition(
                     type=kind,  # type: ignore[arg-type]
                     operator=rng.choice(["eq", "gte", "lte"]),
-                    value=rng.randint(0, 6) if kind.endswith("quantity") else rng.randint(0, 80),
-                    material_id=rng.choice(products).material_id
-                    if kind == "product_quantity"
-                    else None,
+                    value=rng.randint(0, 40),
                     tag_id=rng.choice([10, 20, 30, 40]) if kind.startswith("category") else None,
                 )
             )

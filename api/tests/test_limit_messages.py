@@ -38,7 +38,9 @@ def test_a_setting_outside_its_range_is_named_with_the_range(
     assert message(create(teacher, student, ids, settings={"pair_material_ids": ids[:2]})) == (
         "遊戲設定不合規則：settings.pair_material_ids 至少 4 項"
     )
-    too_many_lines = create(teacher, student, ids, opening_dialogue=["好"] * 21)
+    too_many_lines = create(
+        teacher, student, ids, opening_dialogue=[{"speaker": "teacher", "text": "好"}] * 21
+    )
     assert message(too_many_lines) == "請求內容不合規則：opening_dialogue 最多 20 項"
     no_lines = create(teacher, student, ids, ending_dialogue=[])
     assert message(no_lines) == "請求內容不合規則：ending_dialogue 至少 1 項"

@@ -85,8 +85,11 @@
   "game_type": "memory_match",
   "schema_version": 2,
   "revision": 4,
-  "opening_dialogue": ["我們來玩翻牌遊戲。", "先記住每張牌的位置。"],
-  "ending_dialogue": ["你全部找到了。"],
+  "opening_dialogue": [
+    { "speaker": "teacher", "text": "我們來玩翻牌遊戲。" },
+    { "speaker": "teacher", "text": "先記住每張牌的位置。" }
+  ],
+  "ending_dialogue": [{ "speaker": "teacher", "text": "你全部找到了。" }],
   "settings": {
     "memory_seconds": 10,
     "pair_material_ids": [101, 102, 103, 104],
@@ -105,7 +108,7 @@
 | `game_type` | 決定 `settings` 的形狀，見下表。 |
 | `schema_version` | `settings` 的格式版本。MemoryMatch 現在儲存的是 2，較早存下的是 1；MarketShopping 都是 2；其他遊戲都是 1。 |
 | `revision` | 這份配置的修訂版號，老師每次儲存就加一。 |
-| `opening_dialogue`、`ending_dialogue` | 開場與結尾對話，各是一串依序播放的句子，最多 20 句。現在儲存的配置至少一句；較早存下的配置可能是空陣列，遇到空陣列就跳過。 |
+| `opening_dialogue`、`ending_dialogue` | 開場與結尾對話，各是一串依序播放的句子，最多 20 句。每一句是 `{ "speaker", "text" }`：`speaker` 是說這一句的人，`teacher`（老師）或 `student`（學生），前後兩句可以是同一位；`text` 是句子。現在儲存的配置至少一句；較早存下的配置可能是空陣列，遇到空陣列就跳過。 |
 | `settings` | 這款遊戲的設定，裡面以 `material_id` 引用素材。 |
 | `materials` | `settings` 引用到的每個素材，各列一次。 |
 

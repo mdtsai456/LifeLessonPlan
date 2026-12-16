@@ -285,7 +285,8 @@ def test_a_configuration_without_dialogue_cannot_be_used_until_it_has_some(
     old = teacher.get(f"/api/configurations/{configurations[1]}").json()
     content = {name: old[name] for name in ("name", "ending_dialogue", "settings", "revision")}
     saved = teacher.put(
-        f"/api/configurations/{configurations[1]}", json={**content, "opening_dialogue": ["你好"]}
+        f"/api/configurations/{configurations[1]}",
+        json={**content, "opening_dialogue": [{"speaker": "teacher", "text": "你好"}]},
     )
     assert saved.status_code == 200, saved.text
     assert put(teacher, student, {**flow, "revision": 1}).status_code == 200

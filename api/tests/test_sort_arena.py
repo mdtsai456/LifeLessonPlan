@@ -26,8 +26,8 @@ def create(client: TestClient, student_id: int, settings: dict[str, Any]) -> Res
     body = {
         "game_type": "sort_arena",
         "name": "分類第一關",
-        "opening_dialogue": ["開始分類"],
-        "ending_dialogue": ["分好了"],
+        "opening_dialogue": [{"speaker": "teacher", "text": "開始分類"}],
+        "ending_dialogue": [{"speaker": "teacher", "text": "分好了"}],
         "settings": settings,
     }
     response: Response = client.post(

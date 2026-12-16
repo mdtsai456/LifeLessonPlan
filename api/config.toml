@@ -13,6 +13,7 @@ session_hours = 24            # 登入有效期限，不因操作延長
 lockout_failures = 5          # 視窗內失敗幾次即鎖定
 lockout_window_minutes = 15
 lockout_minutes = 15
+login_rate_per_ip_per_minute = 20   # 同一個來源 IP 每分鐘最多嘗試登入幾次，不論帳號與成敗
 teacher_accounts = 100        # 建立帳號時的數量：Teacher001 到這個編號
 
 [limits]

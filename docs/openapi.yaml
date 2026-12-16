@@ -951,7 +951,7 @@ components:
         | `student_not_found` | 404 | Unity API：沒有這個 Student Code |
         | `game_flow_not_found` | 404 | 學生還沒有 Game Flow |
         | `configuration_not_found` | 404 | Unity API：配置不存在或不屬於該學生 |
-        | `rate_limited` | 429 | Unity API：超過速率限制，回應帶 `Retry-After` |
+        | `rate_limited` | 429 | Unity API 或登入：超過速率限制，回應帶 `Retry-After` |
       type: string
       enum:
         - unauthenticated

@@ -206,8 +206,13 @@ function GameFlowEditor() {
   }
   const now = written(flow)
   const dirty = now !== written(saved)
-  // What the last save was turned down for is about a flow that has now changed.
-  useEffect(() => edited(), [edited, now])
+  // What the last save was turned down for is about a flow that has now changed. Said while
+  // rendering the change: an effect would run after a save pressed right behind it.
+  const [seen, setSeen] = useState(now)
+  if (seen !== now) {
+    setSeen(now)
+    edited()
+  }
 
   async function latest(): Promise<Stored | null> {
     try {

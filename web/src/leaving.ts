@@ -15,8 +15,16 @@ export function useLeaving(dirty: boolean, question: string) {
       if (!leaving.current) event.preventDefault()
     }
     const onClick = (event: MouseEvent) => {
-      const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
+      const target = event.target as Element
+      // Signing out leaves too. It is a button, so its click is stopped, not just undone.
+      if (target.closest('[data-leaves]')) {
+        if (!window.confirm(question)) event.stopPropagation()
+        return
+      }
+      const link = target.closest<HTMLAnchorElement>('a[href]')
       if (!link || link.target === '_blank') return
+      // Held keys, and buttons other than the first, open the link elsewhere: the page stays.
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return
       if (!window.confirm(question)) event.preventDefault()
     }
     window.addEventListener('beforeunload', onUnload)

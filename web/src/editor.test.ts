@@ -32,6 +32,15 @@ test('content the page turns down is refused without saving, replacing the last 
   )
 })
 
+test('a change to the content takes the error away, and leaves a notice', () => {
+  expect(step(error('名稱重複'), { type: 'edited' })).toEqual(editing)
+  const said = notice('已儲存')
+  expect(step(said, { type: 'edited' })).toBe(said)
+  expect(step(editing, { type: 'edited' })).toBe(editing)
+  const open: Editor = { status: 'conflict', error: '連線失敗' }
+  expect(step(open, { type: 'edited' })).toBe(open)
+})
+
 test('a save ends with a notice, with nothing to say, or with its error', () => {
   expect(step(saving, { type: 'succeeded', notice: '已儲存' })).toEqual(notice('已儲存'))
   expect(step(saving, { type: 'succeeded' })).toEqual(editing)
@@ -69,6 +78,7 @@ test('an event that does not belong to the state changes nothing', () => {
     { type: 'failed', error: '名稱重複' },
     { type: 'conflicted' },
     { type: 'retried' },
+    { type: 'edited' },
   ]
   const accepted: Record<Editor['status'], EditorEvent['type'][]> = {
     loading: ['loaded', 'loadFailed'],
@@ -99,6 +109,7 @@ test('a choice in the conflict that fails with problems goes back to the editor 
   expect(step<Problem>(resolving, { type: 'failed', problems: PROBLEMS })).toEqual(listed)
 })
 
-test('the next save clears the problems', () => {
+test('the next save, or a change to the content, clears the problems', () => {
   expect(step<Problem>(listed, { type: 'started' })).toEqual(saving)
+  expect(step<Problem>(listed, { type: 'edited' })).toEqual(editing)
 })

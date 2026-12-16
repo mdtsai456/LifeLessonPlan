@@ -186,10 +186,12 @@ function GameFlowEditor() {
   const [tab, setTab] = useState<'pick' | 'flow'>('pick')
   const [outline, setOutline] = useState(() => window.matchMedia?.(NARROW).matches ?? false)
   const [wide, setWide] = useState(false)
-  const { state, loaded, loadFailed, run, retries } = useEditor<Detail>('loading', (caught) =>
-    caught instanceof ApiError && caught.code === 'invalid_game_flow'
-      ? (caught.details as Detail[])
-      : null,
+  const { state, loaded, loadFailed, edited, run, retries } = useEditor<Detail>(
+    'loading',
+    (caught) =>
+      caught instanceof ApiError && caught.code === 'invalid_game_flow'
+        ? (caught.details as Detail[])
+        : null,
   )
 
   const flow = history.present
@@ -202,7 +204,10 @@ function GameFlowEditor() {
     setDraft(BLANK)
     setRelabel(null)
   }
-  const dirty = written(flow) !== written(saved)
+  const now = written(flow)
+  const dirty = now !== written(saved)
+  // What the last save was turned down for is about a flow that has now changed.
+  useEffect(() => edited(), [edited, now])
 
   async function latest(): Promise<Stored | null> {
     try {

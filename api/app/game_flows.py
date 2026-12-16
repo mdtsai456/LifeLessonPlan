@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app import db
 from app.auth import current_teacher
 from app.config import CONFIG
-from app.configurations import CopyTargets, copy_results, copy_to
+from app.configurations import CopyTargets, copy_results, copy_to, needs_dialogue
 from app.errors import ApiError
 from app.idempotency import IdempotencyKey, run_once
 from app.students import own_student
@@ -95,7 +95,9 @@ class FlowCopyTargets(CopyTargets):
     replace_existing: bool = False
 
 
-def problems(flow: SavedFlow, own_configuration_ids: set[int]) -> list[dict[str, str]]:
+def problems(
+    flow: SavedFlow, own_configuration_ids: set[int], without_dialogue: set[int]
+) -> list[dict[str, str]]:
     """Every structural rule the flow breaks. A flow with none is a tree whose paths all end."""
     found: list[dict[str, str]] = []
 
@@ -150,6 +152,12 @@ def problems(flow: SavedFlow, own_configuration_ids: set[int]) -> list[dict[str,
 
         if isinstance(node, GameNode) and node.configuration_id not in own_configuration_ids:
             report("configuration_not_owned", "這份配置不存在，或不屬於這位學生", node.id)
+        if isinstance(node, GameNode) and node.configuration_id in without_dialogue:
+            report(
+                "configuration_needs_dialogue",
+                "這份配置還缺開場或結束對話，補齊後才能用在流程",
+                node.id,
+            )
 
     if len(starts) == 1:
         reached = {starts[0].id}
@@ -192,12 +200,13 @@ def save_game_flow(
     student_id: int, body: SavedFlow, teacher: Teacher, session: WriteDb
 ) -> dict[str, Any]:
     own_student(session, teacher, student_id)
-    own_configuration_ids = set(
-        session.scalars(
-            select(db.GameConfiguration.id).where(db.GameConfiguration.student_id == student_id)
+    own = session.execute(
+        select(db.GameConfiguration.id, db.GameConfiguration.content).where(
+            db.GameConfiguration.student_id == student_id
         )
-    )
-    found = problems(body, own_configuration_ids)
+    ).all()
+    without_dialogue = {each.id for each in own if needs_dialogue(each.content)}
+    found = problems(body, {each.id for each in own}, without_dialogue)
     if found:
         raise ApiError(422, "invalid_game_flow", "遊戲流程不合規則", found)
 

@@ -23,10 +23,10 @@
       "exclusiveMinimum": 0
     },
     "questions": {
-      "description": "依老師設定的順序出題。每題三個物件的跑道位置由 Unity 隨機分配。",
+      "description": "固定 6 題，依老師設定的順序出題。每題三個物件的跑道位置由 Unity 隨機分配。",
       "type": "array",
-      "minItems": 3,
-      "maxItems": 9,
+      "minItems": 6,
+      "maxItems": 6,
       "items": {
         "$ref": "#/$defs/question"
       }

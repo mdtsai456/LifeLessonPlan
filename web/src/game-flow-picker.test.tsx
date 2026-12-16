@@ -12,8 +12,8 @@ const CONFIGURATIONS: Summary[] = [
   { id: 4, name: '過馬路', game_type: 'decision_parkour' },
 ]
 
-function Shown(props: { many: boolean; configurations?: Summary[] }) {
-  const [chosen, setChosen] = useState<number[]>([])
+function Shown(props: { many: boolean; configurations?: Summary[]; chosen?: number[] }) {
+  const [chosen, setChosen] = useState<number[]>(props.chosen ?? [])
   return (
     <MemoryRouter>
       <Picker
@@ -83,4 +83,28 @@ test('with no configuration there is a way to go and make one', () => {
   expect(screen.getByRole('link', { name: '先去建立遊戲配置' }).getAttribute('href')).toBe(
     '/students/1/configurations',
   )
+})
+
+test('a configuration still missing dialogue cannot be picked, and says why', () => {
+  render(
+    <Shown
+      many
+      configurations={[
+        ...CONFIGURATIONS,
+        { id: 5, name: '舊關卡', game_type: 'sort_arena', needs_dialogue: true },
+      ]}
+    />,
+  )
+  const old = screen.getByLabelText(/舊關卡/) as HTMLInputElement
+  expect(old.disabled).toBe(true)
+  expect(old.closest('label')).toHaveTextContent('缺對話，補齊後才能加入')
+  expect((screen.getByLabelText(/水果配對/) as HTMLInputElement).disabled).toBe(false)
+})
+
+test('one missing dialogue that is already in the flow can still be taken out', () => {
+  const old = { id: 5, name: '舊關卡', game_type: 'sort_arena', needs_dialogue: true }
+  render(<Shown many configurations={[...CONFIGURATIONS, old]} chosen={[5]} />)
+  fireEvent.click(screen.getByLabelText(/舊關卡/))
+  expect(chosen()).toBe('')
+  expect((screen.getByLabelText(/舊關卡/) as HTMLInputElement).disabled).toBe(true)
 })

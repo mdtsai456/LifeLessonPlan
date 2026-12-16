@@ -55,7 +55,7 @@ def body(ids: list[int], **settings: Any) -> dict[str, Any]:
         "settings": {
             "theme": "哪一個是水果？",
             "speed": 3,
-            "questions": [question(ids)] * 3,
+            "questions": [question(ids)] * 6,
             **settings,
         },
     }
@@ -79,7 +79,7 @@ def ids(teacher: TestClient, engine: Engine) -> list[int]:
 def test_create_and_read_keeps_the_questions_in_the_teachers_order(
     teacher: TestClient, student: int, ids: list[int]
 ) -> None:
-    questions = [question(ids), question(ids[1:]), question([ids[3], ids[0], ids[1]])]
+    questions = [question(ids), question(ids[1:]), question([ids[3], ids[0], ids[1]])] * 2
 
     created = create(teacher, student, ids, questions=questions)
 
@@ -102,13 +102,8 @@ def test_create_and_read_keeps_the_questions_in_the_teachers_order(
     assert other_game.json()["items"] == []
 
 
-@pytest.mark.parametrize("count", [3, 9])
-def test_three_to_nine_questions_are_accepted(
-    teacher: TestClient, student: int, ids: list[int], count: int
-) -> None:
-    response = create(teacher, student, ids, questions=[question(ids)] * count, speed=0.1)
-    assert response.status_code == 201
-    assert len(response.json()["settings"]["questions"]) == count
+def test_the_slowest_speed_is_accepted(teacher: TestClient, student: int, ids: list[int]) -> None:
+    assert create(teacher, student, ids, speed=0.1).status_code == 201
 
 
 def test_the_longest_theme_is_accepted(teacher: TestClient, student: int, ids: list[int]) -> None:
@@ -119,11 +114,11 @@ def test_the_longest_theme_is_accepted(teacher: TestClient, student: int, ids: l
     ("settings", "field"),
     [
         (
-            {"questions": [{"correct_material_id": 1, "distractor_material_ids": [2, 3]}] * 2},
+            {"questions": [{"correct_material_id": 1, "distractor_material_ids": [2, 3]}] * 5},
             "settings.questions",
         ),
         (
-            {"questions": [{"correct_material_id": 1, "distractor_material_ids": [2, 3]}] * 10},
+            {"questions": [{"correct_material_id": 1, "distractor_material_ids": [2, 3]}] * 7},
             "settings.questions",
         ),
         ({"questions": []}, "settings.questions"),
@@ -160,7 +155,7 @@ def test_each_rule_is_enforced_and_names_the_field(
 def test_each_rule_of_a_question_names_the_question(
     teacher: TestClient, student: int, ids: list[int], changes: dict[str, Any], field: str
 ) -> None:
-    questions = [question(ids), {**question(ids), **changes}, question(ids)]
+    questions = [question(ids), {**question(ids), **changes}, *[question(ids)] * 4]
 
     response = create(teacher, student, ids, questions=questions)
 
@@ -174,7 +169,7 @@ def test_the_three_materials_of_one_question_must_differ(
     same_as_correct = {"correct_material_id": ids[0], "distractor_material_ids": [ids[0], ids[1]]}
     same_distractors = {"correct_material_id": ids[0], "distractor_material_ids": [ids[1], ids[1]]}
     for bad in (same_as_correct, same_distractors):
-        response = create(teacher, student, ids, questions=[question(ids), question(ids), bad])
+        response = create(teacher, student, ids, questions=[*[question(ids)] * 5, bad])
         assert response.status_code == 422
         assert "同一題的三個素材不能重複" in response.text
 
@@ -193,7 +188,7 @@ def test_different_questions_may_reuse_a_material(
 def test_materials_must_be_models(teacher: TestClient, student: int, ids: list[int]) -> None:
     image = images(teacher, 1)[0]
 
-    response = create(teacher, student, ids, questions=[question([image, *ids])] * 3)
+    response = create(teacher, student, ids, questions=[question([image, *ids])] * 6)
 
     assert response.status_code == 422
     assert response.json()["details"] == [
@@ -202,7 +197,7 @@ def test_materials_must_be_models(teacher: TestClient, student: int, ids: list[i
 
 
 def test_materials_must_exist(teacher: TestClient, student: int, ids: list[int]) -> None:
-    response = create(teacher, student, ids, questions=[question([9999, *ids])] * 3)
+    response = create(teacher, student, ids, questions=[question([9999, *ids])] * 6)
     assert response.status_code == 422
     assert "素材 9999 無法使用" in response.text
 
@@ -214,8 +209,8 @@ def test_another_teachers_private_model_is_rejected_but_a_shared_one_is_fine(
     private = models(engine, 1, created_by=2, is_private=True)[0]
     shared = models(engine, 1, created_by=2)[0]
 
-    refused = create(teacher, student, ids, questions=[question([private, *ids])] * 3)
-    accepted = create(teacher, student, ids, questions=[question([shared, *ids])] * 3)
+    refused = create(teacher, student, ids, questions=[question([private, *ids])] * 6)
+    accepted = create(teacher, student, ids, questions=[question([shared, *ids])] * 6)
 
     assert refused.status_code == 422
     assert f"素材 {private} 無法使用" in refused.text
@@ -231,7 +226,7 @@ def test_a_model_used_by_a_question_cannot_be_deleted_until_it_is_released(
     assert teacher.delete(f"/api/materials/{ids[0]}").status_code == 409
 
     released = save(
-        teacher, created, settings={**created["settings"], "questions": [question(ids[1:])] * 3}
+        teacher, created, settings={**created["settings"], "questions": [question(ids[1:])] * 6}
     )
     assert released.status_code == 200
     assert teacher.delete(f"/api/materials/{ids[0]}").status_code == 204
@@ -244,8 +239,8 @@ def test_an_update_cannot_turn_it_into_another_game(
     picture_ids = images(teacher)
     memory_match = {
         "memory_seconds": 5,
-        "pair_material_ids": picture_ids[:3],
-        "distractor_material_ids": picture_ids[3:],
+        "pair_material_ids": picture_ids[:4],
+        "distractor_material_ids": picture_ids[4:],
     }
 
     response = save(teacher, created, settings=memory_match)

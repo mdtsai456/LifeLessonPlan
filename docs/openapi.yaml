@@ -946,12 +946,13 @@ components:
         | `configuration_in_use` | 409 | 配置仍被 Game Flow 引用 |
         | `generation_unavailable` | 503 | 尚未設定生成服務 |
         | `generation_not_ready` | 409 | 生成結果還不能確認或使用 |
+        | `generation_limit_reached` | 409 | 這位老師進行中或尚未確認的生成已達上限 |
         | `same_student` | 422 | 複製結果：不能把 Game Flow 複製給同一位學生 |
         | `game_flow_exists` | 409 | 複製結果：目標學生已有 Game Flow |
         | `student_not_found` | 404 | Unity API：沒有這個 Student Code |
         | `game_flow_not_found` | 404 | 學生還沒有 Game Flow |
         | `configuration_not_found` | 404 | Unity API：配置不存在或不屬於該學生 |
-        | `rate_limited` | 429 | Unity API：超過速率限制，回應帶 `Retry-After` |
+        | `rate_limited` | 429 | Unity API 或登入：超過速率限制，回應帶 `Retry-After` |
       type: string
       enum:
         - unauthenticated
@@ -974,6 +975,7 @@ components:
         - configuration_in_use
         - generation_unavailable
         - generation_not_ready
+        - generation_limit_reached
         - same_student
         - game_flow_exists
         - student_not_found
@@ -1087,7 +1089,9 @@ components:
         opening_dialogue: { $ref: "#/components/schemas/Dialogue" }
         ending_dialogue: { $ref: "#/components/schemas/Dialogue" }
         settings:
-          description: 遊戲專屬的設定，格式依 `game_type` 而定。
+          description: >-
+            遊戲專屬的設定，格式依 `game_type` 而定。MemoryMatch 的 Schema 描述的是
+            `schema_version` 2；讀到版本 1 的配置時，兩個素材陣列各是三項。
           oneOf:
             - $ref: "schemas/memory-match.schema.json"
             - $ref: "schemas/decision-parkour.schema.json"
@@ -1097,13 +1101,16 @@ components:
 
     ConfigurationSummary:
       type: object
-      required: [id, game_type, name, revision, in_game_flow, updated_at]
+      required: [id, game_type, name, revision, in_game_flow, needs_dialogue, updated_at]
       properties:
         id: { type: integer }
         game_type: { $ref: "#/components/schemas/GameType" }
         name: { type: string }
         revision: { type: integer }
         in_game_flow: { description: 是否被該學生的 Game Flow 引用, type: boolean }
+        needs_dialogue:
+          description: 開場或結束對話是空的（在對話必填之前存下的配置）。補齊前不能用在 Game Flow。
+          type: boolean
         updated_at: { type: string, format: date-time }
 
     Configuration:
@@ -1188,6 +1195,8 @@ components:
         opening_dialogue: { $ref: "#/components/schemas/Dialogue" }
         ending_dialogue: { $ref: "#/components/schemas/Dialogue" }
         settings:
+          description: >-
+            MemoryMatch 的 Schema 描述的是 `schema_version` 2；版本 1 的配置兩個素材陣列各是三項。
           oneOf:
             - $ref: "schemas/memory-match.schema.json"
             - $ref: "schemas/decision-parkour.schema.json"

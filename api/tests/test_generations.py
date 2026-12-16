@@ -432,6 +432,51 @@ def test_a_request_that_never_got_a_receipt_or_takes_too_long_fails(
     assert len(generator.submitted) == 1
 
 
+def test_a_teacher_has_only_so_many_generations_running_or_waiting_to_be_confirmed(
+    teacher: TestClient,
+    other: TestClient,
+    picture: int,
+    engine: Engine,
+    storage: FolderStorage,
+    generator: FakeGenerator,
+) -> None:
+    # `other` is the second teacher, so its ID is 2. What it has running is not this teacher's.
+    with Session(engine) as session:
+        session.add(
+            db.Generation(
+                teacher_id=2,
+                tag_id=1,
+                prompt="別人的",
+                status="running",
+                created_at=db.now(),
+                updated_at=db.now(),
+            )
+        )
+        session.commit()
+    ids = [start(teacher, picture).json()["id"] for _ in range(5)]
+    generator.finish(glb_file())
+    poll(engine, storage, generator)
+    assert {item["status"] for item in pending(teacher)} == {"ready", "running"}
+
+    refused = start(teacher, picture)
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "generation_limit_reached")
+    assert len(pending(teacher)) == 5
+    assert len(generator.submitted) == 5
+
+    assert teacher.delete(f"/api/generations/{ids[0]}").status_code == 204
+    assert start(teacher, picture).status_code == 201
+
+
+def test_a_failed_generation_does_not_count_towards_the_limit(
+    teacher: TestClient, picture: int, generator: FakeGenerator
+) -> None:
+    generator.refuse = True
+    for _ in range(6):
+        assert start(teacher, picture).status_code == 201
+    assert {item["status"] for item in pending(teacher)} == {"failed"}
+
+
 def test_cancelling_removes_the_result_and_its_file(
     teacher: TestClient,
     picture: int,

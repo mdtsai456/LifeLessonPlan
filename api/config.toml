@@ -1,6 +1,6 @@
 # 唯一的設定檔。這裡的數值可以調整而不必改後端程式。
 # 網站另有一份自己的上限（名稱與對話長度、題數、配對數、球門數、描述長度等，在 web/src）；
-# 改這些值時網站要跟著改。節點上限與超市的區域、上限有測試會比對兩邊，其餘沒有。
+# 改這些值時網站要跟著改。節點上限、跑酷題數與超市的區域、上限有測試會比對兩邊，其餘沒有。
 # 機密值不放這裡，放環境變數。
 # 標示「暫定」的數值等 Unity 端回覆後更新。
 
@@ -13,6 +13,7 @@ session_hours = 24            # 登入有效期限，不因操作延長
 lockout_failures = 5          # 視窗內失敗幾次即鎖定
 lockout_window_minutes = 15
 lockout_minutes = 15
+login_rate_per_ip_per_minute = 20   # 同一個來源 IP 每分鐘最多嘗試登入幾次，不論帳號與成敗
 teacher_accounts = 100        # 建立帳號時的數量：Teacher001 到這個編號
 
 [limits]
@@ -26,8 +27,7 @@ materials_page_size = 50          # 素材列表一頁幾個
 materials_max_page_size = 100     # 素材列表一頁最多可以要求幾個
 
 [decision_parkour]
-min_questions = 3
-max_questions = 9
+questions = 6                 # 題數固定，不能多也不能少
 
 [sort_arena]
 goals = 4                     # 球門數量固定，不能多也不能少
@@ -70,6 +70,7 @@ poll_seconds = 5              # 多久向生成服務查一次進度
 unsent_minutes = 2            # 請求送出後這麼久還沒有回條，就算失敗；不會重送
 timeout_minutes = 20          # 超過這麼久沒有結果就算失敗；不會重送
 pending_hours = 24            # 未確認的生成結果保留多久
+max_unfinished_per_teacher = 5  # 每位老師同時最多幾個進行中或尚未確認的生成；失敗的不算
 source_url_seconds = 3600     # 來源圖片的下載連結給生成服務用多久
 
 [unity]
